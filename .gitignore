@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+appsettings.Local.json
+
+# Dữ liệu nhân sự không đưa vào Git
+*.sql
+*.csv
+*.xls
+*.xlsx
+*.dat

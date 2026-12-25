@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>@ViewData["Title"] - Chấm công</title>
+  <link rel="stylesheet" href="~/site.css" asp-append-version="true" />
+</head>
+<body>
+  <nav><strong>Chấm công</strong><a href="/">Dữ liệu</a><a href="/Employees">Nhân viên</a><a href="/Devices">Máy chấm công</a></nav>
+  <main>
+    <h1>@ViewData["Title"]</h1>
+    @if (TempData["Ok"] is string ok) { <p class="msg ok">@ok</p> }
+    @if (TempData["Error"] is string err) { <p class="msg error">@err</p> }
+    @RenderBody()
+  </main>
+</body>
+</html>
