@@ -1,5 +1,5 @@
 bin/
-!/LeoKpiApi/bin/
+!/KPIApi/bin/
 obj/
 .vs/
 appsettings.Local.json

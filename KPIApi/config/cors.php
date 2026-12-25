@@ -3,7 +3,7 @@
 return [
     'paths' => ['api/*'],
     'allowed_methods' => ['GET', 'POST', 'PUT'],
-    // Địa chỉ mở LeoKpiWeb. Trang khác không gọi được API từ trình duyệt.
+    // Địa chỉ mở KPIWeb. Trang khác không gọi được API từ trình duyệt.
     'allowed_origins' => array_map(trim(...), explode(',', env('WEB_ORIGINS') ?: 'http://127.0.0.1:8080,http://localhost:8080')),
     'allowed_origins_patterns' => [],
     'allowed_headers' => ['Accept', 'Content-Type', 'X-Requested-With'],

@@ -11,7 +11,7 @@ async function api(method, path, body) {
       body: body && !form ? JSON.stringify(body) : body,
     });
   } catch {
-    throw { errors: ['Không gọi được LeoKpiApi. Kiểm tra API đã chạy chưa.'] };
+    throw { errors: ['Không gọi được KPIApi. Kiểm tra API đã chạy chưa.'] };
   }
   try {
     data = await response.json();
@@ -20,7 +20,7 @@ async function api(method, path, body) {
   }
   if (response.status === 404) throw { errors: ['Không tìm thấy dữ liệu này.'] };
   if (!response.ok) {
-    throw { errors: data.errors ? Object.values(data.errors).flat() : [response.status >= 500 ? `API bị lỗi (mã ${response.status}). Xem storage/logs của LeoKpiApi.` : data.message] };
+    throw { errors: data.errors ? Object.values(data.errors).flat() : [response.status >= 500 ? `API bị lỗi (mã ${response.status}). Xem storage/logs của KPIApi.` : data.message] };
   }
   return data;
 }

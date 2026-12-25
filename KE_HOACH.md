@@ -10,7 +10,7 @@ Lập ngày 25/12/2026. Quy tắc nghiệp vụ nằm ở `E:\KPI\Dữ liệu ph
 
 **Đã có, giữ nguyên:** tải lượt chấm từ máy, chống trùng, nhập `attlog.dat`, xem và xuất lượt chấm. Bảng `punches` chỉ được thêm bởi phần đồng bộ, không màn hình nào sửa hoặc xóa.
 
-**Cấu trúc:** phần tính công và API viết trong `LeoKpiApi`; mỗi màn hình mới là một cặp file `v2lp-kpi-ntb/` và `js/v2lp-kpi-ntb/` trong `LeoKpiWeb`.
+**Cấu trúc:** phần tính công và API viết trong `KPIApi`; mỗi màn hình mới là một cặp file `v2lp-kpi-ntb/` và `js/v2lp-kpi-ntb/` trong `KPIWeb`.
 
 ## 2. Cần chốt trước khi viết
 

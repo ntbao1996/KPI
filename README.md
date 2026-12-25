@@ -4,11 +4,11 @@ Web nội bộ tải dữ liệu từ máy chấm công về MySQL. Chia thư m�
 
 | Thư mục | Nội dung |
 |---|---|
-| `LeoKpiApi/` | Laravel 13 (PHP 8.3 trở lên). Chỉ trả JSON: đường dẫn ở `routes/api.php`, xử lý ở `app/Http/Controllers/`. |
-| `LeoKpiWeb/` | Giao diện PHP và Alpine.js, không đụng database. |
-| `LeoKpiDeviceBridge/` | Chương trình 32-bit gọi SDK của hãng. Bản đã build nằm ở `LeoKpiApi/bin/`. |
+| `KPIApi/` | Laravel 13 (PHP 8.3 trở lên). Chỉ trả JSON: đường dẫn ở `routes/api.php`, xử lý ở `app/Http/Controllers/`. |
+| `KPIWeb/` | Giao diện PHP và Alpine.js, không đụng database. |
+| `KPIDeviceBridge/` | Chương trình 32-bit gọi SDK của hãng. Bản đã build nằm ở `KPIApi/bin/`. |
 
-Trong `LeoKpiWeb`:
+Trong `KPIWeb`:
 
 - `index.php`: khung chung, menu và danh sách trang.
 - `v2lp-kpi-ntb/<trang>.php`, `js/v2lp-kpi-ntb/<trang>.js`: giao diện và xử lý của từng trang.
@@ -26,33 +26,33 @@ Thêm trang: tạo hai file trên rồi khai báo tên trong `index.php`.
    GRANT ALL ON chamcong.* TO 'chamcong'@'localhost';
    ```
 
-2. Điền `DB_PASSWORD` trong `LeoKpiApi/.env`. Nếu chưa có `.env` hoặc `vendor` (máy mới):
+2. Điền `DB_PASSWORD` trong `KPIApi/.env`. Nếu chưa có `.env` hoặc `vendor` (máy mới):
    `composer install`, chép `.env.example` thành `.env`, rồi `php artisan key:generate`.
-3. Trong `LeoKpiApi`, chạy `php artisan migrate`, rồi `php artisan serve` (cổng 8000).
-   Mở cửa sổ khác tại thư mục này, chạy `php -S 127.0.0.1:8080 -t LeoKpiWeb` rồi vào http://127.0.0.1:8080.
-4. Để tự tải định kỳ, mở thêm cửa sổ trong `LeoKpiApi` chạy `php artisan schedule:work`.
+3. Trong `KPIApi`, chạy `php artisan migrate`, rồi `php artisan serve` (cổng 8000).
+   Mở cửa sổ khác tại thư mục này, chạy `php -S 127.0.0.1:8080 -t KPIWeb` rồi vào http://127.0.0.1:8080.
+4. Để tự tải định kỳ, mở thêm cửa sổ trong `KPIApi` chạy `php artisan schedule:work`.
 
 5. Nhập nhân viên, lịch và mã chấm công: xem trước bằng `php artisan hr:import --dry-run`, rồi chạy `php artisan hr:import`.
 
 Máy chạy web phải là Windows và đã đăng ký SDK 32-bit của hãng (`zkemkeeper.dll`, `FP_CLOCK.ocx`).
 
-Đổi cổng thì đặt biến môi trường `CHAMCONG_API_URL` cho web và `WEB_ORIGINS` trong `LeoKpiApi/.env`.
+Đổi cổng thì đặt biến môi trường `CHAMCONG_API_URL` cho web và `WEB_ORIGINS` trong `KPIApi/.env`.
 
 ## Lệnh hay dùng
 
-Chạy trong `LeoKpiApi`, trừ lệnh `dotnet`.
+Chạy trong `KPIApi`, trừ lệnh `dotnet`.
 
 - `php artisan attendance:sync`: tải mọi máy đang bật; thêm ID để tải một máy.
 - `php artisan hr:import`: đọc `quan_ly_nhan_su.sql` và `Bang_doi_chieu_ma_cham_cong.csv` trong `Dữ liệu phân tích`.
   Chạy lại được sau khi điền thêm mã vào CSV; phần đã sửa trên web được giữ nguyên và báo ra màn hình.
   Đổi nơi lấy file bằng `ATTENDANCE_HR_SQL` và `ATTENDANCE_HR_CODES` trong `.env`.
 - `php artisan test`: chạy test, dùng SQLite trong bộ nhớ, không đụng MySQL.
-- Sửa cầu nối thì build lại và chép vào `LeoKpiApi/bin`:
-  `dotnet build LeoKpiDeviceBridge -c Release`
+- Sửa cầu nối thì build lại và chép vào `KPIApi/bin`:
+  `dotnet build KPIDeviceBridge -c Release`
 
 ## Thêm loại máy
 
-Trong `LeoKpiApi`, viết lớp theo `app/Devices/DeviceDriver.php`, đăng ký trong `app/Providers/AppServiceProvider.php`.
+Trong `KPIApi`, viết lớp theo `app/Devices/DeviceDriver.php`, đăng ký trong `app/Providers/AppServiceProvider.php`.
 "Máy giả (demo)" chỉ có khi `APP_ENV` là `local` hoặc `testing`.
 
 ## Giới hạn hiện tại
