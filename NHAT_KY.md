@@ -1,0 +1,47 @@
+# Nhật ký làm việc
+
+Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiền lương vào file này. Mã trong ngoặc là commit.
+
+## 25/12/2026
+
+### Đã làm
+
+**Tìm hiểu và phân tích**
+- Xem phần mềm MitaPro đang dùng, đọc tài liệu PDF và Excel mẫu đi kèm.
+- Đọc file kiểm tra giờ vào tháng 10 và bảng chấm công thực tế tháng 11/2026.
+- Kết quả lưu ở `E:\KPI\Dữ liệu phân tích` và `E:\KPI\Nguồn tài liệu\MitaPro`, không nằm trong Git.
+
+**Chốt quy tắc**
+- Chốt Q1–Q21 và K1–K8, ghi ở `E:\KPI\Dữ liệu phân tích\Quy_tac_tinh_cong.html`.
+- Lập kế hoạch viết code trong `KE_HOACH.md`; K1–K8 đã ghi vào đó (`446413e`).
+
+**Viết phần mềm**
+- Web tải lượt chấm từ máy về MySQL, nhập file `attlog.dat`, xem và xuất CSV. Ban đầu viết bằng .NET, sau chuyển sang Laravel (`d82d0f6`, `d3514a9`).
+- Bước 1 của kế hoạch: lệnh `hr:import`, màn hình nhân viên, lịch làm việc, số lượt chấm (`bc19ef4`).
+- Tách thành phần API và phần Web theo cấu trúc Leopard (`3aadf55`).
+- Xóa bản .NET cũ (`a6fa810`). Lấy lại bằng `git checkout 3aadf55 -- src`.
+- Đổi tên thư mục thành `KPIApi`, `KPIWeb`, `KPIDeviceBridge`; các trang nằm trong `v2lp-kpi-ntb` (`585e3ff`, `7858574`).
+
+### Lỗi đã gặp và sửa
+- Ngày bị lùi một ngày khi chuyển sang API (16/11 hiện thành 15/11), do đổi sang giờ UTC. Đã sửa và có test.
+
+### Kết quả kiểm tra
+- 22 test tự động đạt.
+- Nhập thử dữ liệu thật vào database tạm: 84 nhân viên, 944 buổi của 78 người, tổng giờ tuần khớp file gốc, 53 người có mã chấm công. Database tạm đã xóa.
+- 7 trang web mở được với database tạm.
+
+### Chưa làm, chưa kiểm tra
+- Chưa nhập dữ liệu vào MySQL chính.
+- Chưa thử với máy chấm công thật, chưa thử trên MySQL 8 (mới thử MariaDB 10.11).
+- Chưa tính công (bước 2 trở đi). Chưa có đăng nhập, nên API chỉ nhận yêu cầu từ chính máy chủ.
+
+### Đang chờ
+- Mã chấm công của 30 người và xác nhận mã 180.
+- Đối chiếu vài người để chắc mã trên MitaPro đúng là mã trên máy.
+- IP, cổng, loại máy chấm công.
+- Lịch thứ Sáu không mổ của từng người, danh sách ngày lễ, ngày mổ và lịch trực.
+- Xem lại 4 chỗ tự hiểu ở mục 8 của file quy tắc.
+- Sửa phiếu ABC cho khớp quy tắc; báo cho nhân viên về cách chấm mới.
+
+### Việc tiếp theo
+- Nhập dữ liệu vào MySQL chính, rồi làm bước 2: tính từng ngày và đối chiếu với file tháng 10.
