@@ -7,7 +7,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{8C6B2B70-6AF
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChamCong.Web", "src\ChamCong.Web\ChamCong.Web.csproj", "{11D7CE45-A95A-4999-A55D-6BF31050E965}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChamCong.DeviceBridge", "src\ChamCong.DeviceBridge\ChamCong.DeviceBridge.csproj", "{CB127211-C6E5-46C6-BD27-A05377D29C08}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ChamCong.DeviceBridge", "ChamCongDeviceBridge\ChamCong.DeviceBridge.csproj", "{CB127211-C6E5-46C6-BD27-A05377D29C08}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

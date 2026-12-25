@@ -1,5 +1,5 @@
 bin/
-!/laravel/bin/
+!/ChamCongApi/bin/
 obj/
 .vs/
 appsettings.Local.json

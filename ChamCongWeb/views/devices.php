@@ -1,0 +1,48 @@
+<template x-if="data">
+  <div>
+    <div class="table"><table>
+      <thead><tr><th>Tên</th><th>Loại</th><th>Địa chỉ</th><th>Serial</th><th>Tải gần nhất</th><th></th></tr></thead>
+      <tbody>
+        <template x-for="d in data.devices" :key="d.id">
+          <tr>
+            <td><span x-text="d.name"></span> <span class="muted" x-show="!d.enabled">(tắt tự tải)</span></td>
+            <td x-text="data.drivers[d.driver] ?? d.driver"></td>
+            <td x-text="`${d.host}:${d.port}`"></td>
+            <td x-text="d.serial_number"></td>
+            <td><span x-text="d.last_sync_at ? `${dmy(d.last_sync_at)} ${hms(d.last_sync_at).slice(0, 5)}` : ''"></span><div class="error" x-show="d.last_error" x-text="d.last_error"></div></td>
+            <td>
+              <button :disabled="busy" @click="act(d, 'sync')">Tải dữ liệu</button>
+              <button class="alt" :disabled="busy" @click="act(d, 'test')">Thử kết nối</button>
+              <button class="alt" :disabled="busy" @click="edit(d)">Sửa</button>
+            </td>
+          </tr>
+        </template>
+        <tr x-show="!data.devices.length"><td colspan="6">Chưa khai báo máy nào.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 x-text="form.id ? 'Sửa máy' : 'Thêm máy'"></h2>
+    <form class="row" @submit.prevent="save()">
+      <label>Tên máy<input x-ref="name" x-model="form.name" required maxlength="100"></label>
+      <label>Loại máy<select x-model="form.driver"><template x-for="[key, label] in Object.entries(data.drivers)" :key="key"><option :value="key" :selected="key === form.driver" x-text="label"></option></template></select></label>
+      <label>IP hoặc tên miền<input x-model="form.host" required maxlength="255"></label>
+      <label>Cổng<input type="number" x-model="form.port" required min="1" max="65535"></label>
+      <label>Số máy<input type="number" x-model="form.machine_number" required min="1" max="255"></label>
+      <label>Mật khẩu kết nối<input type="password" x-model="form.comm_password" inputmode="numeric" autocomplete="off" :placeholder="form.id ? 'giữ nguyên' : 'không có'"></label>
+      <label>Tự tải định kỳ<input type="checkbox" x-model="form.enabled"></label>
+      <button :disabled="busy">Lưu</button>
+      <button type="button" class="alt" x-show="form.id" @click="edit(null)">Bỏ sửa</button>
+    </form>
+
+    <template x-if="data.devices.length">
+      <div>
+        <h2>Nhập file attlog.dat từ USB</h2>
+        <form class="row" @submit.prevent="importFile($el)">
+          <label>Dữ liệu của máy<select name="device_id" x-model="importTo"><template x-for="d in data.devices" :key="d.id"><option :value="d.id" :selected="d.id == importTo" x-text="d.name"></option></template></select></label>
+          <label>File<input type="file" name="file" accept=".dat,.txt" required></label>
+          <button :disabled="busy">Nhập</button>
+        </form>
+      </div>
+    </template>
+  </div>
+</template>
