@@ -12,22 +12,22 @@ Lập ngày 25/12/2026. Quy tắc nghiệp vụ nằm ở `E:\KPI\Dữ liệu ph
 
 **Cấu trúc:** phần tính công và API viết trong `KPIApi`; mỗi màn hình mới là một cặp file `v2lp-kpi-ntb/` và `js/v2lp-kpi-ntb/` trong `KPIWeb`.
 
-## 2. Cần chốt trước khi viết
+## 2. Đã chốt ngày 25/12/2026
 
-QT chưa nói tới các điểm dưới đây. Cột "Đề xuất" là cách sẽ làm nếu bạn đồng ý.
+Tám điểm QT chưa nói tới, nay đã có câu trả lời và đã ghi vào QT.
 
-| Mã | Câu hỏi | Đề xuất | Chặn bước |
+| Mã | Điểm | Đã chốt | Dùng ở bước |
 |---|---|---|---|
-| K1 | Nghỉ phép (P), chế độ (CD), không lương (KL) có cộng vào tổng giờ tháng không? | P và CD cộng đúng số giờ của buổi theo lịch; KL không cộng | 3 |
-| K2 | Buổi nghỉ bù (sau trực, chiều Chủ nhật của hộ lý) có cộng giờ không? Nếu không, người nghỉ bù sẽ bị thiếu giờ và bị trừ vào làm thêm | Cộng như có làm. Nghỉ bù ngày lễ thì không cộng, vì giờ làm ngày lễ đã vào tổng | 3 |
-| K3 | Đi trễ, về sớm có làm giảm giờ công của buổi không? | Không. Buổi có đủ lượt chấm được tính đủ giờ theo lịch, trễ và sớm xử lý riêng | 3 |
-| K4 | Lượt chấm có giây thì so mốc 5 phút thế nào? | Bỏ giây: 07:05:59 là trễ 5 phút | 2 |
-| K5 | Hai buổi liền nhau (ví dụ sáng đến 13:00, chiều từ 13:00) có phải chấm lúc giao buổi không? | Không cần | 2 |
-| K6 | Làm thêm trong tháng không đủ để trừ hết các lần về sớm 1–5 phút? | Trừ lần lượt theo ngày; lần nào không trừ hết thì đếm | 3 |
-| K7 | Trừ về sớm hay trừ giờ thiếu trước? | Về sớm trước, giờ thiếu sau | 3 |
-| K8 | Người vào làm hoặc nghỉ việc giữa tháng có mức chuẩn thế nào? | Chỉ tính các ngày còn làm việc | 3 |
+| K1 | Nghỉ phép (P), chế độ (CD), không lương (KL) | P và CD cộng đúng số giờ của buổi theo lịch; KL không cộng | 3 |
+| K2 | Nghỉ bù sau trực, nghỉ bù của hộ lý làm chiều Chủ nhật | Cộng giờ như có làm. Nghỉ bù ngày lễ không cộng | 3 |
+| K3 | Đi trễ, về sớm có giảm giờ công không | Không giảm | 3 |
+| K4 | Giây trong lượt chấm | Bỏ giây: 07:05:59 là trễ 5 phút | 2 |
+| K5 | Hai buổi liền nhau, người chấm 4 lượt | Chấm một lượt lúc chuyển buổi, quên thì báo thiếu lượt (7 người theo lịch hiện tại) | 2 |
+| K6 | Làm thêm không đủ trừ các lần về sớm 1–5 phút | Trừ lần lượt theo ngày; lần nào không đủ trừ hết thì không trừ mà đếm | 3 |
+| K7 | Thứ tự trừ vào làm thêm ngoài lịch | Về sớm trước, giờ thiếu sau | 3 |
+| K8 | Vào làm hoặc nghỉ việc giữa tháng | Mức chuẩn chỉ tính các ngày còn làm việc | 3 |
 
-Ba chỗ ở mục 8 của QT cũng đang theo cách hiểu tạm: người chưa có người chấm ABC, về sớm không làm âm giờ làm thêm, thứ tự ưu tiên loại trực.
+Bốn chỗ ở mục 8 của QT cũng đang theo cách hiểu tạm: người chưa có người chấm ABC, về sớm không làm âm giờ làm thêm, thứ tự ưu tiên loại trực, lượt chuyển buổi không tính trễ hay sớm.
 
 ## 3. Dữ liệu còn thiếu
 
@@ -118,7 +118,7 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 ### Bước 3. Tính tháng
 - `MonthCalculator`, `PenaltyCalculator`. Trong bước này, đăng ký và làm thêm lấy từ dữ liệu test.
 - Màn hình bảng công tháng; bấm vào một người để xem cách ra từng con số.
-- **Xong khi:** đạt test tháng ở mục 6. Cần chốt K1 đến K3 và K6 đến K8 trước.
+- **Xong khi:** đạt test tháng ở mục 6.
 
 ### Bước 4. Đăng nhập và phân quyền
 - Làm trước phần duyệt, vì duyệt phải biết ai đang bấm.
@@ -157,6 +157,10 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 | Chấm 07:06 | Lỗi trên 5 phút |
 | Người chấm 4 lượt, thiếu lượt ra buổi sáng | Báo thiếu lượt, chưa tính công buổi sáng |
 | Người chấm 2 lượt, có vào sáng và ra chiều | Tính đủ hai buổi |
+| Lịch 07:00, chấm 07:03:59 và 07:05:59 | Bỏ qua; trễ nhẹ 5 phút |
+| Người chấm 4 lượt, sáng đến 13:00, chiều từ 13:00, chấm 13:04 | Lượt 13:04 dùng cho cả hai buổi, không trễ |
+| Như trên nhưng không chấm quanh 13:00 | Báo thiếu lượt |
+| Đủ lượt nhưng đến trễ 20 phút | Giờ công của buổi vẫn đủ, đếm một lỗi trên 5 phút |
 | Trực 17:00–07:00, sáng có lịch 06:30, chấm 07:01 | Lượt 07:01 vừa ra trực vừa vào sáng, không trễ |
 | Đi trực, lịch chiều đến 17:30 | Buổi chiều tính đến 17:00 |
 | Trực đêm 30/11, ra ngày 01/12 | Ca trực thuộc tháng 11, nghỉ bù dùng trong tháng 12 |
@@ -179,6 +183,12 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 | Về sớm 5 phút, có 60 phút làm thêm | Làm thêm còn 55 phút, không đếm lần |
 | Về sớm 5 phút, không có làm thêm | Đếm 1 lần, chung với trễ nhẹ |
 | Về sớm 3 phút, không có làm thêm | Bỏ qua |
+| Còn 8 phút làm thêm, về sớm 3 lần mỗi lần 5 phút | Trừ lần đầu, đếm 2 lần, làm thêm còn 3 phút |
+| Thiếu 1 giờ, về sớm 5 phút, có 60 phút làm thêm | Trừ về sớm trước, làm thêm còn 0, thống kê thiếu 5 phút |
+| Nghỉ P một buổi 4 giờ | Cộng 4 giờ vào tổng |
+| Nghỉ KL một buổi 4 giờ | Không cộng |
+| Nghỉ bù sau trực buổi chiều 4 giờ | Cộng 4 giờ; nghỉ bù ngày lễ thì không cộng |
+| Tháng 11/2026, vào làm ngày 16/11 | Mức chuẩn 96 giờ (15 ngày, trừ 2 Chủ nhật và lễ 24/11) |
 | Trễ nhẹ 4, 5, 6, 10, 11 lần | 0, -2, -3, -3, -7 |
 | Trễ trên 5 phút 1, 2, 3 lần | -2, -3, -7 |
 | Trễ nhẹ 6 lần và trễ nặng 3 lần | -7, không phải -10 |
