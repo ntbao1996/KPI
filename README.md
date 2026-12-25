@@ -7,7 +7,6 @@ Web nội bộ tải dữ liệu từ máy chấm công về MySQL. Chia thư m�
 | `ChamCongApi/` | Laravel 13 (PHP 8.3 trở lên). Chỉ trả JSON: đường dẫn ở `routes/api.php`, xử lý ở `app/Http/Controllers/`. |
 | `ChamCongWeb/` | Giao diện PHP và Alpine.js, không đụng database. |
 | `ChamCongDeviceBridge/` | Chương trình 32-bit gọi SDK của hãng. Bản đã build nằm ở `ChamCongApi/bin/`. |
-| `src/ChamCong.Web/` | Bản .NET cũ, không còn dùng. |
 
 Trong `ChamCongWeb`:
 
