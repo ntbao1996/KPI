@@ -9,6 +9,6 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withHeader('X-Requested-With', 'XMLHttpRequest'); // như ChamCongWeb
+        $this->withHeader('X-Requested-With', 'XMLHttpRequest'); // như LeoKpiWeb
     }
 }

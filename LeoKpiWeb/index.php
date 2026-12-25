@@ -1,6 +1,6 @@
 <?php
 
-// Khung chung. Mỗi trang gồm views/<trang>.php (giao diện) và js/views/<trang>.js (xử lý).
+// Khung chung. Mỗi trang gồm v2lp-kpi-ntb/<trang>.php (giao diện) và js/v2lp-kpi-ntb/<trang>.js (xử lý).
 $ini = require __DIR__.'/app/ini.php';
 $pages = [
     'punches' => 'Dữ liệu chấm công',
@@ -30,7 +30,7 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <title><?= $pages[$page] ?> - Chấm công</title>
   <link rel="stylesheet" href="<?= $asset('css/main.css') ?>">
   <script src="<?= $asset('js/helper.js') ?>"></script>
-  <script src="<?= $asset("js/views/{$page}.js") ?>"></script>
+  <script src="<?= $asset("js/v2lp-kpi-ntb/{$page}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
 <body>
@@ -40,7 +40,7 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
     <p class="msg ok" x-show="ok" x-text="ok" x-cloak role="status"></p>
     <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
     <p class="muted" x-show="busy" x-cloak>Đang xử lý…</p>
-<?php require __DIR__."/views/{$page}.php"; ?>
+<?php require __DIR__."/v2lp-kpi-ntb/{$page}.php"; ?>
   </main>
 </body>
 </html>
