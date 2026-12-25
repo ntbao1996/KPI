@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="{{ asset('site.css') }}">
 </head>
 <body>
-  <nav><strong>Chấm công</strong><a href="{{ route('punches.index') }}">Dữ liệu</a><a href="{{ route('employees.index') }}">Nhân viên</a><a href="{{ route('devices.index') }}">Máy chấm công</a></nav>
+  <nav><strong>Chấm công</strong><a href="{{ route('punches.index') }}">Dữ liệu</a><a href="{{ route('employees.index') }}">Nhân viên</a><a href="{{ route('schedules.index') }}">Lịch làm việc</a><a href="{{ route('devices.index') }}">Máy chấm công</a></nav>
   <main>
     <h1>@yield('title')</h1>
     @if (session('ok')) <p class="msg ok">{{ session('ok') }}</p> @endif

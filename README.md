@@ -21,11 +21,16 @@ Web nội bộ tải dữ liệu từ máy chấm công về MySQL. Viết bằn
 3. Trong thư mục `laravel`, chạy `php artisan migrate`, rồi `php artisan serve` và mở http://127.0.0.1:8000.
 4. Để tự tải định kỳ, mở thêm cửa sổ chạy `php artisan schedule:work`.
 
+5. Nhập nhân viên, lịch và mã chấm công: xem trước bằng `php artisan hr:import --dry-run`, rồi chạy `php artisan hr:import`.
+
 Máy chạy web phải là Windows và đã đăng ký SDK 32-bit của hãng (`zkemkeeper.dll`, `FP_CLOCK.ocx`).
 
 ## Lệnh hay dùng
 
 - `php artisan attendance:sync`: tải mọi máy đang bật; thêm ID để tải một máy.
+- `php artisan hr:import`: đọc `quan_ly_nhan_su.sql` và `Bang_doi_chieu_ma_cham_cong.csv` trong `Dữ liệu phân tích`.
+  Chạy lại được sau khi điền thêm mã vào CSV; phần đã sửa trên web được giữ nguyên và báo ra màn hình.
+  Đổi nơi lấy file bằng `ATTENDANCE_HR_SQL` và `ATTENDANCE_HR_CODES` trong `.env`.
 - `php artisan test`: chạy test, dùng SQLite trong bộ nhớ, không đụng MySQL.
 - Sửa cầu nối thì build lại và chép vào `laravel/bin`:
   `dotnet build src/ChamCong.DeviceBridge -c Release`
@@ -38,5 +43,7 @@ Viết lớp theo `app/Devices/DeviceDriver.php`, đăng ký trong `app/Provider
 ## Giới hạn hiện tại
 
 - Chưa có đăng nhập, nên `LocalOnly` chặn mọi máy khác. Thay bằng `auth` khi có đăng nhập.
+- Chưa tính công. Mới có nhân viên, lịch và lượt chấm.
+- Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.
 - Mật khẩu kết nối máy được mã hóa bằng `APP_KEY`; đổi hoặc mất khóa này thì phải nhập lại.

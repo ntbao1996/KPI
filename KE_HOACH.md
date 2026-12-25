@@ -92,13 +92,14 @@ Thứ tự lấy kiểu lượt: của người, rồi của nhóm, rồi của 
 Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 
 ### Bước 0. Chuẩn bị
-- Đưa `ChamCong` vào Git để có bản lưu trước khi sửa (cần bạn đồng ý). `.env` không được đưa vào.
+- Đưa `ChamCong` vào Git để có bản lưu trước khi sửa **(đã làm)**. `.env` và dữ liệu nhân sự không được đưa vào.
 - Tạo database MySQL, chạy migration đang có.
 - Thử đọc một máy chấm công thật.
 - **Xong khi:** lượt chấm thật hiện trên web và mã khớp với vài người đã biết.
 - Chưa thử được máy thật thì các bước 1 đến 6 vẫn làm được.
 
-### Bước 1. Nhân viên và lịch
+### Bước 1. Nhân viên và lịch (đã xong phần code, 25/12/2026)
+- Đã nhập thử vào database tạm và đạt điều kiện "Xong khi". Còn phải chạy trên database thật.
 - Migration cho nhân viên, khoa/phòng, nhóm, đợt lịch, lịch.
 - Lệnh `php artisan hr:import` đọc dữ liệu từ `quan_ly_nhan_su.sql` và bảng đối chiếu mã. Chạy lại không tạo dòng trùng, không ghi đè phần đã sửa trên web. Có chế độ xem trước.
 - Cột "Bạn xác nhận / sửa mã" được ưu tiên. Dòng "cần xác nhận" mà chưa xác nhận thì để trống mã.

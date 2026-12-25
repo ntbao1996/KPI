@@ -33,7 +33,7 @@ class AttendanceTest extends TestCase
     {
         $d = $this->device();
         $this->post("/devices/{$d->id}/sync")->assertSessionHas('ok', 'Cổng: Đọc 70 lượt, thêm mới 70, nhân viên mới 5.');
-        $this->put('/employees/'.Employee::firstWhere('code', '1')->id, ['name' => 'Nguyễn Văn A', 'department' => 'KT'])->assertSessionHasNoErrors();
+        $this->put('/employees/'.Employee::firstWhere('code', '1')->id, ['name' => 'Nguyễn Văn A', 'code' => '1'])->assertSessionHasNoErrors();
         $this->post("/devices/{$d->id}/sync")->assertSessionHas('ok', 'Cổng: Đọc 70 lượt, thêm mới 0, nhân viên mới 0.');
 
         $this->assertSame(70, Punch::count());

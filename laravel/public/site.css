@@ -17,3 +17,7 @@ th { background: #eef2f5; font-size: 13px; }
 .msg { padding: 10px 14px; border-radius: 4px; }
 .ok { background: #e2f4e8; color: #14532d; } .error { background: #fde8e8; color: #8a1c1c; }
 .muted { color: #5d6b78; font-size: 13px; }
+.warn { background: #fdf3d8; color: #6b4a00; }
+form.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: end; }
+main:has(.wide) { max-width: none; }
+.wide th, .wide td { padding: 6px 8px; white-space: nowrap; font-size: 13px; }
