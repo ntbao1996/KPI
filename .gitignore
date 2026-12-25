@@ -1,4 +1,5 @@
 bin/
+!/laravel/bin/
 obj/
 .vs/
 appsettings.Local.json
