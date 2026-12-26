@@ -143,7 +143,9 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Chỉ đơn đã duyệt đủ cấp mới được tính.
 - **Xong khi:** đạt test luồng duyệt, từ chối và hết hạn nghỉ bù.
 
-### Bước 6. Chốt tháng và xuất Excel
+### Bước 6. Chốt tháng và xuất Excel (đã xong phần code, 26/12/2026)
+- Mỗi lần chốt là một dòng ở `month_closings`, kết quả từng người ở `month_results`. Mở lại thì giữ bản cũ.
+- Quy ước đã duyệt: Nhân sự chốt, chỉ quản trị mở lại; còn đơn chờ duyệt, thứ Sáu chưa đánh dấu hoặc ngày chưa có đợt lịch thì chưa chốt được; thiếu lượt, vắng, chưa có mã chỉ cảnh báo; P, CD, KL gửi được một đơn cho nhiều ngày; Excel không có cột làm thêm T7/CN, phần chia tuần và cột ABC.
 - Trước khi chốt: liệt kê thiếu lượt, đơn chờ duyệt, thứ Sáu chưa đánh dấu, người chưa có mã.
 - Khi chốt: lưu kết quả và khóa sửa trong tháng. Mở lại phải có lý do và được ghi lại.
 - Xuất Excel gồm tổng giờ, vượt mức, làm thêm ngoài lịch, làm thêm ngày lễ, giờ thiếu, bốn loại trực, phép, số lần trễ và điểm trừ gợi ý. Không có tiền lương.

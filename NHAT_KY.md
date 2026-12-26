@@ -4,6 +4,16 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 26/12/2026
 
+**Bước 6: chốt tháng và xuất Excel**
+- Thêm bảng `month_closings`, `month_results`, cột `requests.ends_on`; kiểm tra, chốt, mở lại và xuất Excel nằm trong Bảng công theo tháng.
+- Tháng đã chốt đọc bản đã lưu, không nhận đơn, ca trực, ngày lễ, ngày mổ. Đơn P, CD, KL gửi được nhiều ngày.
+- Đối chiếu lại file tháng 10: vẫn khớp 345/345 lượt trễ, điểm trừ không lệch. Đã thử trên trình duyệt với dữ liệu giả.
+- Lùi migration sẽ mất các bản đã chốt, phải sao lưu trước. Chưa chạy trên MySQL.
+
+**Giao diện và máy chấm công thật**
+- Làm lại giao diện: menu bên trái, bảng gọn hơn.
+- Lần đầu đọc được máy thật, loại FP_CLOCK. Có lượt ghi từ năm 2005, chưa tìm hiểu.
+
 **Bước 5: đăng ký và duyệt**
 - Thêm bảng `requests`, `approvals`; trang Đơn từ với 6 loại đơn, duyệt hai cấp; bảng công chỉ tính đơn đã duyệt đủ cấp.
 - Đối chiếu lại file tháng 10: vẫn khớp 345/345 lượt trễ và 55/55 người.

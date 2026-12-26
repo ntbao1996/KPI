@@ -54,6 +54,12 @@ class DonTu extends Model
         $query->whereIn('status', self::ACTIVE);
     }
 
+    /** Đơn có ít nhất một ngày trong khoảng này. */
+    public function scopeOverlaps(Builder $query, string $from, string $to): void
+    {
+        $query->where('date', '<=', $to)->where(fn ($w) => $w->where('date', '>=', $from)->orWhere('ends_on', '>=', $from));
+    }
+
     /** Loại nghỉ theo cách gọi của TinhNgay. */
     public function leaveCode(): string
     {
@@ -68,7 +74,7 @@ class DonTu extends Model
         $session = self::SESSIONS[$this->session] ?? '';
 
         return match ($this->kind) {
-            'leave' => self::LEAVES[$this->leave_type].": {$session} {$at}",
+            'leave' => self::LEAVES[$this->leave_type].': '.($this->ends_on ? "{$at} đến {$day($this->ends_on)}" : "{$session} {$at}"),
             'comp' => "Nghỉ bù: {$session} {$at}, bù cho ".self::SOURCES[$this->source_type].' '.$day($this->source_date),
             'overtime' => 'Làm thêm: '.LichLamViec::clock($this->starts_min).'–'.LichLamViec::clock($this->ends_min)." {$at}",
             'holiday' => "Ghi làm thêm ngày lễ {$at}",

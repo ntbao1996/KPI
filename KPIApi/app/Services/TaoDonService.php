@@ -9,20 +9,25 @@ use App\Models\NgayLich;
 use App\Models\NhanVien;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /** Kiểm tra và tạo đơn. */
 final readonly class TaoDonService
 {
-    public function __construct(private NghiBuService $comp, private DuyetDonService $flow) {}
+    private const MAX_DAYS = 200;
+
+    public function __construct(private NghiBuService $comp, private DuyetDonService $flow, private KhoaThangService $lock) {}
 
     /**
-     * @param  array  $data  đã kiểm tra định dạng: kind, date, session (am, pm, all), leave_type, from, to, source_type, source_date, fault, reason
+     * @param  array  $data  đã kiểm tra định dạng: kind, date, ends_on, session (am, pm, all), leave_type, from, to, source_type, source_date, fault, reason
      * @return list<DonTu> nghỉ cả ngày tạo một đơn cho mỗi buổi
      */
     public function create(User $user, NhanVien $employee, array $data): array
     {
+        $this->lock->assertOpen($data['date'], $data['ends_on'] ?? null);
+
         return DB::transaction(function () use ($user, $employee, $data) {
             // Khóa theo người để hai đơn gửi cùng lúc không trùng nhau.
             $employee = NhanVien::lockForUpdate()->findOrFail($employee->id);
@@ -48,6 +53,9 @@ final readonly class TaoDonService
 
     private function leave(NhanVien $employee, array $data): array
     {
+        if (($data['ends_on'] ?? $data['date']) !== $data['date']) {
+            return $this->longLeave($employee, $data);
+        }
         $rows = [];
         foreach ($this->restSessions($employee, $data) as $session => $start) {
             $late = now() >= $start;
@@ -58,6 +66,32 @@ final readonly class TaoDonService
         }
 
         return $rows;
+    }
+
+    /** Nghỉ nhiều ngày: một đơn cho cả đợt, tính mọi buổi có lịch trừ ngày lễ. */
+    private function longLeave(NhanVien $employee, array $data): array
+    {
+        if ($data['leave_type'] === 'off') {
+            $this->fail('ends_on', 'Nghỉ tuần đăng ký từng ngày, không đăng ký nhiều ngày.');
+        }
+        [$first, $last] = [Carbon::parse($data['date']), Carbon::parse($data['ends_on'])];
+        if ($first->diffInDays($last) >= self::MAX_DAYS) {
+            $this->fail('ends_on', 'Một đơn nghỉ tối đa '.self::MAX_DAYS.' ngày.');
+        }
+        if ($this->active($employee)->whereIn('kind', ['leave', 'comp'])->overlaps($data['date'], $data['ends_on'])->exists()) {
+            $this->fail('date', 'Trong khoảng này đã có đơn nghỉ khác.');
+        }
+        // Lịch lặp theo tuần nên chỉ cần xem tuần đầu.
+        $start = null;
+        for ($day = $first->copy(); $start === null && $day <= $last && $first->diffInDays($day) < 7; $day->addDay()) {
+            $slots = $this->slots($employee, $day);
+            $start = $slots->isEmpty() ? null : $day->copy()->addMinutes($slots->min('starts_min'));
+        }
+        if ($start === null) {
+            $this->fail('date', 'Không có lịch làm trong khoảng này nên không cần đơn.');
+        }
+
+        return [['ends_on' => $data['ends_on'], 'leave_type' => $data['leave_type'], 'is_late' => now() >= $start]];
     }
 
     private function compensation(NhanVien $employee, array $data): array
@@ -143,7 +177,8 @@ final readonly class TaoDonService
     private function restSessions(NhanVien $employee, array $data): array
     {
         $sessions = $this->pick($employee, $data);
-        if ($this->active($employee)->whereIn('kind', ['leave', 'comp'])->where('date', $data['date'])->whereIn('session', array_keys($sessions))->exists()) {
+        if ($this->active($employee)->whereIn('kind', ['leave', 'comp'])->overlaps($data['date'], $data['date'])
+            ->where(fn ($w) => $w->whereNull('session')->orWhereIn('session', array_keys($sessions)))->exists()) {
             $this->fail('session', 'Buổi này đã có đơn nghỉ khác.');
         }
 
@@ -154,15 +189,21 @@ final readonly class TaoDonService
     private function pick(NhanVien $employee, array $data): array
     {
         $day = Carbon::parse($data['date']);
-        $period = DotLich::whereDate('starts_on', '<=', $data['date'])->orderByDesc('starts_on')->first();
-        $slots = $period ? LichLamViec::where('schedule_period_id', $period->id)->where('employee_id', $employee->id)->where('weekday', $day->dayOfWeekIso)
-            ->when($data['session'] !== 'all', fn ($q) => $q->where('session', $data['session']))->orderBy('session')->get()->groupBy('session') : collect();
+        $slots = $this->slots($employee, $day)->when($data['session'] !== 'all', fn ($list) => $list->where('session', $data['session']))->groupBy('session');
         if ($slots->isEmpty()) {
-            $this->fail('session', $period ? 'Không có lịch làm buổi này nên không cần đơn.' : 'Ngày này chưa có đợt lịch nào áp dụng.');
+            $this->fail('session', 'Không có lịch làm buổi này nên không cần đơn.');
         }
 
         // Thứ Sáu có hai lịch thì lấy giờ sớm hơn.
         return $slots->map(fn ($s) => $day->copy()->addMinutes($s->min('starts_min')))->all();
+    }
+
+    /** @return Collection<int, LichLamViec> lịch của ngày này, gồm cả lịch thứ Sáu không mổ */
+    private function slots(NhanVien $employee, Carbon $day): Collection
+    {
+        $period = DotLich::whereDate('starts_on', '<=', $day)->orderByDesc('starts_on')->first();
+
+        return LichLamViec::where('schedule_period_id', $period?->id)->where('employee_id', $employee->id)->where('weekday', $day->dayOfWeekIso)->orderBy('session')->get();
     }
 
     private function active(NhanVien $employee)

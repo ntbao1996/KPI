@@ -34,7 +34,7 @@ class DonTuController extends Controller
         $entries = $this->load(DonTu::query())
             ->when($view === 'todo', fn ($b) => $b->whereIn('status', DonTu::WAITING)
                 ->unless($user->reaches('hr'), fn ($w) => $w->whereHas('employee', fn ($e) => $e->where('evaluator_id', $user->employee_id ?? 0))))
-            ->unless($view === 'todo', fn ($b) => $b->whereBetween('date', [$first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d')]))
+            ->unless($view === 'todo', fn ($b) => $b->overlaps($first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d')))
             ->when($view === 'mine', fn ($b) => $b->where('employee_id', $user->employee_id ?? 0))
             ->when($view === 'all' && $q !== '', fn ($b) => $b->whereHas('employee', fn ($e) => $e->where('code', $q)->orWhereLike('name', "%{$q}%")))
             ->orderBy('date')->orderBy('id')->get();
@@ -73,7 +73,9 @@ class DonTuController extends Controller
             'employee_id' => 'nullable|integer',
             'kind' => 'required|in:'.implode(',', array_keys(DonTu::KINDS)),
             'date' => 'required|date_format:Y-m-d',
-            'session' => 'required_if:kind,leave,comp,exempt|nullable|in:am,pm,all',
+            'ends_on' => ['nullable', 'date_format:Y-m-d', 'prohibited_unless:kind,leave', ...($request->filled('date') ? ['after_or_equal:date'] : [])],
+            // Nghỉ nhiều ngày thì luôn là cả ngày.
+            'session' => ($request->filled('ends_on') ? '' : 'required_if:kind,leave,comp,exempt|').'nullable|in:am,pm,all',
             'leave_type' => 'required_if:kind,leave|nullable|in:'.implode(',', array_keys(DonTu::LEAVES)),
             'from' => 'required_if:kind,overtime,punch|nullable|date_format:H:i',
             'to' => 'required_if:kind,overtime|nullable|date_format:H:i',
@@ -81,11 +83,12 @@ class DonTuController extends Controller
             'source_date' => 'required_if:kind,comp|nullable|date_format:Y-m-d',
             'fault' => 'required_if:kind,exempt|nullable|in:late,early',
             'reason' => 'required|string|max:255',
-        ], ['required_if' => 'Chưa nhập :attribute.'], [
-            'kind' => 'loại đơn', 'date' => 'ngày', 'session' => 'buổi', 'leave_type' => 'loại nghỉ', 'from' => 'giờ bắt đầu', 'to' => 'giờ kết thúc',
+        ], ['required_if' => 'Chưa nhập :attribute.', 'ends_on.prohibited_unless' => 'Chỉ đơn nghỉ mới có đến ngày.', 'ends_on.after_or_equal' => 'Đến ngày không được trước ngày bắt đầu.'], [
+            'kind' => 'loại đơn', 'date' => 'ngày', 'ends_on' => 'đến ngày', 'session' => 'buổi', 'leave_type' => 'loại nghỉ', 'from' => 'giờ bắt đầu', 'to' => 'giờ kết thúc',
             'source_type' => 'nguồn nghỉ bù', 'source_date' => 'nguồn nghỉ bù', 'fault' => 'nội dung miễn', 'reason' => 'lý do',
         ]);
         $id = $data['employee_id'] ?? $request->user()->employee_id;
+        $data['session'] ??= 'all';
         abort_if($id === null, 422, 'Tài khoản này chưa gắn với nhân viên nào nên không gửi đơn được.');
         $entries = $service->create($request->user(), $this->subject($request, (int) $id), $data);
 
@@ -147,7 +150,7 @@ class DonTuController extends Controller
         };
 
         return [
-            'id' => $entry->id, 'name' => $entry->employee->name, 'kind' => $entry->kind, 'date' => $entry->date, 'summary' => $entry->summary(), 'reason' => $entry->reason,
+            'id' => $entry->id, 'name' => $entry->employee->name, 'kind' => $entry->kind, 'date' => $entry->date, 'ends_on' => $entry->ends_on, 'summary' => $entry->summary(), 'reason' => $entry->reason,
             'is_late' => $entry->is_late, 'status' => $entry->status, 'status_text' => $status,
             'entered_by' => $entry->creator->employee_id === $entry->employee_id ? null : $entry->creator->name,
             'sent_at' => $entry->created_at->format('Y-m-d H:i'),

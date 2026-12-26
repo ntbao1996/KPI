@@ -1,5 +1,5 @@
 function view() {
-  const empty = () => ({ kind: 'leave', leave_type: 'off', date: '', session: 'am', fault: 'late', source: '', from: '', to: '', reason: '' });
+  const empty = () => ({ kind: 'leave', leave_type: 'off', date: '', ends_on: '', session: 'am', fault: 'late', source: '', from: '', to: '', reason: '' });
   // Chỉ gửi các ô thuộc loại đơn đang chọn.
   const FIELDS = { leave: ['leave_type', 'session'], comp: ['session'], overtime: ['from', 'to'], holiday: [], punch: ['from'], exempt: ['session', 'fault'] };
   const STATUS = { ok: 'đủ lượt', missing: 'thiếu lượt', absent: 'vắng', holiday: 'nghỉ lễ', pending: 'chưa hết giờ', leave: 'nghỉ' };
@@ -8,7 +8,7 @@ function view() {
     data: null, opt: null, detail: null, note: '', form: { employee_id: '', ...empty() },
     ACTIONS: { approve: 'Duyệt', reject: 'Từ chối', withdraw: 'Rút đơn', cancel: 'Hủy đơn' },
     HINTS: {
-      leave: 'Nghỉ tuần phải gửi trước khi buổi nghỉ bắt đầu và chỉ qua một cấp duyệt. Các loại nghỉ khác gửi sau vẫn được nhưng sẽ ghi là đăng ký sau.',
+      leave: 'Nghỉ tuần phải gửi trước khi buổi nghỉ bắt đầu và chỉ qua một cấp duyệt. Các loại nghỉ khác gửi sau vẫn được nhưng sẽ ghi là đăng ký sau, và nghỉ được nhiều ngày trong một đơn (không tính ngày lễ).',
       comp: 'Dùng trong đúng tháng của ca được bù (ca trực tính theo ngày ra trực) và phải gửi trước khi buổi nghỉ bắt đầu.',
       overtime: 'Công nhận đúng số phút khai nằm trong giờ chấm. Phần trùng lịch hoặc trùng ca trực không được tính.',
       holiday: 'Giờ làm ngày lễ được ghi vào cột Làm thêm ngày lễ. Muốn nghỉ bù thì chọn loại đơn Nghỉ bù.',
@@ -18,6 +18,8 @@ function view() {
     init() { this.run(async () => { await this.load(); await this.loadOptions(); }); },
     /** Mục Tất cả đơn chỉ dành cho Nhân sự. */
     get views() { return [['mine', 'Đơn của tôi'], ['todo', 'Chờ tôi duyệt'], ...(this.can('hr') ? [['all', 'Tất cả đơn']] : [])]; },
+    /** Phép, chế độ, không lương nghỉ được nhiều ngày trong một đơn. */
+    get manyDays() { return this.form.kind === 'leave' && this.form.leave_type !== 'off'; },
     get sources() {
       return (this.opt?.sources ?? []).filter((s) => s.earned > s.used)
         .map((s) => ({ key: `${s.type} ${s.date}`, text: `${s.label} ${dmy(s.date)}, còn ${s.earned - s.used} buổi` }));
@@ -57,6 +59,7 @@ function view() {
         const { kind, date, reason, source, employee_id } = this.form;
         const [source_type, source_date] = source.split(' ');
         const body = { kind, date, reason, employee_id, ...Object.fromEntries(FIELDS[kind].map((k) => [k, this.form[k]])), ...(kind === 'comp' ? { source_type, source_date } : {}) };
+        if (this.manyDays && this.form.ends_on) Object.assign(body, { ends_on: this.form.ends_on, session: null });
         const { message } = await api('POST', '/requests', body);
         this.form = { ...empty(), employee_id, kind };
         this.f.month = date.slice(0, 7);

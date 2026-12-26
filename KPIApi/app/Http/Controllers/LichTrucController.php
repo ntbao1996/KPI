@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\CaTruc;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
+use App\Services\KhoaThangService;
 use App\TinhCong\XepLoaiTruc;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,6 +15,8 @@ use Illuminate\Validation\Rule;
 /** Lịch tháng: ngày lễ, ngày mổ và người trực. */
 class LichTrucController extends Controller
 {
+    public function __construct(private readonly KhoaThangService $lock) {}
+
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate(['month' => 'nullable|date_format:Y-m'], [], ['month' => 'tháng']);
@@ -46,6 +49,7 @@ class LichTrucController extends Controller
         $data = $request->validate([
             'is_holiday' => 'required|boolean', 'has_surgery' => 'present|nullable|boolean', 'note' => 'nullable|string|max:255',
         ], ['boolean' => ':Attribute không hợp lệ.', 'present' => 'Thiếu :attribute.'], ['is_holiday' => 'ngày lễ', 'has_surgery' => 'ngày mổ']);
+        $this->lock->assertOpen($date);
         NgayLich::updateOrCreate(['date' => $date], $data + ['note' => null]);
 
         return response()->json(['message' => 'Đã lưu ngày '.Carbon::parse($date)->format('d/m/Y').'.']);
@@ -57,6 +61,7 @@ class LichTrucController extends Controller
             'date' => 'required|date_format:Y-m-d',
             'employee_id' => ['required', 'exists:employees,id', Rule::unique('duties')->where('date', $request->string('date')->value())],
         ], ['employee_id.unique' => 'Người này đã có ca trực ngày đó.'], ['date' => 'ngày trực', 'employee_id' => 'người trực']);
+        $this->lock->assertOpen($data['date']);
         $duty = CaTruc::create($data);
 
         return response()->json(['message' => "Đã thêm ca trực của {$duty->employee->name}."], 201);
@@ -64,6 +69,7 @@ class LichTrucController extends Controller
 
     public function destroyDuty(CaTruc $duty): JsonResponse
     {
+        $this->lock->assertOpen($duty->date);
         $duty->delete();
 
         return response()->json(['message' => "Đã xóa ca trực của {$duty->employee->name}."]);

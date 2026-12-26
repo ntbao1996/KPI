@@ -71,8 +71,8 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 ## Giới hạn hiện tại
 
 - `ChiMayChu` vẫn chặn mọi máy khác gọi API. Chỉ bỏ khi web đã có HTTPS, và khi đó đặt `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`.
-- Chưa chốt tháng: sửa lịch hoặc duyệt đơn cũ vẫn làm đổi công tháng trước.
-- Mỗi đơn nghỉ là một ngày; nghỉ dài ngày phải gửi nhiều đơn.
+- Tháng chưa chốt thì sửa lịch hoặc duyệt đơn cũ vẫn làm đổi công. Nhân sự chốt ở Bảng công, phần Theo tháng; chỉ quản trị mở lại được.
+- Một đơn nghỉ phép, chế độ, không lương dài tối đa 200 ngày; nghỉ tuần đăng ký từng ngày.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.
 - Mật khẩu kết nối máy được mã hóa bằng `APP_KEY`; đổi hoặc mất khóa này thì phải nhập lại.

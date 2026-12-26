@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 /** Ai được làm gì với một đơn, và chuyển trạng thái đơn. */
 final readonly class DuyetDonService
 {
+    public function __construct(private KhoaThangService $lock) {}
+
     /** Cấp đang chờ. Đơn chờ cấp 1 mà nhân viên không còn người chấm ABC thì chuyển cho Nhân sự. */
     public function level(DonTu $entry): int
     {
@@ -46,6 +48,7 @@ final readonly class DuyetDonService
             // Khóa dòng để hai người bấm cùng lúc không duyệt chồng nhau.
             $entry = DonTu::with(['employee', 'approvals'])->lockForUpdate()->findOrFail($id);
             abort_unless(in_array($decision, $this->actions($user, $entry), true), 403, 'Đơn đã đổi trạng thái hoặc bạn không có quyền làm việc này. Tải lại trang để xem.');
+            $this->lock->assertOpen($entry->date, $entry->ends_on);
             if (in_array($decision, ['reject', 'cancel'], true) && ! $note) {
                 throw ValidationException::withMessages(['note' => 'Phải ghi lý do khi từ chối hoặc hủy đơn.']);
             }

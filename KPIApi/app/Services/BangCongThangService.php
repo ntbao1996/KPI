@@ -32,7 +32,7 @@ final readonly class BangCongThangService
         $ids = $employees->pluck('id');
         $choices = DonTu::where('status', 'approved')->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])
             ->where(fn ($w) => $w->where('kind', 'holiday')->orWhere('source_type', 'holiday'))->get()->groupBy('employee_id');
-        $pending = DonTu::whereIn('status', DonTu::WAITING)->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])
+        $pending = DonTu::whereIn('status', DonTu::WAITING)->whereIn('employee_id', $ids)->overlaps($from, $to)
             ->selectRaw('employee_id, count(*) as total')->groupBy('employee_id')->pluck('total', 'employee_id');
 
         $result = [];

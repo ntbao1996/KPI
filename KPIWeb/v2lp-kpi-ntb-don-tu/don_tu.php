@@ -38,6 +38,7 @@
       <p class="muted" x-text="`Gửi lúc ${detail.entry.sent_at.slice(11)} ${dmy(detail.entry.sent_at)}. ${detail.entry.status_text}. Lý do: ${detail.entry.reason}`"></p>
       <p class="msg warn" x-show="detail.exempt_and_overtime">Hôm này có cả đơn miễn trễ, sớm và đơn làm thêm. Hôm được miễn thì xem lại có tính làm thêm không.</p>
       <p class="msg warn" x-show="detail.day?.notes.includes('continuous')">Ngày này người khai làm liên tục từ 24 giờ.</p>
+      <p class="muted" x-show="detail.entry.ends_on">Đơn nhiều ngày; bảng dưới là ngày đầu tiên.</p>
       <p x-show="!detail.day">Chưa có dữ liệu chấm công của ngày này.</p>
       <div class="table" x-show="detail.day"><table><tbody>
         <template x-for="[label, value] in facts()" :key="label"><tr><td x-text="label"></td><td x-text="value"></td></tr></template>
@@ -56,8 +57,9 @@
       <template x-if="opt.people.length"><label>Nhân viên<select x-model="form.employee_id" required @change="refresh()"><option value=""></option><template x-for="p in opt.people" :key="p.id"><option :value="p.id" :selected="p.id == form.employee_id" x-text="p.name"></option></template></select></label></template>
       <label>Loại đơn<select x-model="form.kind"><template x-for="[key, label] in Object.entries(opt.kinds)" :key="key"><option :value="key" x-text="label"></option></template></select></label>
       <template x-if="form.kind === 'leave'"><label>Loại nghỉ<select x-model="form.leave_type"><template x-for="[key, label] in Object.entries(opt.leaves)" :key="key"><option :value="key" :selected="key === form.leave_type" x-text="label"></option></template></select></label></template>
-      <label><span x-text="form.kind === 'comp' ? 'Ngày nghỉ' : 'Ngày'"></span><input type="date" x-model="form.date" required @change="refresh()"></label>
-      <template x-if="['leave', 'comp', 'exempt'].includes(form.kind)"><label>Buổi<select x-model="form.session"><option value="am">Sáng</option><option value="pm">Chiều</option><option value="all">Cả ngày</option></select></label></template>
+      <label><span x-text="form.kind === 'comp' ? 'Ngày nghỉ' : manyDays ? 'Từ ngày' : 'Ngày'"></span><input type="date" x-model="form.date" required @change="refresh()"></label>
+      <template x-if="manyDays"><label>Đến ngày (nếu nghỉ nhiều ngày)<input type="date" x-model="form.ends_on" :min="form.date"></label></template>
+      <template x-if="['leave', 'comp', 'exempt'].includes(form.kind) && !(manyDays && form.ends_on)"><label>Buổi<select x-model="form.session"><option value="am">Sáng</option><option value="pm">Chiều</option><option value="all">Cả ngày</option></select></label></template>
       <template x-if="form.kind === 'exempt'"><label>Miễn<select x-model="form.fault"><option value="late">Đi trễ</option><option value="early">Về sớm</option></select></label></template>
       <template x-if="form.kind === 'comp'"><label>Bù cho<select x-model="form.source" required><option value="" x-text="sources.length ? '' : 'Tháng này không còn buổi nghỉ bù'"></option><template x-for="s in sources" :key="s.key"><option :value="s.key" x-text="s.text"></option></template></select></label></template>
       <template x-if="['overtime', 'punch'].includes(form.kind)"><label><span x-text="form.kind === 'punch' ? 'Giờ thật của lượt thiếu' : 'Từ giờ'"></span><input type="time" x-model="form.from" required></label></template>

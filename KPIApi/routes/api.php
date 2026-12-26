@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\BangCongThangController;
+use App\Http\Controllers\ChotThangController;
 use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
@@ -45,6 +46,9 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, 
     });
 
     Route::middleware(DaDangNhap::class.':hr')->group(function () {
+        Route::get('/closings/{month}/check', [ChotThangController::class, 'check']);
+        Route::get('/closings/{month}/export', [ChotThangController::class, 'export']);
+        Route::post('/closings/{month}', [ChotThangController::class, 'store']);
         Route::get('/punches', [LuotChamController::class, 'index']);
         Route::get('/punches/export', [LuotChamController::class, 'export']);
         Route::get('/employees', [NhanVienController::class, 'index']);
@@ -67,6 +71,7 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, 
     });
 
     Route::middleware(DaDangNhap::class.':admin')->group(function () {
+        Route::post('/closings/{month}/reopen', [ChotThangController::class, 'reopen']);
         Route::get('/devices', [MayChamCongController::class, 'index']);
         Route::post('/devices', [MayChamCongController::class, 'store']);
         Route::post('/devices/import', [MayChamCongController::class, 'import']);

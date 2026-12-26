@@ -14,6 +14,7 @@
   <div>
     <p class="msg warn" x-show="!data.has_schedule">Ngày bắt đầu chưa có đợt lịch nào áp dụng, nên chưa tính được công.</p>
     <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('hr')" :href="`?page=lich_truc&month=${(data.unmarked_fridays[0] ?? '').slice(0, 7)}`">Đánh dấu</a></p>
+    <p class="msg ok" x-show="data.closed_months.length" x-text="`Tháng ${data.closed_months.map(my).join(', ')} đã chốt, nên hiện số liệu tại lúc chốt.`"></p>
     <details class="msg warn" x-show="data.no_code.length">
       <summary x-text="`${data.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>
       <p x-text="data.no_code.join(', ')"></p>
@@ -47,7 +48,38 @@
 </form>
 <template x-if="monthly">
   <div>
-    <p class="msg warn">Số liệu còn thay đổi cho đến khi chốt tháng. Chỉ tính đơn đã duyệt đủ cấp; buổi nghỉ chưa có đơn được duyệt vẫn hiện là vắng.</p>
+    <p class="msg ok" x-show="monthly.closing" x-text="monthly.closing && `Tháng ${my(monthly.month)} đã chốt lần ${monthly.closing.version} lúc ${monthly.closing.at.slice(11)} ${dmy(monthly.closing.at)}, người chốt: ${monthly.closing.by}. Sửa lịch hay đơn sau đó không làm đổi số liệu này.`"></p>
+    <p x-show="can('hr')">
+      <button type="button" class="alt" :disabled="busy" @click="openCheck()" x-text="monthly.closing ? 'Lịch sử chốt' : 'Kiểm tra trước khi chốt'"></button>
+      <button type="button" class="alt" @click="exportExcel()" x-text="monthly.closing ? 'Xuất Excel' : 'Xuất Excel (tạm tính)'"></button>
+    </p>
+    <template x-if="check">
+      <section>
+        <h2 x-text="`Chốt tháng ${my(check.month)}`"></h2>
+        <template x-if="!check.closed"><div>
+          <div class="msg error" x-show="check.blocking.length">Phải xử lý xong mới chốt được:<ul><template x-for="t in check.blocking" :key="t"><li x-text="t"></li></template></ul></div>
+          <p class="msg ok" x-show="!check.blocking.length">Không còn gì cản việc chốt tháng.</p>
+          <details x-show="check.warnings.length" open>
+            <summary x-text="`${check.warnings.length} người cần xem lại. Vẫn chốt được, nhưng số liệu sẽ giữ nguyên như hiện tại.`"></summary>
+            <div class="table"><table><tbody><template x-for="w in check.warnings" :key="w.name + w.text"><tr><td x-text="w.name"></td><td class="wrap" x-text="w.text"></td></tr></template></tbody></table></div>
+          </details>
+          <form class="row" x-show="!check.blocking.length" @submit.prevent="closeMonth()">
+            <label>Ghi chú<input x-model="note" maxlength="255"></label>
+            <label>Đã xem các mục trên<input type="checkbox" x-model="sure" required></label>
+            <button :disabled="busy || !sure" x-text="`Chốt tháng ${my(check.month)}`"></button>
+          </form>
+        </div></template>
+        <template x-if="check.closed && can('admin')">
+          <form class="row" @submit.prevent="reopen()">
+            <label>Lý do mở lại<input x-model="reason" required maxlength="255"></label>
+            <button class="alt" :disabled="busy">Mở lại tháng</button>
+          </form>
+        </template>
+        <p class="muted" x-show="check.closed && !can('admin')">Cần sửa thì nhờ quản trị mở lại tháng.</p>
+        <ul x-show="check.history.length"><template x-for="t in check.history" :key="t"><li x-text="t"></li></template></ul>
+      </section>
+    </template>
+    <p class="msg warn" x-show="!monthly.closing">Số liệu còn thay đổi cho đến khi chốt tháng. Chỉ tính đơn đã duyệt đủ cấp; buổi nghỉ chưa có đơn được duyệt vẫn hiện là vắng.</p>
     <p class="msg warn" x-show="monthly.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${monthly.unmarked_fridays.map(dmy).join(', ')}.`"></span> <a x-show="can('hr')" :href="`?page=lich_truc&month=${monthly.month}`">Đánh dấu</a></p>
     <details class="msg warn" x-show="monthly.no_code.length">
       <summary x-text="`${monthly.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>

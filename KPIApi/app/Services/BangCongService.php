@@ -80,7 +80,8 @@ final readonly class BangCongService
             $days = [];
             $mine = ($requests[$e->id] ?? collect())->groupBy('kind');
             $on = fn (string $kind, string $date) => ($mine[$kind] ?? collect())->where('date', $date);
-            $rests = ($mine['leave'] ?? collect())->concat($mine['comp'] ?? [])->groupBy('date');
+            [$long, $rests] = ($mine['leave'] ?? collect())->concat($mine['comp'] ?? [])->partition(fn ($r) => $r->ends_on !== null);
+            $rests = $rests->groupBy('date');
             foreach ($dates as $date => $weekday) {
                 $working = ($e->hired_on === null || $e->hired_on->format('Y-m-d') <= $date) && ($e->left_on === null || $e->left_on->format('Y-m-d') >= $date);
                 $period = $periods->first(fn ($p) => $p->starts_on->format('Y-m-d') <= $date);
@@ -94,7 +95,7 @@ final readonly class BangCongService
                     'exempt' => ($exemptions[$e->id] ?? collect())->filter->covers($date)->flatMap->sessions()
                         ->concat($on('exempt', $date)->where('fault', 'late')->pluck('session'))->unique()->values()->all(),
                     'exempt_early' => $on('exempt', $date)->where('fault', 'early')->pluck('session')->all(),
-                    'leaves' => ($rests[$date] ?? collect())->mapWithKeys(fn ($r) => [$r->session => $r->leaveCode()])->all(),
+                    'leaves' => $this->leaves($rests[$date] ?? collect(), $calendar[$date]->is_holiday ?? false ? null : $long->first(fn ($r) => $r->date <= $date && $r->ends_on >= $date)),
                     'overtimes' => $on('overtime', $date)->map(fn ($r) => [$r->starts_min, $r->ends_min])->values()->all(),
                 ];
             }
@@ -129,8 +130,14 @@ final readonly class BangCongService
         // Lấy đủ tháng để biết một ca được bù bao nhiêu buổi; dư hai ngày cho ca trực cuối tháng trước.
         $range = [$from->copy()->startOfMonth()->subDays(2)->format('Y-m-d'), $to->copy()->endOfMonth()->addDays(2)->format('Y-m-d')];
 
-        return DonTu::where('status', 'approved')->whereIn('employee_id', $ids)->whereBetween('date', $range)->orderBy('id')->get()
+        return DonTu::where('status', 'approved')->whereIn('employee_id', $ids)->overlaps(...$range)->orderBy('id')->get()
             ->concat($pretend ? [$pretend] : [])->groupBy('employee_id');
+    }
+
+    /** @return array<string, string> buổi => loại nghỉ; nghỉ dài ngày thì cả hai buổi, không tính ngày lễ */
+    private function leaves(Collection $sessions, ?DonTu $long): array
+    {
+        return $sessions->mapWithKeys(fn ($r) => [$r->session => $r->leaveCode()])->all() + ($long ? array_fill_keys(['am', 'pm'], $long->leaveCode()) : []);
     }
 
     /** Buổi nghỉ bù mà ca được bù không làm, hoặc đã bù đủ số buổi, thì không cộng giờ. */

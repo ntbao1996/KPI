@@ -9,21 +9,43 @@ function view() {
   const counted = (level) => level === 'light' || level === 'heavy';
   return page({
     f: { from: param('from'), to: param('to'), q: param('q') }, only: param('only'), data: null, NOTES,
-    mode: param('mode') === 'month' ? 'month' : 'day', m: { month: param('month'), q: param('q') }, monthly: null, detail: null,
+    mode: param('mode') === 'month' ? 'month' : 'day', m: { month: param('month'), q: param('q') }, monthly: null, detail: null, check: null, note: '', reason: '', sure: false,
     init() { this.show(this.mode); },
     show(mode) {
       this.mode = mode;
       this.title = mode === 'month' ? 'Bảng công theo tháng' : '';
       return mode === 'month' ? this.loadMonth() : this.load();
     },
-    loadMonth() {
+    loadMonth() { return this.run(() => this.fetchMonth()); },
+    async fetchMonth() {
+      this.monthly = await api('GET', '/timesheets/monthly' + query(this.m));
+      this.m = { month: this.monthly.month, q: this.monthly.q };
+      this.detail = this.check = null;
+      remember('bang_cong', { mode: 'month', ...this.m });
+    },
+    openCheck() {
       return this.run(async () => {
-        this.monthly = await api('GET', '/timesheets/monthly' + query(this.m));
-        this.m = { month: this.monthly.month, q: this.monthly.q };
-        this.detail = null;
-        remember('bang_cong', { mode: 'month', ...this.m });
+        this.check = await api('GET', `/closings/${this.monthly.month}/check`);
+        this.note = this.reason = '';
+        this.sure = false;
       });
     },
+    closeMonth() {
+      return this.run(async () => {
+        const { message } = await api('POST', `/closings/${this.check.month}`, { note: this.note });
+        await this.fetchMonth();
+        return message;
+      });
+    },
+    reopen() {
+      return this.run(async () => {
+        const { message } = await api('POST', `/closings/${this.check.month}/reopen`, { reason: this.reason });
+        await this.fetchMonth();
+        return message;
+      });
+    },
+    exportExcel() { location.href = `${API_URL}/closings/${this.monthly.month}/export`; },
+    my: (month) => month.split('-').reverse().join('/'),
     open(r) {
       return this.run(async () => {
         this.detail = await api('GET', `/timesheets/monthly/${r.employee_id}` + query({ month: this.monthly.month }));
