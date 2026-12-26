@@ -4,6 +4,12 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 26/12/2026
 
+**Bước 5: đăng ký và duyệt**
+- Thêm bảng `requests`, `approvals`; trang Đơn từ với 6 loại đơn, duyệt hai cấp; bảng công chỉ tính đơn đã duyệt đủ cấp.
+- Đối chiếu lại file tháng 10: vẫn khớp 345/345 lượt trễ và 55/55 người.
+- Lỗi gặp khi thử trên trình duyệt: ô Nhân viên ẩn nhưng bắt buộc nhập làm nút Gửi đơn không chạy với nhân viên thường. Đã sửa.
+- Chưa chạy trên MySQL.
+
 **Bước 4: đăng nhập và phân quyền**
 - Thêm cột đăng nhập, vai trò vào `users`; trang Đăng nhập, Tài khoản; lệnh `account:create-admin`; lọc bảng công theo người được xem.
 - Test quét mọi đường dẫn API theo từng vai trò. Đã thử 4 loại người dùng trên trình duyệt với dữ liệu giả.

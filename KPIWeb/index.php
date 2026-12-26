@@ -14,13 +14,14 @@ $pages = [
     'lich_truc' => 'Ngày lễ, ngày mổ, lịch trực',
     'ngoai_le' => 'Miễn tính đi trễ',
     'dang_nhap' => 'Đăng nhập',
+    'don_tu' => 'Đơn từ',
     'tai_khoan' => 'Tài khoản',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
-$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan'];
-$menu = ['luot_cham' => 'Dữ liệu', 'bang_cong' => 'Bảng công', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản'];
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan'];
+$menu = ['luot_cham' => 'Dữ liệu', 'bang_cong' => 'Bảng công', 'don_tu' => 'Đơn từ', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản'];
 // Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
-$needs = ['bang_cong' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin'];
+$needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin'];
 
 $page = $_GET['page'] ?? 'bang_cong';
 if (! is_string($page) || ! isset($pages[$page])) {

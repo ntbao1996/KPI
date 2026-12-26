@@ -1,11 +1,11 @@
 function view() {
   const SESSIONS = { am: 'Sáng', pm: 'Chiều' };
   const STATUS = { ok: '', missing: 'Thiếu lượt', absent: 'Vắng', holiday: 'Nghỉ lễ', pending: 'Chưa hết giờ', leave: 'Nghỉ' };
-  const LEAVES = { P: 'nghỉ phép', CD: 'nghỉ chế độ', KL: 'nghỉ không lương', off: 'nghỉ tuần', comp_duty: 'nghỉ bù trực', comp_sunday: 'nghỉ bù Chủ nhật', comp_holiday: 'nghỉ bù lễ' };
+  const LEAVES = { P: 'nghỉ phép', CD: 'nghỉ chế độ', KL: 'nghỉ không lương', off: 'nghỉ tuần', comp_duty: 'nghỉ bù trực', comp_sunday: 'nghỉ bù Chủ nhật', comp_holiday: 'nghỉ bù lễ', comp_unearned: 'nghỉ bù không được tính' };
   const LEVELS = { ignored: 'bỏ qua', light: 'nhẹ', heavy: 'trên 5 phút', exempt: 'được miễn', unknown: 'chưa kết luận', deducted: 'đã trừ vào làm thêm' };
   const OPEN = { unfinished: 'Tháng chưa hết', no_schedule: 'Có ngày chưa có đợt lịch' };
   const DUTY = { normal: 'thường', surgery: 'ngày mổ', sunday: 'Chủ nhật', holiday: 'ngày lễ' };
-  const NOTES = { friday_unmarked: 'Thứ Sáu chưa đánh dấu mổ', no_friday_schedule: 'Chưa có lịch thứ Sáu không mổ', continuous: 'Làm liên tục từ 24 giờ' };
+  const NOTES = { friday_unmarked: 'Thứ Sáu chưa đánh dấu mổ', no_friday_schedule: 'Chưa có lịch thứ Sáu không mổ', continuous: 'Làm liên tục từ 24 giờ', comp_unearned: 'Nghỉ bù nhưng chưa làm ca được bù' };
   const counted = (level) => level === 'light' || level === 'heavy';
   return page({
     f: { from: param('from'), to: param('to'), q: param('q') }, only: param('only'), data: null, NOTES,
@@ -39,7 +39,7 @@ function view() {
     },
     hasIssue(r) {
       const sessions = Object.values(r.sessions);
-      return r.review.length > 0 || r.notes.includes('continuous') || ['missing', 'absent'].includes(r.duty?.status)
+      return r.review.length > 0 || r.notes.includes('continuous') || r.notes.includes('comp_unearned') || ['missing', 'absent'].includes(r.duty?.status)
         || sessions.some((s) => ['missing', 'absent'].includes(s.status) || counted(s.late_level) || counted(s.early_level));
     },
     get rows() { return this.only ? this.data.rows.filter((r) => this.hasIssue(r)) : this.data.rows; },
@@ -64,7 +64,7 @@ function view() {
     duties: (r) => Object.entries(r.duties).filter(([, n]) => n).map(([key, n]) => `${DUTY[key]} ${n}`).join(', '),
     leaves: (r) => Object.entries(r.leaves).map(([key, n]) => `${LEAVES[key] ?? key} ${n} buổi`).join(', '),
     openText: (r) => r.open.map((o) => OPEN[o]).join('. '),
-    todo: (r) => [[r.missing, 'buổi thiếu lượt'], [r.absent, 'buổi vắng'], [r.review, 'ngày có lượt chưa rõ'], [r.duty_issues, 'ca trực thiếu lượt hoặc vắng'], [r.unknown, 'lần trễ, sớm chưa kết luận'], [r.holiday_unchosen, 'ngày lễ chưa chọn nghỉ bù hay làm thêm']]
+    todo: (r) => [[r.requests_pending, 'đơn chờ duyệt'], [r.leaves.comp_unearned, 'buổi nghỉ bù không được tính'], [r.missing, 'buổi thiếu lượt'], [r.absent, 'buổi vắng'], [r.review, 'ngày có lượt chưa rõ'], [r.duty_issues, 'ca trực thiếu lượt hoặc vắng'], [r.unknown, 'lần trễ, sớm chưa kết luận'], [r.holiday_unchosen, 'ngày lễ chưa chọn nghỉ bù hay làm thêm']]
       .filter(([n]) => n).map(([n, text]) => `${n} ${text}`),
     faultText: (x) => `${SESSIONS[x.session]} ${x.kind === 'late' ? 'trễ' : 'về sớm'} ${x.minutes} phút (${LEVELS[x.level]})`,
     /** Từng bước ra kết quả của một người. */

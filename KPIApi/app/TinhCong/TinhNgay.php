@@ -28,7 +28,7 @@ final readonly class TinhNgay
      * Mỗi ngày của $days gồm:
      *  - normal, no_surgery: lịch của thứ đó, dạng [am => [phút, phút], pm => ...]
      *  - holiday (bool), surgery (bool, null = chưa đánh dấu), duty (bool)
-     *  - exempt: danh sách buổi được miễn đi trễ
+     *  - exempt: danh sách buổi được miễn đi trễ; exempt_early: buổi được miễn về sớm, có thể bỏ trống
      *  - leaves: [am => loại nghỉ, ...]: P, CD, KL, off (nghỉ tuần), comp_duty, comp_sunday, comp_holiday; có thể bỏ trống
      *  - overtimes: [[phút, phút], ...] giờ làm thêm khai trong ngày; có thể bỏ trống
      *
@@ -79,7 +79,7 @@ final readonly class TinhNgay
                 if ($block['kind'] === 'duty') {
                     $row['duty'] = $this->duty($block, $offset, XepLoaiTruc::classify(new DateTimeImmutable($date), $day['holiday'], (bool) $day['surgery']));
                 } elseif ($block['kind'] === 'work') {
-                    $row['sessions'] += $this->sessions($block, $offset, $certain, $day['exempt']);
+                    $row['sessions'] += $this->sessions($block, $offset, $certain, $day['exempt'], $day['exempt_early'] ?? []);
                 }
             }
             foreach ($plan[$date]['leaves'] as $name => [$start, $end]) {
@@ -154,7 +154,7 @@ final readonly class TinhNgay
         };
     }
 
-    private function sessions(array $block, int $offset, bool $certain, array $exempt): array
+    private function sessions(array $block, int $offset, bool $certain, array $exempt, array $exemptEarly): array
     {
         $names = array_keys($block['sessions']);
         // Khối thiếu lượt thì lượt còn lại có thể là vào hoặc ra, nên chờ bổ sung rồi mới kết luận trễ, sớm.
@@ -172,7 +172,7 @@ final readonly class TinhNgay
                 'status' => $block['status'],
                 'minutes' => $block['status'] === 'ok' ? $end - $start : 0,
                 'late' => $late, 'late_level' => $this->level($late, $certain, in_array($name, $exempt, true)),
-                'early' => $early, 'early_level' => $this->level($early, $certain, false),
+                'early' => $early, 'early_level' => $this->level($early, $certain, in_array($name, $exemptEarly, true)),
             ];
         }
 

@@ -60,6 +60,7 @@ Chạy trong `KPIApi`, trừ lệnh `dotnet`.
 - Vai trò: nhân viên, Nhân sự, quản trị. Người chấm ABC lấy từ ô "Người chấm ABC" của từng nhân viên, không phải vai trò riêng.
 - Đường dẫn API mới phải nằm trong một nhóm `DaDangNhap` ở `routes/api.php`; `DangNhapTest` báo lỗi nếu quên.
 - Đường dẫn trả dữ liệu theo người phải lọc bằng `app/Services/PhamViXem.php`.
+- Đơn từ: quyền duyệt từng đơn nằm ở `app/Services/DuyetDonService.php`. Tài khoản duyệt đơn phải được gắn với nhân viên, để chặn tự duyệt đơn của mình.
 - Quên mật khẩu: quản trị bấm Đặt lại mật khẩu. Quản trị duy nhất quên thì chạy lại `account:create-admin` với tên khác.
 
 ## Thêm loại máy
@@ -70,7 +71,8 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 ## Giới hạn hiện tại
 
 - `ChiMayChu` vẫn chặn mọi máy khác gọi API. Chỉ bỏ khi web đã có HTTPS, và khi đó đặt `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`.
-- Công tháng là tạm tính (`app/TinhCong/`): chưa có đăng ký nghỉ, làm thêm và chưa chốt tháng.
+- Chưa chốt tháng: sửa lịch hoặc duyệt đơn cũ vẫn làm đổi công tháng trước.
+- Mỗi đơn nghỉ là một ngày; nghỉ dài ngày phải gửi nhiều đơn.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.
 - Mật khẩu kết nối máy được mã hóa bằng `APP_KEY`; đổi hoặc mất khóa này thì phải nhập lại.

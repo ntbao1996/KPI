@@ -75,7 +75,7 @@ class DangNhapTest extends TestCase
         // Vai trò của từng nhóm đường dẫn, như bảng quyền đã duyệt.
         foreach ($this->endpoints() as [, $path, $need]) {
             $expected = match (explode('/', $path)[2]) {
-                'auth' => 'self', 'timesheets' => 'employee', 'devices', 'accounts' => 'admin', default => 'hr',
+                'auth' => 'self', 'timesheets', 'requests' => 'employee', 'devices', 'accounts' => 'admin', default => 'hr',
             };
             $this->assertSame($expected, $need, $path);
         }

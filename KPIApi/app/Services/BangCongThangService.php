@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\DonTu;
 use App\Models\DotLich;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
@@ -15,7 +16,7 @@ final readonly class BangCongThangService
     public function __construct(private BangCongService $daily) {}
 
     /**
-     * Đơn nghỉ, làm thêm và lựa chọn ngày lễ có ở bước đăng ký; hiện chưa có nên kết quả là tạm tính.
+     * Chỉ tính đơn đã duyệt đủ cấp. requests_pending là số đơn trong tháng còn chờ duyệt.
      *
      * @param  Collection<int, NhanVien>  $employees  người có mã chấm công
      * @return array<int, array{month: array, days: array}> theo id nhân viên
@@ -28,13 +29,20 @@ final readonly class BangCongThangService
         $calculator = new TinhThang(config('cham_cong.rules'));
         $scheduledFrom = $this->scheduledFrom();
 
+        $ids = $employees->pluck('id');
+        $choices = DonTu::where('status', 'approved')->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])
+            ->where(fn ($w) => $w->where('kind', 'holiday')->orWhere('source_type', 'holiday'))->get()->groupBy('employee_id');
+        $pending = DonTu::whereIn('status', DonTu::WAITING)->whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])
+            ->selectRaw('employee_id, count(*) as total')->groupBy('employee_id')->pluck('total', 'employee_id');
+
         $result = [];
         foreach ($this->daily->days($employees, $first, $last) as $id => $days) {
             $e = $employees->firstWhere('id', $id);
             [$hired, $left] = [$e->hired_on?->format('Y-m-d'), $e->left_on?->format('Y-m-d')];
             $open = $this->openReasons($days, max($from, $hired ?? $from), min($to, $left ?? $to), $scheduledFrom);
-            $month = $calculator->run($days, $calculator->standard($from, $to, $holidays, $hired, $left), $holidays, conclude: ! $open);
-            $result[$id] = ['month' => $month + ['open' => $open], 'days' => $days];
+            $month = $calculator->run($days, $calculator->standard($from, $to, $holidays, $hired, $left), $holidays,
+                ($choices[$id] ?? collect())->mapWithKeys(fn ($r) => $r->kind === 'holiday' ? [$r->date => 'overtime'] : [$r->source_date => 'comp'])->all(), conclude: ! $open);
+            $result[$id] = ['month' => $month + ['open' => $open, 'requests_pending' => (int) ($pending[$id] ?? 0)], 'days' => $days];
         }
 
         return $result;

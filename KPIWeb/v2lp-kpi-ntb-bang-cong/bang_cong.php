@@ -26,7 +26,7 @@
           <tr>
             <td x-text="`${weekday(r.date)} ${dmy(r.date)}`"></td><td x-text="r.code"></td><td x-text="r.name"></td>
             <td><template x-for="s in parts(r)" :key="s.key"><div><span x-text="`${s.name} ${s.from}–${s.to}`"></span> <span :class="bad(s.status) ? 'error' : 'muted'" x-show="s.label" x-text="s.label"></span></div></template></td>
-            <td x-text="r.punches.join('  ')"></td>
+            <td><span x-text="r.punches.join('  ')"></span><div class="muted" x-show="r.corrections.length" x-text="`Bổ sung: ${r.corrections.join(', ')}`"></div></td>
             <td><template x-for="x in faults(r)" :key="x.text"><div :class="x.bad ? 'error' : 'muted'" x-text="x.text"></div></template></td>
             <td><span :class="{ error: bad(r.duty?.status) }" x-text="duty(r.duty)"></span><div x-show="r.overtime" x-text="overtime(r.overtime)"></div></td>
             <td x-text="hours(r.work_minutes)"></td>
@@ -47,7 +47,7 @@
 </form>
 <template x-if="monthly">
   <div>
-    <p class="msg warn">Số liệu tạm tính. Chưa có phần đăng ký nên buổi nghỉ tuần, nghỉ phép vẫn hiện là vắng, và làm thêm ngoài lịch bằng 0.</p>
+    <p class="msg warn">Số liệu còn thay đổi cho đến khi chốt tháng. Chỉ tính đơn đã duyệt đủ cấp; buổi nghỉ chưa có đơn được duyệt vẫn hiện là vắng.</p>
     <p class="msg warn" x-show="monthly.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${monthly.unmarked_fridays.map(dmy).join(', ')}.`"></span> <a x-show="can('hr')" :href="`?page=lich_truc&month=${monthly.month}`">Đánh dấu</a></p>
     <details class="msg warn" x-show="monthly.no_code.length">
       <summary x-text="`${monthly.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>

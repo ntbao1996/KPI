@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CaTruc;
+use App\Models\DonTu;
 use App\Models\DotLich;
 use App\Models\LichLamViec;
 use App\Models\LuotCham;
@@ -43,19 +44,26 @@ final readonly class BangCongService
 
     /**
      * @param  Collection<int, NhanVien>  $employees  người có mã chấm công
+     * @param  DonTu|null  $pretend  đơn đang chờ, tính thử như đã duyệt
      * @return array<int, array<string, array>> id nhân viên => ngày => kết quả; bỏ ngày không có gì
      */
-    public function days(Collection $employees, Carbon $from, Carbon $to): array
+    public function days(Collection $employees, Carbon $from, Carbon $to, ?DonTu $pretend = null): array
     {
+        $ids = $employees->pluck('id');
+        $range = [$from->format('Y-m-d'), $to->format('Y-m-d')];
+        $requests = $this->approved($ids, $from, $to, $pretend);
+        $inRange = fn (string $date) => $date >= $range[0] && $date <= $range[1];
+        // Buổi nghỉ bù chỉ được cộng khi đã làm ca được bù, nên phải tính cả ngày của ca đó.
+        $sources = $requests->flatten()->where('kind', 'comp')->filter(fn ($r) => $inRange($r->date))->pluck('source_date');
         // Dư một ngày ở hai đầu để đủ ca trực qua đêm.
-        [$start, $end] = [$from->copy()->subDay(), $to->copy()->addDay()];
+        $start = Carbon::parse(min([$range[0], ...$sources]))->subDay();
+        $end = Carbon::parse(max([$range[1], ...$sources]))->addDay();
         $dates = [];
         for ($day = $start->copy(); $day <= $end; $day->addDay()) {
             $dates[$day->format('Y-m-d')] = $day->dayOfWeekIso;
         }
         [$first, $last] = [$start->format('Y-m-d'), $end->format('Y-m-d')];
 
-        $ids = $employees->pluck('id');
         $calendar = NgayLich::whereBetween('date', [$first, $last])->get()->keyBy('date');
         $duties = CaTruc::whereIn('employee_id', $ids)->whereBetween('date', [$first, $last])->get()->groupBy('employee_id')->map->pluck('date');
         $exemptions = NgoaiLe::whereIn('employee_id', $ids)->get()->groupBy('employee_id');
@@ -70,6 +78,9 @@ final readonly class BangCongService
         $result = [];
         foreach ($employees as $e) {
             $days = [];
+            $mine = ($requests[$e->id] ?? collect())->groupBy('kind');
+            $on = fn (string $kind, string $date) => ($mine[$kind] ?? collect())->where('date', $date);
+            $rests = ($mine['leave'] ?? collect())->concat($mine['comp'] ?? [])->groupBy('date');
             foreach ($dates as $date => $weekday) {
                 $working = ($e->hired_on === null || $e->hired_on->format('Y-m-d') <= $date) && ($e->left_on === null || $e->left_on->format('Y-m-d') >= $date);
                 $period = $periods->first(fn ($p) => $p->starts_on->format('Y-m-d') <= $date);
@@ -80,15 +91,65 @@ final readonly class BangCongService
                     'holiday' => $calendar[$date]->is_holiday ?? false,
                     'surgery' => $calendar[$date]->has_surgery ?? null,
                     'duty' => $working && ($duties[$e->id] ?? collect())->contains($date),
-                    'exempt' => ($exemptions[$e->id] ?? collect())->filter->covers($date)->flatMap->sessions()->unique()->values()->all(),
+                    'exempt' => ($exemptions[$e->id] ?? collect())->filter->covers($date)->flatMap->sessions()
+                        ->concat($on('exempt', $date)->where('fault', 'late')->pluck('session'))->unique()->values()->all(),
+                    'exempt_early' => $on('exempt', $date)->where('fault', 'early')->pluck('session')->all(),
+                    'leaves' => ($rests[$date] ?? collect())->mapWithKeys(fn ($r) => [$r->session => $r->leaveCode()])->all(),
+                    'overtimes' => $on('overtime', $date)->map(fn ($r) => [$r->starts_min, $r->ends_min])->values()->all(),
                 ];
             }
-            $rows = $calculator->run($days, ($punches[$e->code] ?? collect())->pluck('punched_at')->all(), $e->dailyPunches(), $now);
-            unset($rows[$first], $rows[$last]);
-            $result[$e->id] = array_filter($rows, fn ($r) => $r['sessions'] || $r['duty'] || $r['punches']);
+            $corrections = ($mine['punch'] ?? collect())->whereBetween('date', [$first, $last])->sortBy('starts_min');
+            $times = ($punches[$e->code] ?? collect())->pluck('punched_at')->concat($corrections->map(fn ($r) => "{$r->date} ".LichLamViec::clock($r->starts_min).':00'))->sort()->values()->all();
+            $rows = $calculator->run($days, $times, $e->dailyPunches(), $now);
+            foreach ($rows as $date => $row) {
+                $rows[$date]['corrections'] = $corrections->where('date', $date)->map(fn ($r) => LichLamViec::clock($r->starts_min))->values()->all();
+            }
+            $rows = $this->dropUnearned($rows, $mine['comp'] ?? collect());
+            $result[$e->id] = array_filter($rows, fn ($r, $date) => $inRange($date) && ($r['sessions'] || $r['duty'] || $r['punches'] || $r['overtime']), ARRAY_FILTER_USE_BOTH);
         }
 
         return $result;
+    }
+
+    /** Số buổi nghỉ bù một ngày công sinh ra. Ca chưa diễn ra thì tạm tính là có. */
+    public static function earned(array $row, string $type): int
+    {
+        $worked = fn (?array $part) => in_array($part['status'] ?? '', ['ok', 'pending'], true);
+
+        return match ($type) {
+            'duty' => $worked($row['duty']) ? 1 : 0,
+            'sunday' => $worked($row['sessions']['pm'] ?? null) ? 1 : 0,
+            'holiday' => count(array_filter($row['sessions'], $worked)),
+        };
+    }
+
+    /** @return Collection<int, Collection<int, DonTu>> đơn đã duyệt, theo id nhân viên */
+    private function approved(Collection $ids, Carbon $from, Carbon $to, ?DonTu $pretend): Collection
+    {
+        // Lấy đủ tháng để biết một ca được bù bao nhiêu buổi; dư hai ngày cho ca trực cuối tháng trước.
+        $range = [$from->copy()->startOfMonth()->subDays(2)->format('Y-m-d'), $to->copy()->endOfMonth()->addDays(2)->format('Y-m-d')];
+
+        return DonTu::where('status', 'approved')->whereIn('employee_id', $ids)->whereBetween('date', $range)->orderBy('id')->get()
+            ->concat($pretend ? [$pretend] : [])->groupBy('employee_id');
+    }
+
+    /** Buổi nghỉ bù mà ca được bù không làm, hoặc đã bù đủ số buổi, thì không cộng giờ. */
+    private function dropUnearned(array $rows, Collection $compensations): array
+    {
+        foreach ($compensations->groupBy(fn ($r) => "{$r->source_type} {$r->source_date}") as $entries) {
+            $source = $rows[$entries[0]->source_date] ?? null;
+            foreach ($entries->values()->slice($source ? self::earned($source, $entries[0]->source_type) : 0) as $entry) {
+                if ($source && ($rows[$entry->date]['sessions'][$entry->session]['status'] ?? '') === 'leave') {
+                    $session = &$rows[$entry->date]['sessions'][$entry->session];
+                    $rows[$entry->date]['work_minutes'] -= $session['minutes'];
+                    $session = ['minutes' => 0, 'leave' => 'comp_unearned'] + $session;
+                    unset($session);
+                    $rows[$entry->date]['notes'][] = 'comp_unearned';
+                }
+            }
+        }
+
+        return $rows;
     }
 
     /** @return array<string, array{int, int}> */

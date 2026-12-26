@@ -3,6 +3,7 @@
 use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\BangCongThangController;
 use App\Http\Controllers\DangNhapController;
+use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichTrucController;
@@ -34,6 +35,13 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, 
         Route::get('/timesheets', [BangCongController::class, 'index']);
         Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
         Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
+
+        // Quyền theo từng đơn nằm ở DuyetDonService.
+        Route::get('/requests', [DonTuController::class, 'index']);
+        Route::get('/requests/options', [DonTuController::class, 'options']);
+        Route::get('/requests/{entry}', [DonTuController::class, 'show']);
+        Route::post('/requests', [DonTuController::class, 'store']);
+        Route::post('/requests/{entry}/decide', [DonTuController::class, 'decide']);
     });
 
     Route::middleware(DaDangNhap::class.':hr')->group(function () {

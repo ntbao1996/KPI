@@ -119,9 +119,8 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - **Xong khi:** đạt các test ở mục 6 và khớp file tháng 10 theo mục 7.
 
 ### Bước 3. Tính tháng (đã xong phần code, 26/12/2026)
-- Điểm trừ khớp 55/55 người trong sheet `KTRA 3-CHOT` của file tháng 10. Số liệu còn là tạm tính cho đến khi có đăng ký ở bước 5.
+- Điểm trừ khớp 55/55 người trong sheet `KTRA 3-CHOT` của file tháng 10. Số liệu còn thay đổi cho đến khi chốt tháng ở bước 6.
 - Quy ước đã duyệt: làm thêm nối liền ca thì mốc ra dời đến hết giờ khai, đứng riêng thì phải có lượt vào và ra riêng; làm ngày lễ mà chưa chọn thì cộng vào tổng giờ và nhắc; tháng chưa hết hoặc thiếu lịch thì chưa kết luận vượt, thiếu, điểm trừ.
-- Bước 5 nối dữ liệu vào: `leaves`, `overtimes` của `TinhNgay` và `holidayChoices` của `TinhThang`.
 - `TinhThang`, `TinhDiemTru`. Trong bước này, đăng ký và làm thêm lấy từ dữ liệu test.
 - Màn hình bảng công tháng; bấm vào một người để xem cách ra từng con số.
 - **Xong khi:** đạt test tháng ở mục 6.
@@ -134,7 +133,9 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Giữ `ChiMayChu` cùng với đăng nhập. Chỉ mở ra mạng nội bộ sau khi test phân quyền đạt và đã có HTTPS.
 - **Xong khi:** có test chứng minh người này không xem hoặc duyệt được dữ liệu ngoài quyền.
 
-### Bước 5. Đăng ký và duyệt
+### Bước 5. Đăng ký và duyệt (đã xong phần code, 26/12/2026)
+- Mọi loại đơn nằm chung bảng `requests`, lịch sử duyệt ở `approvals` (thay cho `leave_requests`, `overtime_requests`, `holiday_choices`, `punch_corrections` ở mục 4).
+- Quy ước đã duyệt: nghỉ tuần chỉ một cấp, còn lại hai cấp; P, CD, KL gửi sau được nhưng ghi "đăng ký sau", nghỉ tuần và nghỉ bù phải gửi trước; Nhân sự nhập hộ được; nghỉ bù cho ca trực sắp tới được, nếu không trực thì không cộng giờ; làm ngày lễ mấy buổi thì bù mấy buổi.
 - Form buổi nghỉ, nghỉ bù, làm thêm, ngày lễ, giờ bổ sung, ngoại lệ theo buổi.
 - Duyệt hai cấp: người chấm ABC, rồi Nhân sự. Người chưa có người chấm ABC thì chỉ qua Nhân sự. Không ai được tự duyệt đơn của mình.
 - Nghỉ bù: kiểm tra còn buổi, trong tháng của ngày ra trực; ra trực Chủ nhật thì không có.
