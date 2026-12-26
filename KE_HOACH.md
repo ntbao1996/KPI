@@ -126,12 +126,12 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Màn hình bảng công tháng; bấm vào một người để xem cách ra từng con số.
 - **Xong khi:** đạt test tháng ở mục 6.
 
-### Bước 4. Đăng nhập và phân quyền
+### Bước 4. Đăng nhập và phân quyền (đã xong phần code, 26/12/2026)
 - Làm trước phần duyệt, vì duyệt phải biết ai đang bấm.
 - Vai trò: nhân viên, người chấm ABC, Phòng Hành chính - Nhân sự, quản trị.
 - Nhân viên chỉ xem được của mình; người chấm ABC xem được người mình chấm; Nhân sự xem được tất cả.
 - Quản trị tạo tài khoản, không cho tự đăng ký. Giới hạn số lần đăng nhập sai.
-- Thay `ChiMayChu` bằng đăng nhập. Chỉ mở ra mạng nội bộ sau khi test phân quyền đạt và đã có HTTPS.
+- Giữ `ChiMayChu` cùng với đăng nhập. Chỉ mở ra mạng nội bộ sau khi test phân quyền đạt và đã có HTTPS.
 - **Xong khi:** có test chứng minh người này không xem hoặc duyệt được dữ liệu ngoài quyền.
 
 ### Bước 5. Đăng ký và duyệt

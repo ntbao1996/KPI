@@ -7,6 +7,7 @@ async function api(method, path, body) {
   try {
     response = await fetch(API_URL + path, {
       method,
+      credentials: 'include',
       headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
       body: body && !form ? JSON.stringify(body) : body,
     });
@@ -17,6 +18,11 @@ async function api(method, path, body) {
     data = await response.json();
   } catch {
     throw { errors: [`API trả lời không đúng định dạng (mã ${response.status}).`] };
+  }
+  // Hết phiên hoặc còn mật khẩu tạm: sang trang đăng nhập, làm xong thì quay lại đây.
+  if ((response.status === 401 || data.must_change_password) && param('page') !== 'dang_nhap' && !response.ok) {
+    location.replace(query({ page: 'dang_nhap', next: location.search.slice(1) }));
+    return new Promise(() => {});
   }
   if (response.status === 404) throw { errors: ['Không tìm thấy dữ liệu này.'] };
   if (!response.ok) {
@@ -48,6 +54,27 @@ function page(own) {
 
 const param = (name) => new URLSearchParams(location.search).get(name) ?? '';
 const query = (values) => '?' + new URLSearchParams(values);
+
+/** Người đang đăng nhập; null nếu chưa. */
+const whoami = api('GET', '/auth/me').catch(() => null);
+
+/** Phần chung quanh mọi trang: menu theo quyền và đăng xuất. */
+function session() {
+  const LEVEL = { employee: 1, hr: 2, admin: 3 };
+  return {
+    account: null,
+    async init() { this.account = await whoami; },
+    can(need) { return !!this.account && !this.account.must_change_password && LEVEL[this.account.role] >= LEVEL[need]; },
+    async logout() {
+      try {
+        await api('POST', '/auth/logout');
+      } catch (e) {
+        return alert(`Chưa đăng xuất được. ${e.errors?.[0] ?? ''}`);
+      }
+      location.href = '?page=dang_nhap';
+    },
+  };
+}
 
 /** Giữ bộ lọc trên thanh địa chỉ để tải lại hoặc bấm Quay lại không mất. */
 function remember(name, values) {

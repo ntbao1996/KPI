@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\BangCongThangController;
+use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonViController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichTrucController;
@@ -9,44 +10,65 @@ use App\Http\Controllers\LuotChamController;
 use App\Http\Controllers\MayChamCongController;
 use App\Http\Controllers\NgoaiLeController;
 use App\Http\Controllers\NhanVienController;
+use App\Http\Controllers\TaiKhoanController;
 use App\Http\Middleware\BatBuocAjax;
 use App\Http\Middleware\ChiMayChu;
+use App\Http\Middleware\DaDangNhap;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware([ChiMayChu::class, BatBuocAjax::class])->group(function () {
-    Route::get('/punches', [LuotChamController::class, 'index']);
-    Route::get('/punches/export', [LuotChamController::class, 'export']);
+// ChiMayChu còn giữ đến khi web có HTTPS. Đường dẫn mới phải nằm trong một nhóm DaDangNhap.
+Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class])->group(function () {
+    Route::post('/auth/login', [DangNhapController::class, 'login']);
 
-    Route::get('/employees', [NhanVienController::class, 'index']);
-    Route::get('/employees/{employee}', [NhanVienController::class, 'show']);
-    Route::put('/employees/{employee}', [NhanVienController::class, 'update']);
+    Route::middleware(DaDangNhap::class.':self')->group(function () {
+        Route::get('/auth/me', [DangNhapController::class, 'me']);
+        Route::post('/auth/logout', [DangNhapController::class, 'logout']);
+        Route::put('/auth/password', [DangNhapController::class, 'changePassword']);
+    });
 
-    Route::get('/units', [DonViController::class, 'index']);
-    Route::put('/units', [DonViController::class, 'update']);
+    // Chỉ trả người mà tài khoản được xem (PhamViXem).
+    Route::middleware(DaDangNhap::class.':employee')->group(function () {
+        Route::get('/timesheets', [BangCongController::class, 'index']);
+        Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
+        Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
+    });
 
-    Route::get('/schedules', [LichLamViecController::class, 'index']);
-    Route::post('/schedules', [LichLamViecController::class, 'store']);
-    Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);
-    Route::put('/schedules/{period}/{employee}', [LichLamViecController::class, 'update']);
+    Route::middleware(DaDangNhap::class.':hr')->group(function () {
+        Route::get('/punches', [LuotChamController::class, 'index']);
+        Route::get('/punches/export', [LuotChamController::class, 'export']);
+        Route::get('/employees', [NhanVienController::class, 'index']);
+        Route::get('/employees/{employee}', [NhanVienController::class, 'show']);
+        Route::put('/employees/{employee}', [NhanVienController::class, 'update']);
+        Route::get('/units', [DonViController::class, 'index']);
+        Route::put('/units', [DonViController::class, 'update']);
+        Route::get('/schedules', [LichLamViecController::class, 'index']);
+        Route::post('/schedules', [LichLamViecController::class, 'store']);
+        Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);
+        Route::put('/schedules/{period}/{employee}', [LichLamViecController::class, 'update']);
+        Route::get('/calendar', [LichTrucController::class, 'index']);
+        Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
+        Route::post('/duties', [LichTrucController::class, 'storeDuty']);
+        Route::post('/duties/{duty}/delete', [LichTrucController::class, 'destroyDuty']);
+        Route::get('/exemptions', [NgoaiLeController::class, 'index']);
+        Route::post('/exemptions', [NgoaiLeController::class, 'store']);
+        Route::put('/exemptions/{exemption}', [NgoaiLeController::class, 'update']);
+        Route::post('/exemptions/{exemption}/delete', [NgoaiLeController::class, 'destroy']);
+    });
 
-    Route::get('/devices', [MayChamCongController::class, 'index']);
-    Route::post('/devices', [MayChamCongController::class, 'store']);
-    Route::post('/devices/import', [MayChamCongController::class, 'import']);
-    Route::put('/devices/{device}', [MayChamCongController::class, 'update']);
-    Route::post('/devices/{device}/test', [MayChamCongController::class, 'test']);
-    Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
+    Route::middleware(DaDangNhap::class.':admin')->group(function () {
+        Route::get('/devices', [MayChamCongController::class, 'index']);
+        Route::post('/devices', [MayChamCongController::class, 'store']);
+        Route::post('/devices/import', [MayChamCongController::class, 'import']);
+        Route::put('/devices/{device}', [MayChamCongController::class, 'update']);
+        Route::post('/devices/{device}/test', [MayChamCongController::class, 'test']);
+        Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
 
-    Route::get('/timesheets', [BangCongController::class, 'index']);
-    Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
-    Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
-
-    Route::get('/calendar', [LichTrucController::class, 'index']);
-    Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
-    Route::post('/duties', [LichTrucController::class, 'storeDuty']);
-    Route::post('/duties/{duty}/delete', [LichTrucController::class, 'destroyDuty']);
-
-    Route::get('/exemptions', [NgoaiLeController::class, 'index']);
-    Route::post('/exemptions', [NgoaiLeController::class, 'store']);
-    Route::put('/exemptions/{exemption}', [NgoaiLeController::class, 'update']);
-    Route::post('/exemptions/{exemption}/delete', [NgoaiLeController::class, 'destroy']);
+        Route::get('/accounts', [TaiKhoanController::class, 'index']);
+        Route::post('/accounts', [TaiKhoanController::class, 'store']);
+        Route::put('/accounts/{account}', [TaiKhoanController::class, 'update']);
+        Route::post('/accounts/{account}/password', [TaiKhoanController::class, 'resetPassword']);
+    });
 });

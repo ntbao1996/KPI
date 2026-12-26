@@ -16,6 +16,12 @@ class ChamCongTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signIn($this->account('admin'));
+    }
+
     private function device(string $driver = 'demo', array $extra = []): MayChamCong
     {
         return MayChamCong::create(['name' => 'Cổng', 'driver' => $driver, 'host' => '10.0.0.1', 'port' => 4370, 'machine_number' => 1, 'enabled' => true, ...$extra]);

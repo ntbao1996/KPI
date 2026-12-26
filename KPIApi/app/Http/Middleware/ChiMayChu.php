@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Web chưa có đăng nhập nên chỉ cho mở trên chính máy chủ. Thay bằng middleware auth khi có đăng nhập. */
+/** Chỉ cho mở trên chính máy chủ. Bỏ khi web đã có HTTPS, nếu không mật khẩu đi qua mạng không mã hóa. */
 class ChiMayChu
 {
     public function handle(Request $request, Closure $next): Response

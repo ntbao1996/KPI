@@ -20,6 +20,7 @@ class BangCongTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->signIn($this->account('admin'));
         $this->travelTo('2026-12-20 12:00:00');
         $this->person = NhanVien::create(['hr_id' => 1, 'code' => '11', 'name' => 'Trần A']);
         NhanVien::create(['hr_id' => 2, 'name' => 'Lê B']);

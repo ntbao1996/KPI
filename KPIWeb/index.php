@@ -13,12 +13,16 @@ $pages = [
     'bang_cong' => 'Bảng công theo ngày',
     'lich_truc' => 'Ngày lễ, ngày mổ, lịch trực',
     'ngoai_le' => 'Miễn tính đi trễ',
+    'dang_nhap' => 'Đăng nhập',
+    'tai_khoan' => 'Tài khoản',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
-$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le'];
-$menu = ['luot_cham' => 'Dữ liệu', 'bang_cong' => 'Bảng công', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công'];
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan'];
+$menu = ['luot_cham' => 'Dữ liệu', 'bang_cong' => 'Bảng công', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản'];
+// Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
+$needs = ['bang_cong' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin'];
 
-$page = $_GET['page'] ?? 'luot_cham';
+$page = $_GET['page'] ?? 'bang_cong';
 if (! is_string($page) || ! isset($pages[$page])) {
     http_response_code(404);
     exit('Không có trang này.');
@@ -39,8 +43,10 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <script src="<?= $asset("js/{$folder}/{$page}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
-<body>
-  <nav><strong>Chấm công</strong><?php foreach ($menu as $key => $label) { ?><a href="?page=<?= $key ?>"><?= $label ?></a><?php } ?></nav>
+<body x-data="session()">
+  <nav><strong>Chấm công</strong><?php foreach ($menu as $key => $label) { ?><a href="?page=<?= $key ?>" x-show="can('<?= $needs[$key] ?? 'hr' ?>')" x-cloak><?= $label ?></a><?php } ?>
+    <span class="account" x-show="account" x-cloak><span x-text="account?.name"></span><a href="?page=dang_nhap">Đổi mật khẩu</a><button type="button" class="alt" @click="logout()">Đăng xuất</button></span>
+  </nav>
   <main x-data="view()">
     <h1 x-text="title || '<?= $pages[$page] ?>'"><?= $pages[$page] ?></h1>
     <p class="msg ok" x-show="ok" x-text="ok" x-cloak role="status"></p>

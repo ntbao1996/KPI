@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\NhanVien;
 use App\Services\BangCongService;
 use App\Services\BangCongThangService;
+use App\Services\PhamViXem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -13,14 +14,14 @@ use Illuminate\Support\Collection;
 /** Bảng công tháng, tính lại mỗi lần xem. */
 class BangCongThangController extends Controller
 {
-    public function __construct(private readonly BangCongService $daily, private readonly BangCongThangService $monthly) {}
+    public function __construct(private readonly BangCongService $daily, private readonly BangCongThangService $monthly, private readonly PhamViXem $scope) {}
 
     public function index(Request $request): JsonResponse
     {
         $first = $this->month($request);
         $q = trim($request->validate(['q' => 'nullable|string|max:150'], [], ['q' => 'mã hoặc tên'])['q'] ?? '');
         $last = $first->copy()->endOfMonth()->startOfDay();
-        [$known, $noCode] = $this->daily->people($first, $last, $q)->partition(fn ($e) => $e->code !== null);
+        [$known, $noCode] = $this->scope->filter($request->user(), $this->daily->people($first, $last, $q))->partition(fn ($e) => $e->code !== null);
 
         $months = $this->monthly->months($known->values(), $first);
 
@@ -35,6 +36,7 @@ class BangCongThangController extends Controller
     /** Cách ra từng con số của một người. */
     public function show(Request $request, NhanVien $employee): JsonResponse
     {
+        abort_unless($this->scope->allows($request->user(), $employee), 403, 'Bạn không được xem bảng công của người này.');
         abort_if($employee->code === null, 422, 'Người này chưa có mã chấm công nên chưa tính được.');
         $first = $this->month($request);
         ['month' => $month, 'days' => $days] = $this->monthly->months(Collection::make([$employee]), $first)[$employee->id];

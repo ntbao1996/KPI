@@ -13,7 +13,7 @@
 <template x-if="data">
   <div>
     <p class="msg warn" x-show="!data.has_schedule">Ngày bắt đầu chưa có đợt lịch nào áp dụng, nên chưa tính được công.</p>
-    <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a :href="`?page=lich_truc&month=${(data.unmarked_fridays[0] ?? '').slice(0, 7)}`">Đánh dấu</a></p>
+    <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('hr')" :href="`?page=lich_truc&month=${(data.unmarked_fridays[0] ?? '').slice(0, 7)}`">Đánh dấu</a></p>
     <details class="msg warn" x-show="data.no_code.length">
       <summary x-text="`${data.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>
       <p x-text="data.no_code.join(', ')"></p>
@@ -48,7 +48,7 @@
 <template x-if="monthly">
   <div>
     <p class="msg warn">Số liệu tạm tính. Chưa có phần đăng ký nên buổi nghỉ tuần, nghỉ phép vẫn hiện là vắng, và làm thêm ngoài lịch bằng 0.</p>
-    <p class="msg warn" x-show="monthly.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${monthly.unmarked_fridays.map(dmy).join(', ')}.`"></span> <a :href="`?page=lich_truc&month=${monthly.month}`">Đánh dấu</a></p>
+    <p class="msg warn" x-show="monthly.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${monthly.unmarked_fridays.map(dmy).join(', ')}.`"></span> <a x-show="can('hr')" :href="`?page=lich_truc&month=${monthly.month}`">Đánh dấu</a></p>
     <details class="msg warn" x-show="monthly.no_code.length">
       <summary x-text="`${monthly.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>
       <p x-text="monthly.no_code.join(', ')"></p>

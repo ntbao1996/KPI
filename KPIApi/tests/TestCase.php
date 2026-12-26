@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Http\Middleware\DaDangNhap;
+use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -10,5 +12,17 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         $this->withHeader('X-Requested-With', 'XMLHttpRequest'); // như KPIWeb
+    }
+
+    protected function account(string $role, ?int $employeeId = null, array $extra = []): User
+    {
+        return User::create($extra + ['username' => $role.User::count(), 'name' => $role, 'password' => 'mat-khau-thu', 'role' => $role,
+            'employee_id' => $employeeId, 'is_active' => true, 'must_change_password' => false]);
+    }
+
+    /** Đăng nhập thẳng, không qua API. */
+    protected function signIn(User $user): static
+    {
+        return $this->actingAs($user)->withSession([DaDangNhap::SESSION_KEY => $user->passwordMark()]);
     }
 }

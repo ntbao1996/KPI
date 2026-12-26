@@ -21,6 +21,12 @@ class NhanSuTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->signIn($this->account('admin'));
+    }
+
     private const SQL = <<<'SQL'
         INSERT INTO khoa_phong (id, ten) VALUES
         (1, 'Khoa A');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DotLich;
 use App\Services\BangCongService;
+use App\Services\PhamViXem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,7 +15,7 @@ class BangCongController extends Controller
 {
     private const MAX_DAYS = 31;
 
-    public function index(Request $request, BangCongService $service): JsonResponse
+    public function index(Request $request, BangCongService $service, PhamViXem $scope): JsonResponse
     {
         $data = $request->validate([
             'from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d', 'q' => 'nullable|string|max:150',
@@ -30,7 +31,7 @@ class BangCongController extends Controller
         }
         $q = trim($data['q'] ?? '');
 
-        $people = $service->people($from, $to, $q);
+        $people = $scope->filter($request->user(), $service->people($from, $to, $q));
         [$known, $noCode] = $people->partition(fn ($e) => $e->code !== null);
 
         $rows = [];

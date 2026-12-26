@@ -9,5 +9,6 @@ return [
     'allowed_headers' => ['Accept', 'Content-Type', 'X-Requested-With'],
     'exposed_headers' => [],
     'max_age' => 600,
-    'supports_credentials' => false,
+    // Để trình duyệt gửi cookie đăng nhập. Không được đặt allowed_origins là '*'.
+    'supports_credentials' => true,
 ];

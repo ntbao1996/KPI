@@ -35,10 +35,13 @@ Thêm trang: tính năng mới đặt trong thư mục riêng `v2lp-kpi-ntb-<tê
 4. Để tự tải định kỳ, mở thêm cửa sổ trong `KPIApi` chạy `php artisan schedule:work`.
 
 5. Nhập nhân viên, lịch và mã chấm công: xem trước bằng `php artisan hr:import --dry-run`, rồi chạy `php artisan hr:import`.
+6. Tạo quản trị đầu tiên: `php artisan account:create-admin <tên-đăng-nhập> "<Tên hiển thị>"`, gõ mật khẩu khi được hỏi.
+   Đăng nhập trên web rồi cấp tài khoản cho người khác ở trang Tài khoản.
 
 Máy chạy web phải là Windows và đã đăng ký SDK 32-bit của hãng (`zkemkeeper.dll`, `FP_CLOCK.ocx`).
 
 Đổi cổng thì đặt biến môi trường `CHAMCONG_API_URL` cho web và `WEB_ORIGINS` trong `KPIApi/.env`.
+Web và API phải mở bằng cùng tên máy (đều là `127.0.0.1`), nếu không trình duyệt không gửi cookie đăng nhập.
 
 ## Lệnh hay dùng
 
@@ -52,6 +55,13 @@ Chạy trong `KPIApi`, trừ lệnh `dotnet`.
 - Sửa cầu nối thì build lại và chép vào `KPIApi/bin`:
   `dotnet build KPIDeviceBridge -c Release`
 
+## Quyền
+
+- Vai trò: nhân viên, Nhân sự, quản trị. Người chấm ABC lấy từ ô "Người chấm ABC" của từng nhân viên, không phải vai trò riêng.
+- Đường dẫn API mới phải nằm trong một nhóm `DaDangNhap` ở `routes/api.php`; `DangNhapTest` báo lỗi nếu quên.
+- Đường dẫn trả dữ liệu theo người phải lọc bằng `app/Services/PhamViXem.php`.
+- Quên mật khẩu: quản trị bấm Đặt lại mật khẩu. Quản trị duy nhất quên thì chạy lại `account:create-admin` với tên khác.
+
 ## Thêm loại máy
 
 Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong `app/Providers/AppServiceProvider.php`.
@@ -59,7 +69,7 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 
 ## Giới hạn hiện tại
 
-- Chưa có đăng nhập, nên `ChiMayChu` chặn mọi máy khác gọi API. Thay bằng `auth` khi có đăng nhập.
+- `ChiMayChu` vẫn chặn mọi máy khác gọi API. Chỉ bỏ khi web đã có HTTPS, và khi đó đặt `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`.
 - Công tháng là tạm tính (`app/TinhCong/`): chưa có đăng ký nghỉ, làm thêm và chưa chốt tháng.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.

@@ -4,6 +4,12 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 26/12/2026
 
+**Bước 4: đăng nhập và phân quyền**
+- Thêm cột đăng nhập, vai trò vào `users`; trang Đăng nhập, Tài khoản; lệnh `account:create-admin`; lọc bảng công theo người được xem.
+- Test quét mọi đường dẫn API theo từng vai trò. Đã thử 4 loại người dùng trên trình duyệt với dữ liệu giả.
+- Giữ `ChiMayChu` đến khi có HTTPS. Chưa chạy trên MySQL.
+- Trang mở đầu đổi từ Dữ liệu sang Bảng công, vì nhân viên không xem được trang Dữ liệu.
+
 **Bước 3: tính công tháng**
 - Viết `TinhThang`, `TinhDiemTru`, `GhepLamThem`; trang Bảng công có thêm phần xem theo tháng và cách ra từng con số.
 - Đối chiếu file tháng 10: điểm trừ khớp 55/55 người (10 người bị trừ), lượt trễ vẫn khớp 345/345.

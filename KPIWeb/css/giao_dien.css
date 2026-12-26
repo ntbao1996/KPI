@@ -1,6 +1,7 @@
 body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: #1d2733; background: #f5f7f9; }
 nav { display: flex; flex-wrap: wrap; gap: 20px; padding: 12px 24px; background: #17405e; color: #fff; }
 nav a { color: #dcebf5; text-decoration: none; }
+nav .account { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
 nav a:hover { text-decoration: underline; }
 main { max-width: 1100px; margin: 0 auto; padding: 16px 24px 48px; }
 h1 { font-size: 24px; } h2 { font-size: 18px; margin-top: 32px; }
