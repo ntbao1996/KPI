@@ -42,11 +42,11 @@ Bốn chỗ ở mục 8 của QT cũng đang theo cách hiểu tạm: người c
 ## 4. Thiết kế
 
 ### Nguyên tắc
-- **Một database** `chamcong`. Bảng mới tạo bằng migration, giữ cách đặt tên tiếng Anh như code đang có. Không ghi vào `quan_ly_nhan_su`.
-- **Phần tính toán tách khỏi web và database**, đặt ở `app/Attendance/`: nhận dữ liệu, trả kết quả. Nhờ vậy test được từng quy tắc mà không cần máy chấm công.
+- **Một database** `chamcong`. Bảng mới tạo bằng migration, tên bảng và cột giữ tiếng Anh như đang có; tên file và class đặt bằng tiếng Việt không dấu. Không ghi vào `quan_ly_nhan_su`.
+- **Phần tính toán tách khỏi web và database**, đặt ở `app/TinhCong/`: nhận dữ liệu, trả kết quả. Nhờ vậy test được từng quy tắc mà không cần máy chấm công.
 - **Lượt chấm gốc không đổi.** Mọi chỉnh sửa là một dòng riêng có lý do và người duyệt.
 - **Không đoán.** Lượt chấm không khớp rõ ràng với lịch thì đánh dấu "cần xem".
-- **Mốc số** (5 phút, bỏ qua 3 phút, 8 giờ, 24 giờ, bảng điểm trừ, giờ trực) để ở `config/attendance.php`.
+- **Mốc số** (5 phút, bỏ qua 3 phút, 8 giờ, 24 giờ, bảng điểm trừ, giờ trực) để ở `config/cham_cong.php`.
 - Tính bằng phút, số nguyên. Chỉ đổi ra giờ khi hiển thị.
 
 ### Bảng dữ liệu
@@ -68,17 +68,17 @@ Bốn chỗ ở mục 8 của QT cũng đang theo cách hiểu tạm: người c
 
 Thứ tự lấy kiểu lượt: của người, rồi của nhóm, rồi của khoa/phòng, cuối cùng là 4.
 
-### Các lớp tính toán (`app/Attendance/`)
+### Các lớp tính toán (`app/TinhCong/`)
 
 | Lớp | Việc |
 |---|---|
-| `DayPlanner` | Từ lịch, ngày lễ, ngày mổ, nghỉ và trực, lập các buổi phải làm và các lượt phải chấm |
-| `PunchMatcher` | Ghép lượt chấm vào các mốc phải chấm; báo thiếu lượt, cần xem |
-| `DayCalculator` | Phút trễ, phút sớm, giờ công, vắng, giờ trực của một ngày |
-| `OvertimeMatcher` | Phần giờ khai nằm trong giờ có mặt; loại phần trùng lịch và trùng ca trực |
-| `MonthCalculator` | Mức chuẩn, vượt mức, trừ về sớm, trừ giờ thiếu |
-| `PenaltyCalculator` | Đếm lỗi và gợi ý điểm trừ |
-| `DutyClassifier` | Loại trực: lễ, Chủ nhật, mổ, thường |
+| `LapKeHoachNgay` | Từ lịch, ngày lễ, ngày mổ, nghỉ và trực, lập các buổi phải làm và các lượt phải chấm |
+| `GhepLuotCham` | Ghép lượt chấm vào các mốc phải chấm; báo thiếu lượt, cần xem |
+| `TinhNgay` | Phút trễ, phút sớm, giờ công, vắng, giờ trực của một ngày |
+| `GhepLamThem` | Phần giờ khai nằm trong giờ có mặt; loại phần trùng lịch và trùng ca trực |
+| `TinhThang` | Mức chuẩn, vượt mức, trừ về sớm, trừ giờ thiếu |
+| `TinhDiemTru` | Đếm lỗi và gợi ý điểm trừ |
+| `XepLoaiTruc` | Loại trực: lễ, Chủ nhật, mổ, thường |
 
 ### Thứ tự tính một tháng
 1. Lấy lượt chấm từ ngày cuối tháng trước đến trưa ngày 1 tháng sau, để đủ hai đầu ca trực qua đêm.
@@ -109,14 +109,14 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - **Xong khi:** có đủ 84 nhân viên và 944 buổi của 78 người; tổng giờ tuần khớp view `v_tong_gio_tuan`.
 
 ### Bước 2. Tính từng ngày
-- `calendar_days`, `duties`, `exemptions` và các lớp `DayPlanner`, `PunchMatcher`, `DayCalculator`, `DutyClassifier`.
+- `calendar_days`, `duties`, `exemptions` và các lớp `LapKeHoachNgay`, `GhepLuotCham`, `TinhNgay`, `XepLoaiTruc`.
 - Màn hình bảng công theo ngày: giờ lịch, lượt chấm, trễ, sớm, thiếu lượt, cần xem.
 - Màn hình nhập ngày lễ, ngày mổ, lịch trực và ngoại lệ; nạp sẵn 7 ngoại lệ trong QT.
 - Thứ Sáu chưa đánh dấu mổ hoặc không mổ thì không tính trễ, và hiện nhắc nhở.
 - **Xong khi:** đạt các test ở mục 6 và khớp file tháng 10 theo mục 7.
 
 ### Bước 3. Tính tháng
-- `MonthCalculator`, `PenaltyCalculator`. Trong bước này, đăng ký và làm thêm lấy từ dữ liệu test.
+- `TinhThang`, `TinhDiemTru`. Trong bước này, đăng ký và làm thêm lấy từ dữ liệu test.
 - Màn hình bảng công tháng; bấm vào một người để xem cách ra từng con số.
 - **Xong khi:** đạt test tháng ở mục 6.
 
@@ -125,7 +125,7 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Vai trò: nhân viên, người chấm ABC, Phòng Hành chính - Nhân sự, quản trị.
 - Nhân viên chỉ xem được của mình; người chấm ABC xem được người mình chấm; Nhân sự xem được tất cả.
 - Quản trị tạo tài khoản, không cho tự đăng ký. Giới hạn số lần đăng nhập sai.
-- Thay `LocalOnly` bằng đăng nhập. Chỉ mở ra mạng nội bộ sau khi test phân quyền đạt và đã có HTTPS.
+- Thay `ChiMayChu` bằng đăng nhập. Chỉ mở ra mạng nội bộ sau khi test phân quyền đạt và đã có HTTPS.
 - **Xong khi:** có test chứng minh người này không xem hoặc duyệt được dữ liệu ngoài quyền.
 
 ### Bước 5. Đăng ký và duyệt

@@ -72,8 +72,8 @@ namespace ChamCong.DeviceBridge
                 var req = json.Deserialize<Request>(Console.In.ReadToEnd());
                 switch (req.Sdk)
                 {
-                    case "zk": res = ZkReader.Run(req); break;
-                    case "fpclock": res = FpClockReader.Run(req); break;
+                    case "zk": res = DocMayZk.Run(req); break;
+                    case "fpclock": res = DocMayFpClock.Run(req); break;
                     default: throw new DeviceException("SDK không hỗ trợ: " + req.Sdk);
                 }
                 res.Ok = true;

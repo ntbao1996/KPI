@@ -14,7 +14,7 @@ Trong `KPIWeb`:
 
 - `index.php`: khung chung, menu và danh sách trang.
 - `v2lp-kpi-ntb/<trang>.php`, `js/v2lp-kpi-ntb/<trang>.js`: giao diện và xử lý của từng trang.
-- `js/helper.js`: gọi API và báo lỗi. `app/ini.php`: địa chỉ API. `css/`, `lib/`: giao diện và thư viện.
+- `js/ham_chung.js`: gọi API và báo lỗi. `app/cau_hinh.php`: địa chỉ API. `css/`, `lib/`: giao diện và thư viện.
 
 Thêm trang: tạo hai file trên rồi khai báo tên trong `index.php`.
 
@@ -54,12 +54,12 @@ Chạy trong `KPIApi`, trừ lệnh `dotnet`.
 
 ## Thêm loại máy
 
-Trong `KPIApi`, viết lớp theo `app/Devices/DeviceDriver.php`, đăng ký trong `app/Providers/AppServiceProvider.php`.
+Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong `app/Providers/AppServiceProvider.php`.
 "Máy giả (demo)" chỉ có khi `APP_ENV` là `local` hoặc `testing`.
 
 ## Giới hạn hiện tại
 
-- Chưa có đăng nhập, nên `LocalOnly` chặn mọi máy khác gọi API. Thay bằng `auth` khi có đăng nhập.
+- Chưa có đăng nhập, nên `ChiMayChu` chặn mọi máy khác gọi API. Thay bằng `auth` khi có đăng nhập.
 - Chưa tính công. Mới có nhân viên, lịch và lượt chấm.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.

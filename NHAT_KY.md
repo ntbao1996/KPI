@@ -2,6 +2,12 @@
 
 Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiền lương vào file này. Mã trong ngoặc là commit.
 
+## 26/12/2026
+
+- Đổi tên file code tự viết (và class cùng tên) sang tiếng Việt không dấu: PHP dùng `NhanVien`, trang web dùng `nhan_vien`. Tên bảng, cột, đường dẫn API, lệnh artisan và file chuẩn của Laravel giữ nguyên.
+- Tham số `?page=` trên web đổi theo tên trang mới.
+- 22 test đạt, cầu nối build được, 7 trang mở được (chưa thử với dữ liệu vì MySQL đang tắt).
+
 ## 25/12/2026
 
 ### Đã làm

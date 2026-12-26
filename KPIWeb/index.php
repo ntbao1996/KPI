@@ -1,19 +1,19 @@
 <?php
 
 // Khung chung. Mỗi trang gồm v2lp-kpi-ntb/<trang>.php (giao diện) và js/v2lp-kpi-ntb/<trang>.js (xử lý).
-$ini = require __DIR__.'/app/ini.php';
+$ini = require __DIR__.'/app/cau_hinh.php';
 $pages = [
-    'punches' => 'Dữ liệu chấm công',
-    'employees' => 'Nhân viên',
-    'employee' => 'Sửa nhân viên',
-    'units' => 'Số lượt chấm mỗi ngày',
-    'schedules' => 'Lịch làm việc',
-    'schedule' => 'Lịch của nhân viên',
-    'devices' => 'Máy chấm công',
+    'luot_cham' => 'Dữ liệu chấm công',
+    'nhan_vien' => 'Nhân viên',
+    'sua_nhan_vien' => 'Sửa nhân viên',
+    'don_vi' => 'Số lượt chấm mỗi ngày',
+    'lich_lam_viec' => 'Lịch làm việc',
+    'lich_nhan_vien' => 'Lịch của nhân viên',
+    'may_cham_cong' => 'Máy chấm công',
 ];
-$menu = ['punches' => 'Dữ liệu', 'employees' => 'Nhân viên', 'schedules' => 'Lịch làm việc', 'devices' => 'Máy chấm công'];
+$menu = ['luot_cham' => 'Dữ liệu', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công'];
 
-$page = $_GET['page'] ?? 'punches';
+$page = $_GET['page'] ?? 'luot_cham';
 if (! is_string($page) || ! isset($pages[$page])) {
     http_response_code(404);
     exit('Không có trang này.');
@@ -28,8 +28,8 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="api-url" content="<?= htmlspecialchars($ini['api_url']) ?>">
   <title><?= $pages[$page] ?> - Chấm công</title>
-  <link rel="stylesheet" href="<?= $asset('css/main.css') ?>">
-  <script src="<?= $asset('js/helper.js') ?>"></script>
+  <link rel="stylesheet" href="<?= $asset('css/giao_dien.css') ?>">
+  <script src="<?= $asset('js/ham_chung.js') ?>"></script>
   <script src="<?= $asset("js/v2lp-kpi-ntb/{$page}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
