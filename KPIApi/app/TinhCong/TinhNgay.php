@@ -10,6 +10,9 @@ use DateTimeImmutable;
  */
 final readonly class TinhNgay
 {
+    /** Nghỉ được cộng giờ như có làm. Các loại khác (KL, off, comp_holiday) không cộng. */
+    private const CREDITED = ['P', 'CD', 'comp_duty', 'comp_sunday'];
+
     private LapKeHoachNgay $planner;
 
     private GhepLuotCham $matcher;
@@ -26,6 +29,8 @@ final readonly class TinhNgay
      *  - normal, no_surgery: lịch của thứ đó, dạng [am => [phút, phút], pm => ...]
      *  - holiday (bool), surgery (bool, null = chưa đánh dấu), duty (bool)
      *  - exempt: danh sách buổi được miễn đi trễ
+     *  - leaves: [am => loại nghỉ, ...]: P, CD, KL, off (nghỉ tuần), comp_duty, comp_sunday, comp_holiday; có thể bỏ trống
+     *  - overtimes: [[phút, phút], ...] giờ làm thêm khai trong ngày; có thể bỏ trống
      *
      * @param  array<string, array>  $days  khóa Y-m-d, liên tục; nên dư một ngày ở hai đầu để đủ ca trực qua đêm
      * @param  list<string>  $punches  Y-m-d H:i:s
@@ -45,10 +50,15 @@ final readonly class TinhNgay
         foreach ($days as $date => $day) {
             [$slots, $certain, $notes] = $this->slots($date, $day);
             $offset = $minute("{$date} 00:00:00");
-            foreach ($this->planner->blocks($offset, $slots, $punchesPerDay, $day['duty'], $dutyBefore) as $block) {
+            $sessions = $this->planner->sessions($offset, $slots, $day['duty'], $dutyBefore);
+            $leaves = array_intersect_key($sessions, $day['leaves'] ?? []);
+            $work = array_diff_key($sessions, $leaves);
+            $declared = array_map(fn ($o) => [$offset + $o[0], $offset + $o[1]], $day['overtimes'] ?? []);
+            $extra = GhepLamThem::free($declared, [...array_values($sessions), ...$this->planner->dutyRanges($offset, $day['duty'], $dutyBefore)]);
+            foreach ($this->planner->blocks($offset, $work, $punchesPerDay, $day['duty'], $extra) as $block) {
                 $blocks[] = $block + ['date' => $date];
             }
-            $plan[$date] = compact('offset', 'certain', 'notes');
+            $plan[$date] = compact('offset', 'certain', 'notes', 'leaves', 'declared', 'extra');
             $dutyBefore = $day['duty'];
         }
 
@@ -58,9 +68,9 @@ final readonly class TinhNgay
 
         $result = [];
         foreach ($days as $date => $day) {
-            ['offset' => $offset, 'certain' => $certain, 'notes' => $notes] = $plan[$date];
+            ['offset' => $offset, 'certain' => $certain, 'notes' => $notes, 'extra' => $extra] = $plan[$date];
             $today = fn (array $list) => array_values(array_filter($list, fn ($p) => $p >= $offset && $p < $offset + 1440));
-            $row = ['sessions' => [], 'duty' => null, 'work_minutes' => 0, 'punches' => $this->clocks(array_unique($today($punches)), $offset),
+            $row = ['sessions' => [], 'duty' => null, 'overtime' => null, 'work_minutes' => 0, 'punches' => $this->clocks(array_unique($today($punches)), $offset),
                 'review' => $this->clocks($today($matched['review']), $offset), 'notes' => $notes];
             foreach ($blocks as $block) {
                 if ($block['date'] !== $date) {
@@ -68,9 +78,19 @@ final readonly class TinhNgay
                 }
                 if ($block['kind'] === 'duty') {
                     $row['duty'] = $this->duty($block, $offset, XepLoaiTruc::classify(new DateTimeImmutable($date), $day['holiday'], (bool) $day['surgery']));
-                } else {
+                } elseif ($block['kind'] === 'work') {
                     $row['sessions'] += $this->sessions($block, $offset, $certain, $day['exempt']);
                 }
+            }
+            foreach ($plan[$date]['leaves'] as $name => [$start, $end]) {
+                $row['sessions'][$name] = $this->leave($day['leaves'][$name], $start, $end, $offset, $day['holiday']);
+            }
+            ksort($row['sessions']);
+            if ($plan[$date]['declared']) {
+                $row['overtime'] = [
+                    'declared' => $this->ranges($plan[$date]['declared'], $offset),
+                    'minutes' => GhepLamThem::minutes($extra, $this->presence($blocks)),
+                ];
             }
             $row['work_minutes'] = array_sum(array_column($row['sessions'], 'minutes'));
             $result[$date] = $row;
@@ -101,11 +121,33 @@ final readonly class TinhNgay
         return $day['no_surgery'] ? [$day['no_surgery'], true, []] : [$day['normal'], false, ['no_friday_schedule']];
     }
 
+    /** Các khoảng có mặt: từ lượt vào đến lượt ra của khối đủ lượt. */
+    private function presence(array $blocks): array
+    {
+        return array_values(array_map(fn ($b) => [$b['in'], $b['out']], array_filter($blocks, fn ($b) => $b['status'] === 'ok')));
+    }
+
+    /** @return list<string> dạng 17:00–19:00 */
+    private function ranges(array $ranges, int $offset): array
+    {
+        return array_map(fn ($r) => $this->clock($r[0] - $offset).'–'.$this->clock($r[1] - $offset), $ranges);
+    }
+
+    /** Ngày lễ đã trừ khỏi mức chuẩn nên nghỉ vào ngày đó không cộng giờ. */
+    private function leave(string $type, int $start, int $end, int $offset, bool $holiday): array
+    {
+        return [
+            'from' => $this->clock($start - $offset), 'to' => $this->clock($end - $offset), 'in' => null, 'out' => null,
+            'status' => 'leave', 'leave' => $type, 'minutes' => ! $holiday && in_array($type, self::CREDITED, true) ? $end - $start : 0,
+            'late' => 0, 'late_level' => null, 'early' => 0, 'early_level' => null,
+        ];
+    }
+
     private function status(array $block, bool $holiday, int $now): string
     {
         return match (true) {
             $block['in'] !== null && $block['out'] !== null => 'ok',
-            $now < $block['end'] + $this->rules['match_window'] => 'pending',
+            $now < $block['out_to'] + $this->rules['match_window'] => 'pending',
             $block['in'] !== null || $block['out'] !== null => 'missing',
             $holiday && $block['kind'] === 'work' => 'holiday',
             default => 'absent',

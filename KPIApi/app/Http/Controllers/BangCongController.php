@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\DotLich;
-use App\Models\NgayLich;
-use App\Models\NhanVien;
 use App\Services\BangCongService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,12 +30,7 @@ class BangCongController extends Controller
         }
         $q = trim($data['q'] ?? '');
 
-        $people = NhanVien::with(['department', 'workGroup'])
-            ->where(fn ($w) => $w->whereNotNull('hr_id')->orWhereHas('schedules'))
-            ->where(fn ($w) => $w->whereNull('hired_on')->orWhereDate('hired_on', '<=', $to))
-            ->where(fn ($w) => $w->whereNull('left_on')->orWhereDate('left_on', '>=', $from))
-            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('code', $q)->orWhereLike('name', "%{$q}%")))
-            ->orderByRaw('hr_id is null')->orderBy('hr_id')->orderBy('id')->get();
+        $people = $service->people($from, $to, $q);
         [$known, $noCode] = $people->partition(fn ($e) => $e->code !== null);
 
         $rows = [];
@@ -51,22 +44,8 @@ class BangCongController extends Controller
         return response()->json([
             'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d'), 'q' => $q, 'rows' => $rows,
             'no_code' => $noCode->pluck('name')->values(),
-            'unmarked_fridays' => $this->unmarkedFridays($from, $to),
+            'unmarked_fridays' => $service->unmarkedFridays($from, $to),
             'has_schedule' => DotLich::whereDate('starts_on', '<=', $from)->exists(),
         ]);
-    }
-
-    /** @return list<string> */
-    private function unmarkedFridays(Carbon $from, Carbon $to): array
-    {
-        $marked = NgayLich::whereBetween('date', [$from->format('Y-m-d'), $to->format('Y-m-d')])->whereNotNull('has_surgery')->pluck('date')->all();
-        $fridays = [];
-        for ($day = $from->copy(); $day <= $to; $day->addDay()) {
-            if ($day->isFriday() && ! in_array($day->format('Y-m-d'), $marked, true)) {
-                $fridays[] = $day->format('Y-m-d');
-            }
-        }
-
-        return $fridays;
     }
 }

@@ -121,10 +121,42 @@ class BangCongTest extends TestCase
         $this->assertSame(['heavy', 'heavy', 'heavy', 'heavy'], $levels());
     }
 
+    public function test_monthly_table_and_detail(): void
+    {
+        $this->travelTo('2027-01-05 08:00:00');
+        $this->person->update(['hired_on' => '2026-12-01', 'left_on' => '2026-12-02']);
+        $this->punches('2026-12-01', '07:06:00', '11:00:00', '13:00:00', '16:55:00');
+        $this->punches('2026-12-02', '07:00:00', '11:00:00', '13:00:00');
+        $this->getJson('/api/timesheets/monthly?month=2026-12')->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('no_code', ['Lê B'])
+            ->assertJsonPath('rows.0.standard', 960)->assertJsonPath('rows.0.total', 720)->assertJsonPath('rows.0.shortage_left', 240)
+            ->assertJsonPath('rows.0.light', 1)->assertJsonPath('rows.0.heavy', 1)->assertJsonPath('rows.0.points', -2)->assertJsonPath('rows.0.missing', 1)
+            ->assertJsonPath('rows.0.open', [])->assertJsonMissingPath('rows.0.faults')->assertJsonCount(4, 'unmarked_fridays');
+
+        $this->getJson("/api/timesheets/monthly/{$this->person->id}?month=2026-12")->assertOk()->assertJsonCount(2, 'days')
+            ->assertJsonPath('result.faults.*.kind', ['late', 'early'])->assertJsonPath('days.0.work_minutes', 480);
+    }
+
+    public function test_month_is_not_concluded_when_open(): void
+    {
+        // Hôm nay là 20/12: tháng 12 chưa hết. Tháng 11 chỉ có lịch từ 16/11.
+        $this->getJson('/api/timesheets/monthly')->assertJsonPath('month', '2026-12')->assertJsonPath('rows.0.open', ['unfinished'])->assertJsonPath('rows.0.shortage', null)->assertJsonPath('rows.0.points', null);
+        $this->getJson('/api/timesheets/monthly?month=2026-11')->assertJsonPath('rows.0.open', ['no_schedule'])->assertJsonPath('rows.0.points', null);
+        $this->person->update(['hired_on' => '2026-11-16']);
+        $this->putJson('/api/calendar/2026-11-24', ['is_holiday' => true, 'has_surgery' => null])->assertOk();
+        $this->getJson('/api/timesheets/monthly?month=2026-11')->assertJsonPath('rows.0.open', [])->assertJsonPath('rows.0.standard', 96 * 60);
+    }
+
+    public function test_monthly_requests_are_checked(): void
+    {
+        $this->getJson('/api/timesheets/monthly?month=sai')->assertJsonValidationErrors('month');
+        $this->getJson('/api/timesheets/monthly/'.NhanVien::firstWhere('hr_id', 2)->id)->assertUnprocessable()->assertJsonPath('message', 'Người này chưa có mã chấm công nên chưa tính được.');
+        $this->getJson('/api/timesheets/monthly/999')->assertNotFound();
+    }
+
     public function test_other_computers_are_refused(): void
     {
         $this->withServerVariables(['REMOTE_ADDR' => '192.168.1.20']);
-        foreach (['timesheets', 'calendar', 'exemptions'] as $path) {
+        foreach (['timesheets', 'timesheets/monthly', 'calendar', 'exemptions'] as $path) {
             $this->getJson("/api/{$path}")->assertForbidden();
         }
     }

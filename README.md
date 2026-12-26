@@ -60,7 +60,7 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 ## Giới hạn hiện tại
 
 - Chưa có đăng nhập, nên `ChiMayChu` chặn mọi máy khác gọi API. Thay bằng `auth` khi có đăng nhập.
-- Mới tính công từng ngày (`app/TinhCong/`). Chưa tính tháng, điểm trừ, làm thêm.
+- Công tháng là tạm tính (`app/TinhCong/`): chưa có đăng ký nghỉ, làm thêm và chưa chốt tháng.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.
 - Mật khẩu kết nối máy được mã hóa bằng `APP_KEY`; đổi hoặc mất khóa này thì phải nhập lại.

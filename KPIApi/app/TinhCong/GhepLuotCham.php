@@ -9,7 +9,7 @@ final readonly class GhepLuotCham
     public function __construct(private array $rules) {}
 
     /**
-     * @param  list<array{start: int, end: int, sessions: array}>  $blocks  xếp theo giờ, không chồng nhau
+     * @param  list<array>  $blocks  từ LapKeHoachNgay, xếp theo giờ, không chồng nhau
      * @param  list<int>  $punches  phút của từng lượt chấm
      * @return array{blocks: list<array>, review: list<int>} mỗi khối có thêm in, out (phút chấm hoặc null), in_shared, out_shared
      */
@@ -23,10 +23,10 @@ final readonly class GhepLuotCham
         $current = 0;
         foreach (array_unique($punches) as $punch) {
             // Ranh giới giữa hai mốc là điểm chính giữa; đúng điểm giữa thì thuộc mốc sau.
-            while (isset($marks[$current + 1]) && 2 * $punch >= $marks[$current]['at'] + $marks[$current + 1]['at']) {
+            while (isset($marks[$current + 1]) && 2 * $punch >= $marks[$current]['to'] + $marks[$current + 1]['from']) {
                 $current++;
             }
-            if ($marks && abs($punch - $marks[$current]['at']) <= $this->rules['match_window']) {
+            if ($marks && $this->distance($punch, $marks[$current]) <= $this->rules['match_window']) {
                 $near[$current][] = $punch;
             } else {
                 $far[] = $punch;
@@ -39,6 +39,11 @@ final readonly class GhepLuotCham
         foreach ($marks as $i => $mark) {
             $marks[$i]['punch'] = $this->pick($mark, $near[$i]);
             array_push($extra, ...array_filter($near[$i], fn ($p) => $p !== $marks[$i]['punch']));
+            // Có khai làm thêm mà chấm nhiều lượt cách nhau: có thể đã ra về rồi quay lại, để người xem.
+            if ($mark['from'] < $mark['to']) {
+                array_push($far, ...array_filter($near[$i], fn ($p) => $p > $mark['from'] - $this->rules['repeat_minutes'] && $p < $mark['to']
+                    && abs($p - $marks[$i]['punch']) > $this->rules['repeat_minutes']));
+            }
         }
         foreach ($blocks as $i => $block) {
             [$in, $out] = [$marks[$block['in_mark']], $marks[$block['out_mark']]];
@@ -49,19 +54,25 @@ final readonly class GhepLuotCham
         return ['blocks' => $blocks, 'review' => $this->review($blocks, $far, $extra)];
     }
 
+    /** Lượt chấm cách khoảng chờ của mốc bao nhiêu phút. */
+    private function distance(int $punch, array $mark): int
+    {
+        return max($mark['from'] - $punch, $punch - $mark['to'], 0);
+    }
+
     /** Hai khối liền nhau dùng chung một mốc: vừa là ra khối trước, vừa là vào khối sau. */
     private function marks(array $blocks): array
     {
         $marks = [];
         foreach ($blocks as $i => $block) {
             $last = count($marks) - 1;
-            if ($last >= 0 && $marks[$last]['at'] === $block['start']) {
+            if ($last >= 0 && $marks[$last]['from'] === $block['in_from'] && $marks[$last]['to'] === $block['in_to']) {
                 $marks[$last]['type'] = 'both';
             } else {
-                $marks[] = ['at' => $block['start'], 'type' => 'in'];
+                $marks[] = ['from' => $block['in_from'], 'to' => $block['in_to'], 'type' => 'in'];
             }
             $blocks[$i]['in_mark'] = count($marks) - 1;
-            $marks[] = ['at' => $block['end'], 'type' => 'out'];
+            $marks[] = ['from' => $block['out_from'], 'to' => $block['out_to'], 'type' => 'out'];
             $blocks[$i]['out_mark'] = count($marks) - 1;
         }
 
@@ -80,8 +91,8 @@ final readonly class GhepLuotCham
             }
             $all = [...$near[$i], ...$near[$i + 1]];
             [$out, $in] = [$all[0], end($all)];
-            if ($in - $out > $this->rules['repeat_minutes'] && $in - $marks[$i]['at'] > 0
-                && abs($out - $marks[$i]['at']) <= $this->rules['match_window'] && abs($in - $marks[$i + 1]['at']) <= $this->rules['match_window']) {
+            if ($in - $out > $this->rules['repeat_minutes'] && $in > $marks[$i]['from']
+                && $this->distance($out, $marks[$i]) <= $this->rules['match_window'] && $this->distance($in, $marks[$i + 1]) <= $this->rules['match_window']) {
                 $near[$i] = array_slice($all, 0, -1);
                 $near[$i + 1] = [$in];
                 // Lượt ở giữa, nếu có, thuộc về lượt ra gần nhất chỉ khi chấm lặp; còn lại để người xem.
@@ -99,7 +110,7 @@ final readonly class GhepLuotCham
             return null;
         }
         if ($mark['type'] === 'both') {
-            usort($punches, fn ($a, $b) => abs($a - $mark['at']) <=> abs($b - $mark['at']));
+            usort($punches, fn ($a, $b) => $this->distance($a, $mark) <=> $this->distance($b, $mark));
         }
 
         return $mark['type'] === 'out' ? end($punches) : $punches[0];
@@ -118,12 +129,13 @@ final readonly class GhepLuotCham
         foreach ($extra as $punch) {
             // Khối đang thiếu một lượt mà lại có lượt thừa: có thể đã ghép nhầm vào với ra.
             foreach ($blocks as $b) {
-                if (($b['in'] === null || $b['out'] === null) && abs($punch - ($b['start'] + $b['end']) / 2) <= ($b['end'] - $b['start']) / 2 + $this->rules['match_window']) {
+                if (($b['in'] === null || $b['out'] === null) && $this->distance($punch, ['from' => $b['in_from'], 'to' => $b['out_to']]) <= $this->rules['match_window']) {
                     $review[] = $punch;
                     break;
                 }
             }
         }
+        $review = array_values(array_unique($review));
         sort($review);
 
         return $review;

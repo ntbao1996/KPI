@@ -16,6 +16,31 @@ use Illuminate\Support\Collection;
 /** Lấy dữ liệu từ database rồi tính công từng ngày. Không ghi gì vào database. */
 final readonly class BangCongService
 {
+    /** @return Collection<int, NhanVien> người còn làm việc trong khoảng này, gồm cả người chưa có mã */
+    public function people(Carbon $from, Carbon $to, string $q = ''): Collection
+    {
+        return NhanVien::with(['department', 'workGroup'])
+            ->where(fn ($w) => $w->whereNotNull('hr_id')->orWhereHas('schedules'))
+            ->where(fn ($w) => $w->whereNull('hired_on')->orWhereDate('hired_on', '<=', $to))
+            ->where(fn ($w) => $w->whereNull('left_on')->orWhereDate('left_on', '>=', $from))
+            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('code', $q)->orWhereLike('name', "%{$q}%")))
+            ->orderByRaw('hr_id is null')->orderBy('hr_id')->orderBy('id')->get();
+    }
+
+    /** @return list<string> thứ Sáu chưa đánh dấu mổ hay không mổ */
+    public function unmarkedFridays(Carbon $from, Carbon $to): array
+    {
+        $marked = NgayLich::whereBetween('date', [$from->format('Y-m-d'), $to->format('Y-m-d')])->whereNotNull('has_surgery')->pluck('date')->all();
+        $fridays = [];
+        for ($day = $from->copy(); $day <= $to; $day->addDay()) {
+            if ($day->isFriday() && ! in_array($day->format('Y-m-d'), $marked, true)) {
+                $fridays[] = $day->format('Y-m-d');
+            }
+        }
+
+        return $fridays;
+    }
+
     /**
      * @param  Collection<int, NhanVien>  $employees  người có mã chấm công
      * @return array<int, array<string, array>> id nhân viên => ngày => kết quả; bỏ ngày không có gì

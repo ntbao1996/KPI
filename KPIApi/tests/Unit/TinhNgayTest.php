@@ -156,6 +156,64 @@ class TinhNgayTest extends TestCase
         $this->assertSame([[10, 'heavy'], [10, 'exempt']], array_map(fn ($s) => [$s['late'], $s['late_level']], array_values($day['sessions'])));
     }
 
+    public function test_overtime_after_work(): void
+    {
+        $overtime = fn (array $clocks, array $ranges, array $day = [], int $perDay = 4) => $this->one($clocks, ['overtimes' => $ranges] + $day, $perDay);
+        $work = ['07:00', '11:00', '13:00'];
+        $this->assertSame(100, $overtime([...$work, '18:40'], [[1020, 1140]])['overtime']['minutes']);
+
+        // Ra lúc 20:00, quá 2 giờ sau ca, vẫn nhận ra nhờ giờ khai.
+        $day = $overtime([...$work, '20:00'], [[1020, 1200]]);
+        $this->assertSame([180, 480, [], ['17:00–20:00']], [$day['overtime']['minutes'], $day['work_minutes'], $day['review'], $day['overtime']['declared']]);
+
+        // Khai mà về đúng giờ hoặc về sớm: không có làm thêm, về sớm so với giờ lịch.
+        $this->assertSame([0, 480], [$overtime([...$work, '17:00'], [[1020, 1200]])['overtime']['minutes'], $overtime([...$work, '17:00'], [[1020, 1200]])['work_minutes']]);
+        $this->assertSame(5, $overtime([...$work, '16:55'], [[1020, 1200]])['sessions']['pm']['early']);
+
+        // Phần trùng lịch không tính; khai trùng nhau chỉ tính một lần.
+        $this->assertSame(60, $overtime([...$work, '18:00'], [[960, 1080], [1020, 1080]])['overtime']['minutes']);
+        $this->assertSame(60, $overtime(['06:00', '11:00', '13:00', '17:00'], [[360, 420]])['overtime']['minutes']);
+        $this->assertSame(60, $overtime(['07:00', '18:00'], [[1020, 1080]], perDay: 2)['overtime']['minutes']);
+
+        // Đang trong giờ làm thêm thì chưa kết luận thiếu lượt ra.
+        $now = $this->calculate(['2026-12-01' => ['normal' => self::OFFICE, 'overtimes' => [[1020, 1200]]]], array_map(fn ($c) => "2026-12-01 {$c}:00", $work), 4, '2026-12-01 19:30:00');
+        $this->assertSame('pending', $now['2026-12-01']['sessions']['pm']['status']);
+
+        // Ra rồi quay lại: tính tạm nhưng phải xem.
+        $this->assertSame(['17:00'], $overtime([...$work, '17:00', '20:00'], [[1020, 1200]])['review']);
+        // Làm xuyên trưa: chỉ tính phần có mặt.
+        $this->assertSame(50, $overtime(['07:00', '11:40', '12:50', '17:00'], [[660, 780]])['overtime']['minutes']);
+    }
+
+    public function test_overtime_standing_alone_needs_its_own_punches(): void
+    {
+        $sunday = fn (array $clocks) => $this->one($clocks, ['normal' => [], 'overtimes' => [[480, 600]]], date: '2026-12-06');
+        $this->assertSame([120, 0, []], [$sunday(['07:55', '10:05'])['overtime']['minutes'], $sunday(['07:55', '10:05'])['work_minutes'], $sunday(['07:55', '10:05'])['review']]);
+        $this->assertSame(0, $sunday(['07:55'])['overtime']['minutes']);
+    }
+
+    public function test_overtime_inside_duty_is_not_counted(): void
+    {
+        $days = $this->calculate([
+            '2026-12-01' => ['normal' => self::OFFICE, 'duty' => true, 'overtimes' => [[1020, 1140]]],
+            '2026-12-02' => ['overtimes' => [[360, 480]]], // 06:00–08:00, trùng ca trực đến 07:00
+        ], ['2026-12-01 07:00:00', '2026-12-01 11:00:00', '2026-12-01 13:00:00', '2026-12-01 17:00:00', '2026-12-02 07:00:00', '2026-12-02 08:00:00']);
+        $this->assertSame([0, 60], array_map(fn ($d) => $d['overtime']['minutes'], array_values($days)));
+        $this->assertSame(840, $days['2026-12-01']['duty']['minutes']);
+    }
+
+    public function test_leave_sessions(): void
+    {
+        $pm = fn (string $type, array $day = []) => $this->one(['07:00', '11:00'], ['leaves' => ['pm' => $type]] + $day);
+        $this->assertSame(['leave', 'P', 480], [$pm('P')['sessions']['pm']['status'], $pm('P')['sessions']['pm']['leave'], $pm('P')['work_minutes']]);
+        $this->assertSame([480, 480, 480, 240, 240, 240], array_map(fn ($t) => $pm($t)['work_minutes'], ['CD', 'comp_duty', 'comp_sunday', 'KL', 'off', 'comp_holiday']));
+        $this->assertSame(240, $pm('P', ['holiday' => true])['work_minutes']);
+        // Người chấm 2 lượt nghỉ một buổi thì chỉ phải chấm cho buổi còn lại.
+        $this->assertSame(480, $this->one(['07:00', '11:00'], ['leaves' => ['pm' => 'P']], 2)['work_minutes']);
+        // Có đơn nghỉ mà vẫn chấm: để người xem.
+        $this->assertSame(['17:00'], $this->one(['07:00', '11:00', '17:00'], ['leaves' => ['pm' => 'P']])['review']);
+    }
+
     public function test_friday_needs_surgery_mark(): void
     {
         $clocks = ['07:10', '11:00', '13:00', '17:00'];

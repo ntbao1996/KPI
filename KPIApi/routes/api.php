@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BangCongController;
+use App\Http\Controllers\BangCongThangController;
 use App\Http\Controllers\DonViController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichTrucController;
@@ -36,6 +37,8 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class])->group(function () {
     Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
 
     Route::get('/timesheets', [BangCongController::class, 'index']);
+    Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
+    Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
 
     Route::get('/calendar', [LichTrucController::class, 'index']);
     Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);

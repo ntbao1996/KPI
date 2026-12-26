@@ -4,6 +4,11 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 26/12/2026
 
+**Bước 3: tính công tháng**
+- Viết `TinhThang`, `TinhDiemTru`, `GhepLamThem`; trang Bảng công có thêm phần xem theo tháng và cách ra từng con số.
+- Đối chiếu file tháng 10: điểm trừ khớp 55/55 người (10 người bị trừ), lượt trễ vẫn khớp 345/345.
+- Chưa chạy trên MySQL.
+
 **Bước 2: tính công từng ngày**
 - Viết `app/TinhCong/`, 3 bảng `calendar_days`, `duties`, `exemptions`, và 3 trang: bảng công, lịch trực, ngoại lệ.
 - Đối chiếu file tháng 10: khớp 345/345 lượt trễ (239 lượt 1–5 phút, 106 lượt trên 5 phút).

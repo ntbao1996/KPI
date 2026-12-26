@@ -118,7 +118,10 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Thứ Sáu chưa đánh dấu mổ hoặc không mổ thì không tính trễ, và hiện nhắc nhở.
 - **Xong khi:** đạt các test ở mục 6 và khớp file tháng 10 theo mục 7.
 
-### Bước 3. Tính tháng
+### Bước 3. Tính tháng (đã xong phần code, 26/12/2026)
+- Điểm trừ khớp 55/55 người trong sheet `KTRA 3-CHOT` của file tháng 10. Số liệu còn là tạm tính cho đến khi có đăng ký ở bước 5.
+- Quy ước đã duyệt: làm thêm nối liền ca thì mốc ra dời đến hết giờ khai, đứng riêng thì phải có lượt vào và ra riêng; làm ngày lễ mà chưa chọn thì cộng vào tổng giờ và nhắc; tháng chưa hết hoặc thiếu lịch thì chưa kết luận vượt, thiếu, điểm trừ.
+- Bước 5 nối dữ liệu vào: `leaves`, `overtimes` của `TinhNgay` và `holidayChoices` của `TinhThang`.
 - `TinhThang`, `TinhDiemTru`. Trong bước này, đăng ký và làm thêm lấy từ dữ liệu test.
 - Màn hình bảng công tháng; bấm vào một người để xem cách ra từng con số.
 - **Xong khi:** đạt test tháng ở mục 6.

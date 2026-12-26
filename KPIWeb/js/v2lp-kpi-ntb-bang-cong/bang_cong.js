@@ -1,13 +1,35 @@
 function view() {
   const SESSIONS = { am: 'Sáng', pm: 'Chiều' };
-  const STATUS = { ok: '', missing: 'Thiếu lượt', absent: 'Vắng', holiday: 'Nghỉ lễ', pending: 'Chưa hết giờ' };
-  const LEVELS = { ignored: 'bỏ qua', light: 'nhẹ', heavy: 'trên 5 phút', exempt: 'được miễn', unknown: 'chưa kết luận' };
+  const STATUS = { ok: '', missing: 'Thiếu lượt', absent: 'Vắng', holiday: 'Nghỉ lễ', pending: 'Chưa hết giờ', leave: 'Nghỉ' };
+  const LEAVES = { P: 'nghỉ phép', CD: 'nghỉ chế độ', KL: 'nghỉ không lương', off: 'nghỉ tuần', comp_duty: 'nghỉ bù trực', comp_sunday: 'nghỉ bù Chủ nhật', comp_holiday: 'nghỉ bù lễ' };
+  const LEVELS = { ignored: 'bỏ qua', light: 'nhẹ', heavy: 'trên 5 phút', exempt: 'được miễn', unknown: 'chưa kết luận', deducted: 'đã trừ vào làm thêm' };
+  const OPEN = { unfinished: 'Tháng chưa hết', no_schedule: 'Có ngày chưa có đợt lịch' };
   const DUTY = { normal: 'thường', surgery: 'ngày mổ', sunday: 'Chủ nhật', holiday: 'ngày lễ' };
   const NOTES = { friday_unmarked: 'Thứ Sáu chưa đánh dấu mổ', no_friday_schedule: 'Chưa có lịch thứ Sáu không mổ', continuous: 'Làm liên tục từ 24 giờ' };
   const counted = (level) => level === 'light' || level === 'heavy';
   return page({
     f: { from: param('from'), to: param('to'), q: param('q') }, only: param('only'), data: null, NOTES,
-    init() { this.load(); },
+    mode: param('mode') === 'month' ? 'month' : 'day', m: { month: param('month'), q: param('q') }, monthly: null, detail: null,
+    init() { this.show(this.mode); },
+    show(mode) {
+      this.mode = mode;
+      this.title = mode === 'month' ? 'Bảng công theo tháng' : '';
+      return mode === 'month' ? this.loadMonth() : this.load();
+    },
+    loadMonth() {
+      return this.run(async () => {
+        this.monthly = await api('GET', '/timesheets/monthly' + query(this.m));
+        this.m = { month: this.monthly.month, q: this.monthly.q };
+        this.detail = null;
+        remember('bang_cong', { mode: 'month', ...this.m });
+      });
+    },
+    open(r) {
+      return this.run(async () => {
+        this.detail = await api('GET', `/timesheets/monthly/${r.employee_id}` + query({ month: this.monthly.month }));
+        this.$nextTick(() => this.$refs.detail.scrollIntoView({ block: 'start' }));
+      });
+    },
     load() {
       return this.run(async () => {
         this.data = await api('GET', '/timesheets' + query(this.f));
@@ -21,7 +43,7 @@ function view() {
         || sessions.some((s) => ['missing', 'absent'].includes(s.status) || counted(s.late_level) || counted(s.early_level));
     },
     get rows() { return this.only ? this.data.rows.filter((r) => this.hasIssue(r)) : this.data.rows; },
-    parts: (r) => Object.entries(r.sessions).map(([key, s]) => ({ key, name: SESSIONS[key], ...s, label: STATUS[s.status] })),
+    parts: (r) => Object.entries(r.sessions).map(([key, s]) => ({ key, name: SESSIONS[key], ...s, label: s.status === 'leave' ? LEAVES[s.leave] ?? STATUS.leave : STATUS[s.status] })),
     bad: (status) => status === 'missing' || status === 'absent',
     /** Các dòng trễ, sớm của một ngày. */
     faults(r) {
@@ -32,10 +54,34 @@ function view() {
       }
       return list;
     },
+    overtime: (o) => (o ? `Làm thêm khai ${o.declared.join(', ')}: được ${o.minutes} phút` : ''),
     duty(d) {
       if (!d) return '';
       const minutes = [d.late && `vào trễ ${d.late} phút`, d.early && `ra sớm ${d.early} phút`].filter(Boolean).join(', ');
       return `Trực ${DUTY[d.type]}: ${d.in ?? '?'}–${d.out ?? '?'}${STATUS[d.status] ? `, ${STATUS[d.status].toLowerCase()}` : ''}${minutes ? `, ${minutes}` : ''}`;
+    },
+    h: (minutes) => (minutes === null ? '…' : String(Math.round((minutes / 60) * 100) / 100)),
+    duties: (r) => Object.entries(r.duties).filter(([, n]) => n).map(([key, n]) => `${DUTY[key]} ${n}`).join(', '),
+    leaves: (r) => Object.entries(r.leaves).map(([key, n]) => `${LEAVES[key] ?? key} ${n} buổi`).join(', '),
+    openText: (r) => r.open.map((o) => OPEN[o]).join('. '),
+    todo: (r) => [[r.missing, 'buổi thiếu lượt'], [r.absent, 'buổi vắng'], [r.review, 'ngày có lượt chưa rõ'], [r.duty_issues, 'ca trực thiếu lượt hoặc vắng'], [r.unknown, 'lần trễ, sớm chưa kết luận'], [r.holiday_unchosen, 'ngày lễ chưa chọn nghỉ bù hay làm thêm']]
+      .filter(([n]) => n).map(([n, text]) => `${n} ${text}`),
+    faultText: (x) => `${SESSIONS[x.session]} ${x.kind === 'late' ? 'trễ' : 'về sớm'} ${x.minutes} phút (${LEVELS[x.level]})`,
+    /** Từng bước ra kết quả của một người. */
+    steps(r) {
+      const h = this.h;
+      return [
+        ['Mức chuẩn (ngày làm việc, trừ Chủ nhật và lễ, × 8 giờ)', h(r.standard)],
+        ['Tổng giờ theo lịch của các buổi đủ lượt', h(r.total)],
+        ...(r.credited ? [['Trong đó giờ nghỉ được hưởng', h(r.credited)]] : []),
+        ['Vượt mức chuẩn', h(r.excess)], ['Thiếu so với mức chuẩn', h(r.shortage)],
+        ['Làm thêm ngoài lịch được công nhận', h(r.outside)],
+        ['Trừ các lần về sớm 1–5 phút', r.outside_early ? `−${r.outside_early} phút` : '0'],
+        ['Trừ giờ thiếu', r.outside_shortage ? `−${h(r.outside_shortage)}` : '0'],
+        ['Làm thêm ngoài lịch còn lại', h(r.outside_left)], ['Giờ thiếu còn lại, chỉ thống kê', h(r.shortage_left)],
+        ['Làm thêm ngày lễ', h(r.holiday_overtime)],
+        [`Lỗi nhẹ ${r.light} lần, trên 5 phút ${r.heavy} lần: điểm trừ gợi ý`, r.points ?? '…'],
+      ];
     },
     hours: (minutes) => (minutes ? Math.round((minutes / 60) * 100) / 100 : ''),
     weekday: (date) => ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(`${date}T00:00:00`).getDay()],

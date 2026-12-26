@@ -23,5 +23,12 @@ return [
         'light_minutes' => 5, // đến mức này là nhẹ, quá là nặng
         'continuous_minutes' => 1440, // làm liên tục từ mức này thì cảnh báo
         'break_minutes' => 180, // nghỉ giữa hai buổi đến mức này vẫn coi là liên tục
+        'standard_day_minutes' => 480, // mức chuẩn mỗi ngày
+        // Điểm trừ gợi ý: từ số lần này trở lên => trừ bấy nhiêu điểm.
+        'penalties' => [
+            'light' => [5 => 2, 6 => 3, 11 => 7],
+            'heavy' => [1 => 2, 2 => 3, 3 => 7],
+            'max' => 7,
+        ],
     ],
 ];
