@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\DonViController;
 use App\Http\Controllers\LichLamViecController;
+use App\Http\Controllers\LichTrucController;
 use App\Http\Controllers\LuotChamController;
 use App\Http\Controllers\MayChamCongController;
+use App\Http\Controllers\NgoaiLeController;
 use App\Http\Controllers\NhanVienController;
 use App\Http\Middleware\BatBuocAjax;
 use App\Http\Middleware\ChiMayChu;
@@ -31,4 +34,16 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class])->group(function () {
     Route::put('/devices/{device}', [MayChamCongController::class, 'update']);
     Route::post('/devices/{device}/test', [MayChamCongController::class, 'test']);
     Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
+
+    Route::get('/timesheets', [BangCongController::class, 'index']);
+
+    Route::get('/calendar', [LichTrucController::class, 'index']);
+    Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
+    Route::post('/duties', [LichTrucController::class, 'storeDuty']);
+    Route::post('/duties/{duty}/delete', [LichTrucController::class, 'destroyDuty']);
+
+    Route::get('/exemptions', [NgoaiLeController::class, 'index']);
+    Route::post('/exemptions', [NgoaiLeController::class, 'store']);
+    Route::put('/exemptions/{exemption}', [NgoaiLeController::class, 'update']);
+    Route::post('/exemptions/{exemption}/delete', [NgoaiLeController::class, 'destroy']);
 });

@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 26/12/2026
 
+**Bước 2: tính công từng ngày**
+- Viết `app/TinhCong/`, 3 bảng `calendar_days`, `duties`, `exemptions`, và 3 trang: bảng công, lịch trực, ngoại lệ.
+- Đối chiếu file tháng 10: khớp 345/345 lượt trễ (239 lượt 1–5 phút, 106 lượt trên 5 phút).
+- `KTRA 1` có 3 người dùng giờ quy định gõ tay khác sheet `GIỜ QĐ`; tính theo `GIỜ QĐ` thì có 29 ô khác.
+- Thư mục dự án chuyển lên `G:\KPI`: nối lại Git, chặn hai thư mục tài liệu khỏi Git, sửa đường dẫn của `hr:import`.
+- Chưa chạy trên MySQL.
+
+**Đổi tên file**
 - Đổi tên file code tự viết (và class cùng tên) sang tiếng Việt không dấu: PHP dùng `NhanVien`, trang web dùng `nhan_vien`. Tên bảng, cột, đường dẫn API, lệnh artisan và file chuẩn của Laravel giữ nguyên.
 - Tham số `?page=` trên web đổi theo tên trang mới.
 - 22 test đạt, cầu nối build được, 7 trang mở được (chưa thử với dữ liệu vì MySQL đang tắt).

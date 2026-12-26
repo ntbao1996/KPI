@@ -108,7 +108,10 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Màn hình nhân viên và lịch. Báo các mã có lượt chấm nhưng chưa gắn với ai.
 - **Xong khi:** có đủ 84 nhân viên và 944 buổi của 78 người; tổng giờ tuần khớp view `v_tong_gio_tuan`.
 
-### Bước 2. Tính từng ngày
+### Bước 2. Tính từng ngày (đã xong phần code, 26/12/2026)
+- Đã khớp 345/345 lượt trễ của file tháng 10. Còn phải chạy trên database thật và nhập 6 ngoại lệ trên web.
+- Quy ước đã duyệt khi ghép lượt chấm: chia đôi khoảng giữa hai mốc; vào lấy lượt đầu, ra lấy lượt cuối; cách mốc quá 2 giờ thì "cần xem". Nếu quanh giờ nghỉ trưa một mốc trống mà mốc kia có hai lượt thì lượt đầu là ra, lượt cuối là vào.
+- Buổi thiếu lượt chỉ hiện số phút trễ, sớm, chưa kết luận lỗi.
 - `calendar_days`, `duties`, `exemptions` và các lớp `LapKeHoachNgay`, `GhepLuotCham`, `TinhNgay`, `XepLoaiTruc`.
 - Màn hình bảng công theo ngày: giờ lịch, lượt chấm, trễ, sớm, thiếu lượt, cần xem.
 - Màn hình nhập ngày lễ, ngày mổ, lịch trực và ngoại lệ; nạp sẵn 7 ngoại lệ trong QT.

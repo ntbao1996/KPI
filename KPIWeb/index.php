@@ -10,14 +10,20 @@ $pages = [
     'lich_lam_viec' => 'Lịch làm việc',
     'lich_nhan_vien' => 'Lịch của nhân viên',
     'may_cham_cong' => 'Máy chấm công',
+    'bang_cong' => 'Bảng công theo ngày',
+    'lich_truc' => 'Ngày lễ, ngày mổ, lịch trực',
+    'ngoai_le' => 'Miễn tính đi trễ',
 ];
-$menu = ['luot_cham' => 'Dữ liệu', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công'];
+// Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le'];
+$menu = ['luot_cham' => 'Dữ liệu', 'bang_cong' => 'Bảng công', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công'];
 
 $page = $_GET['page'] ?? 'luot_cham';
 if (! is_string($page) || ! isset($pages[$page])) {
     http_response_code(404);
     exit('Không có trang này.');
 }
+$folder = $folders[$page] ?? 'v2lp-kpi-ntb';
 // Thêm giờ sửa file để trình duyệt không dùng bản cũ.
 $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
 ?>
@@ -30,7 +36,7 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <title><?= $pages[$page] ?> - Chấm công</title>
   <link rel="stylesheet" href="<?= $asset('css/giao_dien.css') ?>">
   <script src="<?= $asset('js/ham_chung.js') ?>"></script>
-  <script src="<?= $asset("js/v2lp-kpi-ntb/{$page}.js") ?>"></script>
+  <script src="<?= $asset("js/{$folder}/{$page}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
 <body>
@@ -40,7 +46,7 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
     <p class="msg ok" x-show="ok" x-text="ok" x-cloak role="status"></p>
     <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
     <p class="muted" x-show="busy" x-cloak>Đang xử lý…</p>
-<?php require __DIR__."/v2lp-kpi-ntb/{$page}.php"; ?>
+<?php require __DIR__."/{$folder}/{$page}.php"; ?>
   </main>
 </body>
 </html>

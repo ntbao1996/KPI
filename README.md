@@ -16,7 +16,7 @@ Trong `KPIWeb`:
 - `v2lp-kpi-ntb/<trang>.php`, `js/v2lp-kpi-ntb/<trang>.js`: giao diện và xử lý của từng trang.
 - `js/ham_chung.js`: gọi API và báo lỗi. `app/cau_hinh.php`: địa chỉ API. `css/`, `lib/`: giao diện và thư viện.
 
-Thêm trang: tạo hai file trên rồi khai báo tên trong `index.php`.
+Thêm trang: tính năng mới đặt trong thư mục riêng `v2lp-kpi-ntb-<tên-trang>/` và `js/v2lp-kpi-ntb-<tên-trang>/`, rồi khai báo trong `$pages` và `$folders` của `index.php`.
 
 ## Chạy lần đầu
 
@@ -60,7 +60,7 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 ## Giới hạn hiện tại
 
 - Chưa có đăng nhập, nên `ChiMayChu` chặn mọi máy khác gọi API. Thay bằng `auth` khi có đăng nhập.
-- Chưa tính công. Mới có nhân viên, lịch và lượt chấm.
+- Mới tính công từng ngày (`app/TinhCong/`). Chưa tính tháng, điểm trừ, làm thêm.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco và FP_CLOCK chưa thử với máy thật. Driver FP_CLOCK chưa đọc tên nhân viên.
 - Mật khẩu kết nối máy được mã hóa bằng `APP_KEY`; đổi hoặc mất khóa này thì phải nhập lại.

@@ -10,3 +10,7 @@ appsettings.Local.json
 *.xls
 *.xlsx
 *.dat
+
+# Tài liệu và dữ liệu có tên nhân viên, chỉ giữ trên máy
+/Dữ liệu phân tích/
+/Nguồn tài liệu/
