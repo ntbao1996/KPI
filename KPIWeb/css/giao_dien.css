@@ -1,26 +1,101 @@
-body { margin: 0; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: #1d2733; background: #f5f7f9; }
-nav { display: flex; flex-wrap: wrap; gap: 20px; padding: 12px 24px; background: #17405e; color: #fff; }
-nav a { color: #dcebf5; text-decoration: none; }
-nav .account { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: auto; }
-nav a:hover { text-decoration: underline; }
-main { max-width: 1100px; margin: 0 auto; padding: 16px 24px 48px; }
-h1 { font-size: 24px; } h2 { font-size: 18px; margin-top: 32px; }
-form.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 12px 0; }
-form.inline { display: inline; }
-label { display: grid; gap: 4px; font-size: 13px; color: #4a5866; }
-input, select, button { font: inherit; padding: 6px 10px; border: 1px solid #b8c4ce; border-radius: 4px; background: #fff; }
-button, .btn { background: #17405e; color: #fff; border: 1px solid #17405e; border-radius: 4px; padding: 6px 12px; text-decoration: none; cursor: pointer; }
-button.alt { background: #fff; color: #17405e; }
-.table { overflow-x: auto; background: #fff; border: 1px solid #dde4ea; border-radius: 4px; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #e8edf1; }
-th { background: #eef2f5; font-size: 13px; }
-.msg { padding: 10px 14px; border-radius: 4px; }
-.ok { background: #e2f4e8; color: #14532d; } .error { background: #fde8e8; color: #8a1c1c; }
-.muted { color: #5d6b78; font-size: 13px; }
-.warn { background: #fdf3d8; color: #6b4a00; }
-form.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; align-items: end; }
+:root {
+  --ink: #1b2733; --soft: #5a6875; --line: #dfe5ea; --page: #f3f6f8; --card: #fff;
+  --navy: #143a55; --blue: #1b5f8a; --blue-dark: #154c6f; --blue-tint: #e8f1f7;
+  --good: #14532d; --good-tint: #e3f4e9; --bad: #94231f; --bad-tint: #fce9e7; --warn: #6b4a00; --warn-tint: #fdf2d3;
+  --radius: 8px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; grid-template-columns: 216px minmax(0, 1fr); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--page); }
+a { color: var(--blue); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Menu */
+nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; background: var(--navy); color: #fff; }
+nav strong { padding: 0 12px 8px; font-size: 18px; }
+nav .group { padding: 16px 12px 4px; font-size: 12px; color: #a9c3d6; }
+nav a { padding: 7px 12px; border-radius: 6px; color: #dfeaf2; text-decoration: none; }
+nav a:hover { background: rgb(255 255 255 / .08); }
+nav a[aria-current] { background: #fff; color: var(--navy); font-weight: 600; }
+nav :focus-visible { outline-color: #fff; }
+nav .account { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / .18); }
+nav .account span { padding: 0 12px 4px; font-weight: 600; }
+nav .account button { justify-self: start; margin: 4px 12px 0; background: transparent; border-color: rgb(255 255 255 / .45); color: #fff; }
+nav .account button:hover { background: rgb(255 255 255 / .12); }
+
+/* Khung trang */
+main { width: 100%; max-width: 1180px; padding: 24px 24px 56px; }
 main:has(.wide) { max-width: none; }
-.wide th, .wide td { padding: 6px 8px; white-space: nowrap; font-size: 13px; }
-[x-cloak] { display: none !important; }
+h1 { margin: 0 0 16px; font-size: 24px; line-height: 1.3; } h2 { margin: 32px 0 12px; font-size: 17px; }
+.muted { color: var(--soft); font-size: 13px; }
+.busy { position: fixed; right: 24px; bottom: 24px; z-index: 5; margin: 0; padding: 8px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 13px; }
+
+/* Ô nhập và nút */
+form.row, form.grid { padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+form.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0 0 16px; }
+form.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-items: end; }
+form.inline { display: inline-flex; gap: 6px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
+input, select, button { height: 36px; font: inherit; border: 1px solid #b9c5cf; border-radius: 6px; }
+input, select { max-width: 100%; padding: 0 10px; background: #fff; color: var(--ink); font-size: 14px; }
+input:hover, select:hover { border-color: #8d9daa; }
+input[type="checkbox"] { width: 18px; height: 18px; margin: 9px 0; accent-color: var(--blue); }
+input[type="file"] { padding: 4px 8px; }
+input::file-selector-button { height: 26px; font: inherit; font-size: 13px; }
+button { padding: 0 16px; background: var(--blue); border-color: var(--blue); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+button:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+button.alt { background: #fff; border-color: #b9c5cf; color: var(--blue-dark); }
+button.alt:hover { background: var(--blue-tint); border-color: var(--blue); }
+button + a { margin-left: 12px; }
 button:disabled { opacity: .5; cursor: default; }
+button.link { height: auto; padding: 0; background: none; border: 0; color: var(--blue); text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+button.link:disabled { opacity: 1; }
+/* Nhóm nút chọn cách xem */
+[role="group"] { display: inline-flex; gap: 2px; margin: 0 0 16px; padding: 3px; background: #e2e9ee; border-radius: var(--radius); }
+[role="group"] button, [role="group"] button:hover { height: 32px; background: #fff; border-color: transparent; color: var(--ink); }
+[role="group"] button.alt { background: transparent; color: var(--soft); }
+[role="group"] button.alt:hover { color: var(--ink); }
+
+/* Bảng */
+.table { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 14px; border-bottom: 1px solid #e9eef2; text-align: left; }
+tbody tr:last-child > * { border-bottom: 0; }
+thead th { background: #edf2f5; color: #435261; font-size: 13px; line-height: 1.35; vertical-align: bottom; }
+tbody tr:hover { background: #f7fafc; }
+td button, td select, td input:not([type="checkbox"]) { height: 32px; font-size: 13px; }
+td button { padding: 0 12px; }
+td input[type="checkbox"] { margin: 0; vertical-align: middle; }
+.times { display: inline-block; width: 80px; white-space: normal; }
+.num { text-align: right; }
+.wide { max-height: calc(100vh - 48px); overflow: auto; }
+.wide thead th { position: sticky; top: 0; z-index: 1; }
+.wide th, .wide td { padding: 8px 10px; font-size: 13px; white-space: nowrap; }
+.wide td.wrap { min-width: 124px; white-space: normal; }
+
+/* Thông báo; trong bảng thì thành nhãn nhỏ */
+.msg { margin: 0 0 12px; padding: 10px 14px; border: 1px solid transparent; border-radius: var(--radius); font-size: 14px; }
+.msg a { color: inherit; font-weight: 600; }
+.msg summary { cursor: pointer; }
+.msg code { padding: 2px 8px; background: #fff; border-radius: 4px; font-size: 15px; }
+.ok { background: var(--good-tint); color: var(--good); } .error { background: var(--bad-tint); color: var(--bad); } .warn { background: var(--warn-tint); color: var(--warn); }
+.msg.ok { border-color: #bfe3cb; } .msg.error { border-color: #f3c8c4; } .msg.warn { border-color: #f0dca4; }
+td div.error, td div.warn { width: fit-content; }
+td :is(div, span):is(.error, .warn) { margin: 1px 0; padding: 1px 8px; border-radius: 4px; font-size: 12.5px; }
+
+/* Đăng nhập: chưa có menu, form nằm giữa */
+body.guest { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+body.guest nav { display: none; }
+body.guest main { max-width: 400px; padding: 24px; }
+body.guest h1::before { content: "Chấm công"; display: block; margin-bottom: 4px; color: var(--blue); font-size: 15px; }
+body.guest form.row { display: grid; align-items: stretch; gap: 16px; padding: 24px; }
+body.guest form.row :is(input, button) { width: 100%; height: 42px; }
+
+@media (max-width: 900px) {
+  body { display: block; }
+  nav { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; white-space: nowrap; }
+  nav strong { padding: 0 8px 0 0; } nav .group, nav .account span { display: none; }
+  nav .account { display: flex; align-items: center; margin-left: auto; padding: 0; border: 0; }
+  nav .account button { margin: 0 0 0 4px; }
+  main { padding: 16px 16px 48px; }
+}
+[x-cloak] { display: none !important; }

@@ -19,7 +19,13 @@ $pages = [
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
 $folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan'];
-$menu = ['luot_cham' => 'Dữ liệu', 'bang_cong' => 'Bảng công', 'don_tu' => 'Đơn từ', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ', 'nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản'];
+$menu = [
+    'Chấm công' => ['bang_cong' => 'Bảng công', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
+    'Nhân sự' => ['nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ'],
+    'Hệ thống' => ['may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản'],
+];
+// Trang con thì sáng mục cha.
+$parents = ['sua_nhan_vien' => 'nhan_vien', 'don_vi' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
 // Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
 $needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin'];
 
@@ -44,15 +50,23 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <script src="<?= $asset("js/{$folder}/{$page}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
-<body x-data="session()">
-  <nav><strong>Chấm công</strong><?php foreach ($menu as $key => $label) { ?><a href="?page=<?= $key ?>" x-show="can('<?= $needs[$key] ?? 'hr' ?>')" x-cloak><?= $label ?></a><?php } ?>
-    <span class="account" x-show="account" x-cloak><span x-text="account?.name"></span><a href="?page=dang_nhap">Đổi mật khẩu</a><button type="button" class="alt" @click="logout()">Đăng xuất</button></span>
+<body x-data="session()"<?= $page === 'dang_nhap' ? ' class="guest" :class="{ guest: !account }"' : '' ?>>
+  <nav aria-label="Menu chính">
+    <strong>Chấm công</strong>
+<?php foreach ($menu as $group => $items) { ?>
+    <?php if ($group !== 'Chấm công') { ?><div class="group" x-show="can('<?= $needs[array_key_first($items)] ?? 'hr' ?>')" x-cloak><?= $group ?></div><?php } ?>
+
+<?php foreach ($items as $key => $label) { ?>
+    <a href="?page=<?= $key ?>" x-show="can('<?= $needs[$key] ?? 'hr' ?>')" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+<?php } ?>
+<?php } ?>
+    <span class="account" x-show="account" x-cloak><span x-text="account?.name"></span><a href="?page=dang_nhap"<?= $page === 'dang_nhap' ? ' aria-current="page"' : '' ?>>Đổi mật khẩu</a><button type="button" class="alt" @click="logout()">Đăng xuất</button></span>
   </nav>
   <main x-data="view()">
     <h1 x-text="title || '<?= $pages[$page] ?>'"><?= $pages[$page] ?></h1>
     <p class="msg ok" x-show="ok" x-text="ok" x-cloak role="status"></p>
     <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
-    <p class="muted" x-show="busy" x-cloak>Đang xử lý…</p>
+    <p class="busy" x-show="busy" x-cloak role="status">Đang xử lý…</p>
 <?php require __DIR__."/{$folder}/{$page}.php"; ?>
   </main>
 </body>

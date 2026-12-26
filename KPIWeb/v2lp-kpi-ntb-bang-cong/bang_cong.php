@@ -20,20 +20,20 @@
     </details>
     <p class="muted" x-text="`${rows.length} dòng. Giờ công tính theo lịch của buổi đủ lượt chấm, không gồm giờ trực.`"></p>
     <div class="table wide"><table>
-      <thead><tr><th>Ngày</th><th>Mã</th><th>Tên</th><th>Giờ theo lịch</th><th>Lượt chấm</th><th>Trễ, sớm</th><th>Trực, làm thêm</th><th>Giờ công</th><th>Cần xem</th></tr></thead>
+      <thead><tr><th>Ngày</th><th>Nhân viên</th><th>Giờ theo lịch</th><th>Lượt chấm</th><th>Trễ, sớm</th><th>Trực, làm thêm</th><th class="num">Giờ công</th><th>Cần xem</th></tr></thead>
       <tbody>
         <template x-for="r in rows" :key="`${r.employee_id}-${r.date}`">
           <tr>
-            <td x-text="`${weekday(r.date)} ${dmy(r.date)}`"></td><td x-text="r.code"></td><td x-text="r.name"></td>
+            <td x-text="`${weekday(r.date)} ${dmy(r.date)}`"></td><td><div x-text="r.name"></div><div class="muted" x-text="`Mã ${r.code}`"></div></td>
             <td><template x-for="s in parts(r)" :key="s.key"><div><span x-text="`${s.name} ${s.from}–${s.to}`"></span> <span :class="bad(s.status) ? 'error' : 'muted'" x-show="s.label" x-text="s.label"></span></div></template></td>
-            <td><span x-text="r.punches.join('  ')"></span><div class="muted" x-show="r.corrections.length" x-text="`Bổ sung: ${r.corrections.join(', ')}`"></div></td>
-            <td><template x-for="x in faults(r)" :key="x.text"><div :class="x.bad ? 'error' : 'muted'" x-text="x.text"></div></template></td>
-            <td><span :class="{ error: bad(r.duty?.status) }" x-text="duty(r.duty)"></span><div x-show="r.overtime" x-text="overtime(r.overtime)"></div></td>
-            <td x-text="hours(r.work_minutes)"></td>
-            <td><div class="error" x-show="r.review.length" x-text="`Lượt chưa rõ: ${r.review.join(', ')}`"></div><template x-for="n in r.notes" :key="n"><div class="warn" x-text="NOTES[n] ?? n"></div></template></td>
+            <td><span class="times" x-text="r.punches.join('  ')"></span><div class="muted" x-show="r.corrections.length" x-text="`Bổ sung: ${r.corrections.join(', ')}`"></div></td>
+            <td class="wrap"><template x-for="x in faults(r)" :key="x.text"><div :class="x.bad ? 'error' : 'muted'" x-text="x.text"></div></template></td>
+            <td class="wrap"><span :class="{ error: bad(r.duty?.status) }" x-text="duty(r.duty)"></span><div x-show="r.overtime" x-text="overtime(r.overtime)"></div></td>
+            <td class="num" x-text="hours(r.work_minutes)"></td>
+            <td class="wrap"><div class="error" x-show="r.review.length" x-text="`Lượt chưa rõ: ${r.review.join(', ')}`"></div><template x-for="n in r.notes" :key="n"><div class="warn" x-text="NOTES[n] ?? n"></div></template></td>
           </tr>
         </template>
-        <tr x-show="!rows.length"><td colspan="9">Không có dữ liệu phù hợp.</td></tr>
+        <tr x-show="!rows.length"><td colspan="8">Không có dữ liệu phù hợp.</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -55,15 +55,15 @@
     </details>
     <p class="muted" x-text="`${monthly.rows.length} người. Đơn vị là giờ; dấu … là chưa kết luận. Bấm vào tên để xem cách tính.`"></p>
     <div class="table wide"><table>
-      <thead><tr><th>Mã</th><th>Tên</th><th>Mức chuẩn</th><th>Tổng giờ</th><th>Vượt mức</th><th>Thiếu</th><th>Làm thêm<br>ngoài lịch</th><th>Làm thêm<br>ngày lễ</th><th>Ca trực</th><th>Lỗi nhẹ</th><th>Lỗi trên<br>5 phút</th><th>Điểm trừ<br>gợi ý</th><th>Cần xử lý</th></tr></thead>
+      <thead><tr><th>Mã</th><th>Tên</th><th class="num">Mức chuẩn</th><th class="num">Tổng giờ</th><th class="num">Vượt mức</th><th class="num">Thiếu</th><th class="num">Làm thêm<br>ngoài lịch</th><th class="num">Làm thêm<br>ngày lễ</th><th>Ca trực</th><th class="num">Lỗi nhẹ</th><th class="num">Lỗi trên<br>5 phút</th><th class="num">Điểm trừ<br>gợi ý</th><th>Cần xử lý</th></tr></thead>
       <tbody>
         <template x-for="r in monthly.rows" :key="r.employee_id">
           <tr>
             <td x-text="r.code"></td>
-            <td><button type="button" class="alt" :disabled="busy" @click="open(r)" x-text="r.name"></button></td>
-            <td x-text="h(r.standard)"></td><td x-text="h(r.total)"></td><td x-text="h(r.excess)"></td><td x-text="h(r.shortage_left)"></td>
-            <td x-text="h(r.outside_left)"></td><td x-text="h(r.holiday_overtime)"></td><td x-text="duties(r)"></td>
-            <td x-text="r.light"></td><td x-text="r.heavy"></td><td x-text="r.points ?? '…'"></td>
+            <td><button type="button" class="link" :disabled="busy" @click="open(r)" x-text="r.name"></button></td>
+            <td class="num" x-text="h(r.standard)"></td><td class="num" x-text="h(r.total)"></td><td class="num" x-text="h(r.excess)"></td><td class="num" x-text="h(r.shortage_left)"></td>
+            <td class="num" x-text="h(r.outside_left)"></td><td class="num" x-text="h(r.holiday_overtime)"></td><td x-text="duties(r)"></td>
+            <td class="num" x-text="r.light"></td><td class="num" x-text="r.heavy"></td><td class="num" x-text="r.points ?? '…'"></td>
             <td><div class="muted" x-show="r.open.length" x-text="openText(r)"></div><template x-for="t in todo(r)" :key="t"><div x-text="t"></div></template></td>
           </tr>
         </template>
