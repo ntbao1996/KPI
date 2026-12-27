@@ -20,6 +20,9 @@ Thêm trang: tính năng mới đặt trong thư mục riêng `v2lp-kpi-ntb-<tê
 
 ## Chạy lần đầu
 
+Cách nhanh: bật MySQL trong XAMPP rồi bấm đúp `dung_mysql.bat`. File này làm các bước tạo database, tạo bảng, nhập nhân viên và tạo quản trị (bước 1, 2, 5, 6), có hỏi trước khi lưu và chạy lại được.
+Làm tay thì theo các bước sau:
+
 1. Bật MySQL, tạo database và tài khoản riêng:
 
    ```sql
