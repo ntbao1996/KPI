@@ -17,13 +17,15 @@ use App\Http\Controllers\TaiKhoanController;
 use App\Http\Middleware\BatBuocAjax;
 use App\Http\Middleware\ChiMayChu;
 use App\Http\Middleware\DaDangNhap;
+use App\Http\Middleware\GhiThaoTac;
+use App\Http\Middleware\TieuDeBaoMat;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 
 // ChiMayChu còn giữ đến khi web có HTTPS. Đường dẫn mới phải nằm trong một nhóm DaDangNhap.
-Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class])->group(function () {
+Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, AddQueuedCookiesToResponse::class, StartSession::class, GhiThaoTac::class])->group(function () {
     Route::post('/auth/login', [DangNhapController::class, 'login']);
 
     Route::middleware(DaDangNhap::class.':self')->group(function () {

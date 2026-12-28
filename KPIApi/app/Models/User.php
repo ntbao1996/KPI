@@ -21,6 +21,8 @@ class User extends Authenticatable
     /** Quyền tăng dần: vai trò sau làm được mọi việc của vai trò trước. */
     public const ROLES = ['employee' => 'Nhân viên', 'hr' => 'Nhân sự', 'admin' => 'Quản trị'];
 
+    public const USERNAME_PATTERN = '/\A[a-z0-9_-]{1,50}\z/i';
+
     public const USERNAME_RULES = ['required', 'string', 'max:50', 'regex:/\A[a-z0-9_-]+\z/', 'unique:users,username'];
 
     public const USERNAME_MESSAGE = 'Tên đăng nhập chỉ gồm chữ không dấu, số, gạch nối và gạch dưới.';

@@ -75,14 +75,22 @@ Bấm đúp `sao_luu_mysql.bat`: chọn 1 để sao lưu ngay, 2 để đặt l�
 - Đơn từ: quyền duyệt từng đơn nằm ở `app/Services/DuyetDonService.php`. Tài khoản duyệt đơn phải được gắn với nhân viên, để chặn tự duyệt đơn của mình.
 - Quên mật khẩu: quản trị bấm Đặt lại mật khẩu. Quản trị duy nhất quên thì chạy lại `account:create-admin` với tên khác.
 
+## Bảo mật
+
+- Bản thật để `APP_ENV=production`, `APP_DEBUG=false`. Bản demo chạy với biến môi trường `APP_ENV=local`.
+- `KPIApi/storage/logs/thao_tac-<năm>-<tháng>.log` ghi ai thay đổi gì, đăng nhập và xuất file lúc nào, giữ 24 tháng. Không ghi nội dung gửi lên. Dòng có `local` là của bản demo.
+- `dung_mysql.bat` giới hạn `.env` và `storage` cho người đang dùng, quản trị Windows và hệ thống. Tạo lại `.env` hoặc chuyển máy thì chạy lại file này.
+- Trang web chỉ chạy mã trong `js/` và `lib/`; không viết `<script>` hay `style=` ngay trong trang vì sẽ bị chặn.
+- Định kỳ chạy `composer audit` trong `KPIApi`; có cảnh báo thì `composer update <gói>` rồi chạy lại test.
+
 ## Thêm loại máy
 
 Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong `app/Providers/AppServiceProvider.php`.
-"Máy giả (demo)" chỉ có khi `APP_ENV` là `local` hoặc `testing`.
+"Máy giả (demo)" chỉ có khi `APP_ENV` là `local` hoặc `testing`; bản thật để `production` để không ai nạp lượt chấm giả.
 
 ## Giới hạn hiện tại
 
-- `ChiMayChu` vẫn chặn mọi máy khác gọi API. Chỉ bỏ khi web đã có HTTPS, và khi đó đặt `SESSION_SECURE_COOKIE=true`, `APP_DEBUG=false`.
+- `ChiMayChu` vẫn chặn mọi máy khác gọi API. Chỉ bỏ khi web đã có HTTPS, và khi đó đặt `SESSION_SECURE_COOKIE=true`.
 - Tháng chưa chốt thì sửa lịch hoặc duyệt đơn cũ vẫn làm đổi công. Nhân sự chốt ở Bảng công, phần Theo tháng; chỉ quản trị mở lại được.
 - Một đơn nghỉ phép, chế độ, không lương dài tối đa 200 ngày; nghỉ tuần đăng ký từng ngày.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.

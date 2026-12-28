@@ -5,12 +5,14 @@ namespace Tests;
 use App\Http\Middleware\DaDangNhap;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Monolog\Handler\TestHandler;
 
 abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void
     {
         parent::setUp();
+        config(['logging.channels.thao_tac' => ['driver' => 'monolog', 'handler' => TestHandler::class]]);
         $this->withHeader('X-Requested-With', 'XMLHttpRequest'); // như KPIWeb
     }
 

@@ -30,7 +30,8 @@ class DangNhapController extends Controller
         }
         // Tính lượt trước khi kiểm tra để gửi dồn nhiều yêu cầu cùng lúc cũng không vượt được giới hạn.
         RateLimiter::hit($key, self::WAIT_SECONDS);
-        if (! Auth::attempt(['username' => $username, 'password' => $data['password'], 'is_active' => true])) {
+        // MySQL coi "admín" và "admin" là một, nên tên lạ phải bị từ chối, nếu không sẽ lách được giới hạn số lần sai.
+        if (! preg_match(User::USERNAME_PATTERN, $username) || ! Auth::attempt(['username' => $username, 'password' => $data['password'], 'is_active' => true])) {
             throw ValidationException::withMessages(['username' => 'Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.']);
         }
         RateLimiter::clear($key);

@@ -52,6 +52,14 @@ return [
 
     'channels' => [
 
+        // Ai làm gì, lúc nào. Mỗi tháng một file, giữ 24 tháng.
+        'thao_tac' => [
+            'driver' => 'monthly',
+            'path' => storage_path('logs/thao_tac.log'),
+            'level' => 'info',
+            'max_files' => 24,
+        ],
+
         'stack' => [
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),

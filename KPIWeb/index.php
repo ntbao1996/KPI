@@ -34,6 +34,16 @@ if (! is_string($page) || ! isset($pages[$page])) {
     http_response_code(404);
     exit('Không có trang này.');
 }
+// Chỉ chạy mã của web này, không cho trang khác nhúng vào khung. Alpine cần unsafe-eval.
+$api = parse_url($ini['api_url']);
+$origin = "{$api['scheme']}://{$api['host']}".(isset($api['port']) ? ":{$api['port']}" : '');
+header("Content-Security-Policy: default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src {$origin}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header('X-Frame-Options: DENY');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('Cache-Control: no-cache');
+header_remove('X-Powered-By');
+
 $folder = $folders[$page] ?? 'v2lp-kpi-ntb';
 // Thêm giờ sửa file để trình duyệt không dùng bản cũ.
 $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);

@@ -35,6 +35,17 @@ function artisan(string ...$args): bool
     return is_resource($process) && proc_close($process) === 0;
 }
 
+/** Chỉ người đang dùng, quản trị Windows và hệ thống đọc được: .env có mật khẩu, storage có bản sao lưu và nhật ký. */
+function lockDown(string $path): void
+{
+    $rights = is_dir($path) ? ':(OI)(CI)F' : ':F';
+    $process = proc_open(['icacls', str_replace('/', '\\', $path), '/inheritance:r', '/grant:r', getenv('USERDOMAIN').'\\'.getenv('USERNAME').$rights, "*S-1-5-32-544{$rights}", "*S-1-5-18{$rights}"],
+        [1 => ['file', 'NUL', 'w'], 2 => ['file', 'NUL', 'w']], $pipes);
+    if (! is_resource($process) || proc_close($process) !== 0) {
+        echo "LƯU Ý: chưa giới hạn được quyền đọc của {$path}.\n";
+    }
+}
+
 /** Đọc mật khẩu, mỗi ký tự hiện một dấu *. */
 function password(string $question): string
 {
@@ -67,6 +78,8 @@ if (! is_file($envFile)) {
     copy($api.'/.env.example', $envFile) || stop('Không tạo được KPIApi/.env.');
     echo "Đã tạo KPIApi/.env từ file mẫu.\n";
 }
+lockDown($envFile);
+lockDown($api.'/storage');
 $env = Dotenv\Dotenv::parse(file_get_contents($envFile)) + ['DB_PASSWORD' => '', 'APP_KEY' => ''];
 ($env['DB_CONNECTION'] ?? '') === 'mysql' || stop('DB_CONNECTION trong KPIApi/.env phải là mysql.');
 in_array($env['DB_HOST'] ?? '', ['127.0.0.1', 'localhost'], true) || stop('File này chỉ dựng MySQL trên chính máy này; DB_HOST phải là 127.0.0.1.');

@@ -4,6 +4,22 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 28/12/2026
 
+**Rà soát vận hành và bảo mật**
+
+Đã sửa:
+- Vượt được giới hạn đăng nhập sai: MySQL coi "admín" và "admin" là một nhưng bộ đếm coi là hai. Tên đăng nhập có ký tự lạ giờ bị từ chối ngay.
+- Bản thật chạy `APP_ENV=local`, `APP_DEBUG=true`: lộ chi tiết lỗi và chọn được máy giả. Đổi thành `production`, `false`; nhật ký lỗi tách theo ngày.
+- `league/commonmark` 2.11.4 và `nesbot/carbon` 3.16.1 có cảnh báo bảo mật. Nâng lên 2.12.0 và 3.17.0.
+- Mọi tài khoản Windows đọc được `.env`, `storage` (có bản sao lưu) và `demo.sqlite`. Giới hạn lại; `dung_mysql.bat` tự làm việc này. Hoàn tác: `icacls <đường dẫn> /reset`.
+- Trang web thiếu các header chặn mã lạ và chặn nhúng khung; API cho trình duyệt lưu lại dữ liệu. Đã thêm.
+- Không có dấu vết ai sửa gì. Thêm `storage/logs/thao_tac-*.log`, không ghi nội dung gửi lên.
+
+Còn lại, chưa sửa:
+- Nhân sự nhập đơn hộ rồi tự duyệt được, nếu nhân viên đó không có người chấm ABC. Đã hỏi, quyết định giữ nguyên, không chặn.
+- Chưa đặt lịch sao lưu; chưa thử khôi phục; bản sao cùng ổ với dự án.
+- Tự tải máy chỉ chạy khi mở `php artisan schedule:work`; web và MySQL phải bật tay.
+- `Dữ liệu phân tích`, `Nguồn tài liệu` vẫn cho mọi tài khoản Windows đọc.
+
 **Nạp file Excel và xóa người đã nạp**
 - Phần Ánh xạ nhận thêm file `.xlsx`, đọc bằng `DocBangExcel`, không thêm package. File `.xls` đời cũ phải lưu lại dạng `.xlsx`.
 - Xóa được người đã nạp mà chưa ghép; người đã ghép phải bỏ ghép trước.

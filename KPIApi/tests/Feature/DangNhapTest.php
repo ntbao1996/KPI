@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
@@ -142,6 +143,40 @@ class DangNhapTest extends TestCase
         $this->login('HR0', 'mat-khau-thu')->assertTooManyRequests();
         $this->travel(61)->seconds();
         $this->login('hr0', 'mat-khau-thu')->assertOk();
+    }
+
+    public function test_lookalike_username_cannot_dodge_the_limit(): void
+    {
+        $this->account('admin', null, ['username' => 'sep']);
+        DB::enableQueryLog();
+        foreach (['sép', "se\u{200B}p", 'ｓｅｐ'] as $name) {
+            $this->login($name, 'mat-khau-thu')->assertUnprocessable()->assertJsonValidationErrors('username');
+        }
+        $this->assertEmpty(array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], 'from "users" where "username"')));
+        $this->login('SEP', 'mat-khau-thu')->assertOk();
+    }
+
+    public function test_actions_are_logged_without_secrets(): void
+    {
+        $this->account('admin', null, ['username' => 'sep']);
+        $this->login('sep', 'sai-mat-khau-1')->assertUnprocessable();
+        $this->login('go-nham-mat-khau', 'x')->assertUnprocessable();
+        $this->login('sep', 'mat-khau-thu')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('Cache-Control', 'no-store, private');
+        $this->getJson('/api/accounts')->assertOk();
+        $this->postJson('/api/accounts', ['username' => 'moi', 'name' => 'Mới', 'role' => 'hr', 'employee_id' => null])->assertOk();
+        $this->get('/api/punches/export')->assertOk();
+        $this->postJson('/api/auth/logout')->assertOk();
+
+        $records = Log::channel('thao_tac')->getLogger()->getHandlers()[0]->getRecords();
+        $this->assertSame([
+            ['POST /api/auth/login', null, 422], ['POST /api/auth/login', null, 422], ['POST /api/auth/login', 'sep', 200],
+            ['POST /api/accounts', 'sep', 200], ['GET /api/punches/export', 'sep', 200], ['POST /api/auth/logout', 'sep', 200],
+        ], array_map(fn ($r) => [$r->message, $r->context['user'], $r->context['status']], $records));
+        $this->assertSame('sep', $records[0]->context['login']);
+        $text = json_encode($records);
+        foreach (['mat-khau', 'nham'] as $secret) {
+            $this->assertStringNotContainsString($secret, $text);
+        }
     }
 
     public function test_lock_and_reset_end_open_sessions(): void
