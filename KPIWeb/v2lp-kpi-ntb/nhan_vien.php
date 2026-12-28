@@ -69,16 +69,20 @@
               <div class="error" x-show="r.person.is_locked">Tài khoản đã khóa</div><div class="warn" x-show="r.person.gone">Không có trong lần nạp gần nhất</div>
             </div></template></td>
             <td x-show="!['external', 'ignored'].includes(map.group)"><template x-if="r.employee"><div>
-              <span x-text="r.employee.name"></span>
-              <div class="muted" x-text="[r.employee.code ? `mã chấm công ${r.employee.code}` : 'chưa có mã chấm công', r.employee.position, r.employee.department].filter(Boolean).join(', ')"></div>
+              <span x-text="label(r.employee)"></span>
+              <div class="muted" x-show="r.employee.from_device" x-text="`Tải từ máy chấm công, ${r.employee.punches ?? 0} lượt${r.employee.last_at ? `, gần nhất ${dmy(r.employee.last_at)} ${hms(r.employee.last_at)}` : ''}`"></div>
+              <div class="muted" x-show="!r.employee.from_device" x-text="[r.employee.code ? `mã chấm công ${r.employee.code}` : 'chưa có mã chấm công', r.employee.position, r.employee.department].filter(Boolean).join(', ')"></div>
             </div></template></td>
             <td x-show="map.group === 'linked'"><template x-for="[field, d] in Object.entries(r.differences ?? {})" :key="field"><div>
               <span x-text="`${FIELDS[field]}: ${d.ours || '(trống)'} → ${d.theirs}`"></span> <button type="button" class="link" :disabled="busy" @click="apply(r, field)">Lấy theo hệ thống kia</button>
             </div></template><div class="muted" x-text="r.by && `${r.by} ghép lúc ${r.at.slice(11)} ${dmy(r.at)}`"></div></td>
             <td x-show="map.group !== 'ignored'">
-              <template x-if="map.group === 'missing'"><button type="button" class="alt" :disabled="busy" @click="find(r.employee)">Tìm ở hệ thống kia</button></template>
+              <template x-if="map.group === 'missing' && r.employee"><div>
+                <template x-if="r.employee.from_device && map.no_code.length"><select :aria-label="`Gắn mã ${r.employee.code} cho`" :disabled="busy" @change="assignCode(r.employee, $event.target)"><option value="">Gắn mã cho…</option><template x-for="e in map.no_code" :key="e.id"><option :value="e.id" x-text="e.name"></option></template></select></template>
+                <button type="button" class="alt" :disabled="busy" @click="find(r.employee)">Tìm ở hệ thống kia</button>
+              </div></template>
               <template x-if="map.group === 'suggested'"><button type="button" :disabled="busy" @click="link([[r.employee.id, r.person.id]])">Đúng, ghép</button></template>
-              <template x-if="map.group === 'external' && r.person"><select :aria-label="`Ghép ${r.person?.name} với`" :disabled="busy" @change="choose(r.person, $event.target)"><option value="">Ghép với…</option><template x-for="e in map.free" :key="e.id"><option :value="e.id" x-text="e.name"></option></template></select></template>
+              <template x-if="map.group === 'external' && r.person"><select :aria-label="`Ghép ${r.person?.name} với`" :disabled="busy" @change="choose(r.person, $event.target)"><option value="">Ghép với…</option><template x-for="e in map.free" :key="e.id"><option :value="e.id" x-text="label(e) + (e.from_device ? ` (${e.punches ?? 0} lượt)` : '')"></option></template></select></template>
               <template x-if="map.group === 'linked'"><button type="button" class="alt" :disabled="busy" @click="unlink(r)">Bỏ ghép</button></template>
             </td>
           </tr>

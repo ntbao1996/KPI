@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\AnhXaNhanVien;
+use App\Models\LuotCham;
+use App\Models\MayChamCong;
 use App\Models\NguoiNgoai;
 use App\Models\NhanVien;
 use App\Models\User;
@@ -141,16 +143,48 @@ class AnhXaTest extends TestCase
         $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 1, 'person_id' => $this->id('a')]]])->assertCreated();
         $this->postJson('/api/employee-links/add', ['ids' => [$this->id('d'), $this->id('e')]])->assertCreated();
         $link = fn (string $x) => AnhXaNhanVien::firstWhere('external_person_id', $this->id($x))->id;
-        NhanVien::firstWhere('name', 'Có Mã')->assignCode('77');
 
         $this->postJson("/api/employee-links/{$link('a')}/delete")->assertOk();
         $this->assertNotNull(NhanVien::find(1));
         $this->postJson("/api/employee-links/{$link('d')}/delete")->assertOk();
         $this->assertNull(NhanVien::firstWhere('name', 'Người Mới'));
-        $this->postJson("/api/employee-links/{$link('e')}/delete")->assertJsonValidationErrors('link');
-        NhanVien::firstWhere('name', 'Có Mã')->assignCode(null);
         $this->account('employee', NhanVien::firstWhere('name', 'Có Mã')->id);
         $this->postJson("/api/employee-links/{$link('e')}/delete")->assertJsonValidationErrors('link');
-        $this->assertSame([1, null], [AnhXaNhanVien::count(), NhanVien::firstWhere('name', 'Có Mã')->code]);
+        $this->assertSame(1, AnhXaNhanVien::count());
+        User::where('employee_id', '>', 0)->delete();
+        NhanVien::firstWhere('name', 'Có Mã')->assignCode('77');
+        $this->postJson("/api/employee-links/{$link('e')}/delete")->assertOk();
+        $this->assertSame(['', true], [NhanVien::firstWhere('code', '77')->name, NhanVien::unidentified()->where('code', '77')->exists()]);
+    }
+
+    public function test_codes_loaded_from_device(): void
+    {
+        $device = MayChamCong::create(['name' => 'Cổng', 'driver' => 'demo', 'host' => 'h']);
+        foreach (['9', '10', '11'] as $code) {
+            NhanVien::insert(['code' => $code, 'name' => '']); // như khi tải máy FP_CLOCK
+            LuotCham::insert(['device_id' => $device->id, 'code' => $code, 'punched_at' => "2026-12-01 07:0{$code[0]}:00"]);
+        }
+        $this->load([$this->row('d', 'Người Mới (Leo)'), $this->row('h', 'Lê Thị Hoa', ['khoa' => 0])])->assertOk();
+        $data = $this->group('missing');
+        $this->assertSame([5, 5], [$data['counts']['missing'], count($data['rows'])]); // Lê Thị Hoa đã sang nhóm gợi ý
+        $this->assertSame([null, null, '9', '10', '11'], array_column(array_column($data['rows'], 'employee'), 'code'));
+        $this->assertSame([true, 1, '2026-12-01 07:09:00'], array_values(array_intersect_key($data['rows'][2]['employee'], array_flip(['from_device', 'punches', 'last_at']))));
+        $this->assertCount(3, $data['no_code']);
+        $this->assertContains('10', array_column($this->group('external')['free'], 'code'));
+
+        // Ghép mã với người bên kia: lấy tên bên kia, lượt chấm có chủ.
+        $id = fn (string $code) => NhanVien::firstWhere('code', $code)->id;
+        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => $id('9'), 'person_id' => $this->id('d')]]])->assertCreated();
+        $this->assertSame(['Người Mới', 'IT', true], [NhanVien::firstWhere('code', '9')->name, NhanVien::firstWhere('code', '9')->position, NhanVien::identified()->where('code', '9')->exists()]);
+        // Đã có nhân viên cùng tên thì phải gắn mã cho người đó, không tạo người thứ hai.
+        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => $id('10'), 'person_id' => $this->id('h')]]])->assertJsonValidationErrors('link');
+        $this->assertSame('', NhanVien::firstWhere('code', '10')->name);
+
+        $assign = fn (int $employee, string $code) => $this->postJson('/api/employee-links/assign-code', ['employee_id' => $employee, 'code' => $code]);
+        $assign(2, '10')->assertOk();
+        $this->assertSame([2, 1], [$id('10'), NhanVien::where('code', '10')->count()]);
+        $assign(2, '11')->assertJsonValidationErrors('link'); // đã có mã
+        $assign(3, '10')->assertJsonValidationErrors('link'); // mã đã có người
+        $assign($id('11'), '11')->assertJsonValidationErrors('link');
     }
 }

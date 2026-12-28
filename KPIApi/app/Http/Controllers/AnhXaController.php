@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AnhXaNhanVien;
 use App\Models\NguoiNgoai;
+use App\Models\NhanVien;
 use App\NhanSu\DocNguoiNgoai;
 use App\Services\AnhXaService;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +37,8 @@ class AnhXaController extends Controller
         $search = fn ($query) => $query->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->whereLike('name', "%{$q}%")->orWhereLike('username', "%{$q}%")->orWhere('staff_code', $q)));
         $person = fn (NguoiNgoai $p) => $p->only(['id', 'name', 'username', 'staff_code', 'position', 'department_code', 'is_locked'])
             + ['gone' => $p->getRawOriginal('seen_at') !== $lastSeen];
-        $employee = fn ($e) => ['id' => $e->id, 'name' => $e->name, 'code' => $e->code, 'position' => $e->position, 'department' => $e->department?->name];
+        $stats = $group === 'linked' ? collect() : $this->service->punchStats($free->where('from_device', true)->pluck('code'));
+        $employee = fn ($e) => ['from_device' => (bool) $e->from_device, 'punches' => $stats[$e->code]->total ?? null, 'last_at' => $stats[$e->code]->last_at ?? null, 'id' => $e->id, 'name' => $e->name, 'code' => $e->code, 'position' => $e->position, 'department' => $e->department?->name];
         $matches = fn ($e) => $q === '' || $e->code === $q || mb_stripos($e->name, $q) !== false;
 
         $rows = match ($group) {
@@ -53,7 +55,8 @@ class AnhXaController extends Controller
         return response()->json([
             'groups' => self::GROUPS, 'counts' => $counts, 'group' => $group, 'q' => $q, 'loaded_at' => $lastSeen,
             'total' => $rows->count(), 'rows' => $rows->take(self::LIMIT)->values(),
-            'free' => $group === 'external' ? $free->map(fn ($e) => ['id' => $e->id, 'name' => $e->name])->values() : [],
+            'free' => $group === 'external' ? $free->map($employee)->values() : [],
+            'no_code' => $group === 'missing' ? NhanVien::identified()->whereNull('code')->orderBy('name')->get(['id', 'name']) : [],
         ]);
     }
 
@@ -75,6 +78,14 @@ class AnhXaController extends Controller
             ['distinct' => 'Có người bị chọn hai lần.', 'pairs.required' => 'Chưa chọn cặp nào.'], ['pairs.*.employee_id' => 'nhân viên', 'pairs.*.person_id' => 'người bên hệ thống kia']);
 
         return response()->json(['message' => "Đã ghép {$this->service->link($request->user(), $data['pairs'])} người."], 201);
+    }
+
+    public function assignCode(Request $request): JsonResponse
+    {
+        $data = $request->validate(['employee_id' => 'required|integer', 'code' => 'required|string|max:50'], [], ['employee_id' => 'nhân viên', 'code' => 'mã']);
+        $employee = $this->service->assignCode($data['employee_id'], $data['code']);
+
+        return response()->json(['message' => "Đã gắn mã {$data['code']} cho {$employee->name}."]);
     }
 
     public function add(Request $request): JsonResponse

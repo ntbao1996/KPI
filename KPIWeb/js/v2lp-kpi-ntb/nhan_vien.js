@@ -5,7 +5,7 @@ function view() {
     FIELDS: { name: 'Tên', position: 'Chức vụ' },
     HINTS: {
       suggested: 'Hai bên cùng họ tên. Xem chức vụ, tên đăng nhập có đúng người không rồi mới xác nhận.',
-      missing: 'Nhân viên trên web chưa biết ứng với ai ở hệ thống kia.',
+      missing: 'Gồm nhân viên trên web và các mã tải từ máy chấm công chưa biết của ai. Mã của người đã có trong danh sách thì chọn "Gắn mã cho…".',
       external: 'Ghép với nhân viên đang có, thêm thành nhân viên mới, hoặc đánh dấu không chấm công. Người trùng tên hoặc bị khóa không được gợi ý.',
       linked: 'Chỗ khác nhau chỉ đổi khi bạn chọn; không có gì tự ghi đè.',
       ignored: 'Tài khoản không phải người chấm công, ví dụ tài khoản quản trị hay tài khoản dùng chung.',
@@ -60,8 +60,14 @@ function view() {
       if (confirm(`Bỏ ghép ${r.employee.name}?`)) return this.change(`/${r.link_id}/delete`);
     },
     apply(r, field) { return this.change(`/${r.link_id}/apply`, { field }); },
-    /** Tìm theo tên gọi, vì họ tên đầy đủ đã không khớp. */
-    find(employee) { this.m.q = employee.name.trim().split(/\s+/).at(-1); return this.loadMap('external'); },
+    label: (e) => (e.from_device ? `Mã ${e.code}${e.name ? `, ${e.name}` : ''}` : e.name),
+    assignCode(employee, select) {
+      const name = select.selectedOptions[0].text;
+      if (select.value && confirm(`Gắn mã ${employee.code} cho ${name}?`)) return this.change('/assign-code', { employee_id: +select.value, code: employee.code });
+      select.value = '';
+    },
+    /** Tìm theo tên gọi, vì họ tên đầy đủ đã không khớp. Mã trên máy chưa có tên thì hiện hết để chọn. */
+    find(employee) { this.m.q = (employee.name ?? '').trim().split(/\s+/).at(-1); return this.loadMap('external'); },
     about: (p) => [p.username, p.staff_code && `mã NV ${p.staff_code}`, p.position, p.department_code && `khoa ${p.department_code}`].filter(Boolean).join(', '),
   });
 }

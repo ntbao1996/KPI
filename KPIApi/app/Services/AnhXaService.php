@@ -3,11 +3,11 @@
 namespace App\Services;
 
 use App\Models\AnhXaNhanVien;
+use App\Models\LuotCham;
 use App\Models\NguoiNgoai;
 use App\Models\NhanVien;
 use App\Models\User;
 use App\NhanSu\DocNguoiNgoai;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,10 +31,38 @@ final class AnhXaService
         return 'Đã nạp '.count($source->people)." người, {$new} người mới.".($source->skipped ? " Bỏ qua {$source->skipped} dòng thiếu mã hoặc tên." : '');
     }
 
-    /** @return Collection<int, NhanVien> nhân viên chưa ghép */
+    /**
+     * Nhân viên chưa ghép, gồm cả mã tải từ máy chấm công chưa biết của ai (from_device). Người đã biết xếp trước.
+     *
+     * @return Collection<int, NhanVien>
+     */
     public function freeEmployees(): Collection
     {
-        return NhanVien::identified()->whereDoesntHave('link')->with('department')->orderBy('name')->get();
+        $unknown = NhanVien::unidentified()->pluck('id')->flip();
+
+        return NhanVien::where(fn ($w) => $w->identified()->orWhereNotNull('code'))->whereDoesntHave('link')->with('department')->get()
+            ->each(function ($e) use ($unknown) {
+                $e->from_device = $unknown->has($e->id);
+            })
+            ->sortBy(fn ($e) => $e->from_device ? sprintf('1%010d%s', (int) $e->code, $e->code) : '0'.NhanVien::plainName($e->name))->values();
+    }
+
+    /** @return Collection<string, object{total: int, last_at: string}> số lượt chấm theo mã */
+    public function punchStats(Collection $codes): Collection
+    {
+        return LuotCham::whereIn('code', $codes)->groupBy('code')->selectRaw('code, count(*) as total, max(punched_at) as last_at')->toBase()->get()->keyBy('code');
+    }
+
+    /** Gắn mã chưa biết của ai cho một nhân viên chưa có mã. */
+    public function assignCode(int $employeeId, string $code): NhanVien
+    {
+        $employee = NhanVien::identified()->whereNull('code')->find($employeeId);
+        if (! $employee || ! NhanVien::unidentified()->where('code', $code)->exists()) {
+            $this->fail('Nhân viên đã có mã, hoặc mã này đã có người. Tải lại trang rồi thử lại.');
+        }
+        $employee->assignCode($code);
+
+        return $employee;
     }
 
     /**
@@ -65,13 +93,16 @@ final class AnhXaService
     {
         return DB::transaction(function () use ($user, $pairs) {
             foreach ($pairs as $pair) {
-                $employee = NhanVien::identified()->with('link')->find($pair['employee_id']);
+                $employee = NhanVien::where(fn ($w) => $w->identified()->orWhereNotNull('code'))->with('link')->find($pair['employee_id']);
                 $person = NguoiNgoai::with('link')->find($pair['person_id']);
                 if (! $employee || ! $person) {
                     $this->fail('Người này không còn trong danh sách. Tải lại trang rồi thử lại.');
                 }
                 if ($employee->link || $person->link) {
                     $this->fail(($employee->link ? $employee->name : $person->name).' đã được ghép với người khác.');
+                }
+                if (NhanVien::unidentified()->whereKey($employee->id)->exists()) {
+                    $this->nameFrom($employee, $person);
                 }
                 $this->save($user, $employee, $person);
             }
@@ -117,7 +148,18 @@ final class AnhXaService
         });
     }
 
-    /** Bỏ ghép. Người được thêm từ hệ thống kia mà chưa dùng tới thì xóa luôn, vì không còn gì cho biết là ai. */
+    /** Mã trên máy thường chưa có tên, nên lấy theo người được ghép. Tên máy đã có thì giữ. */
+    private function nameFrom(NhanVien $employee, NguoiNgoai $person): void
+    {
+        $name = mb_substr($person->cleanName(), 0, 150);
+        $same = NhanVien::identified()->whereDoesntHave('link')->get(['id', 'name'])->first(fn ($e) => NhanVien::plainName($e->name) === NhanVien::plainName($name));
+        if ($same) {
+            $this->fail("Mã {$employee->code}: đã có nhân viên {$same->name} trong danh sách. Gắn mã này cho người đó thay vì ghép, để không thành hai người.");
+        }
+        $employee->update(['name' => trim((string) $employee->name) ?: $name, 'position' => $employee->position ?? ($person->position === null ? null : mb_substr($person->position, 0, 100))]);
+    }
+
+    /** Bỏ ghép. Người không có trong file nhân sự thì trở lại thành mã chưa biết của ai, hoặc bị xóa nếu cũng không có mã. */
     public function unlink(AnhXaNhanVien $link): string
     {
         return DB::transaction(function () use ($link) {
@@ -126,16 +168,18 @@ final class AnhXaService
             if ($employee->hr_id !== null) {
                 return "Đã bỏ ghép {$employee->name}.";
             }
-            $used = $employee->code !== null || $employee->department_id !== null || $employee->work_group_id !== null
-                || $employee->schedules()->exists() || User::where('employee_id', $employee->id)->exists(); // tài khoản web sẽ mất liên kết
-            try {
-                $used || $employee->delete();
-            } catch (QueryException) {
-                $used = true;
-            }
+            $used = $employee->department_id !== null || $employee->work_group_id !== null
+                || collect(['schedules', 'users', 'duties', 'exemptions', 'requests', 'month_results'])->contains(fn ($table) => DB::table($table)->where('employee_id', $employee->id)->exists())
+                || NhanVien::where('evaluator_id', $employee->id)->exists();
             if ($used) {
-                $this->fail("{$employee->name} được thêm từ hệ thống kia và đã có mã, lịch hoặc dữ liệu khác nên không bỏ ghép được.");
+                $this->fail("{$employee->name} được thêm từ hệ thống kia và đã có đơn vị, lịch hoặc dữ liệu khác nên không bỏ ghép được.");
             }
+            if ($employee->code !== null) {
+                $employee->update(['name' => '', 'position' => null]);
+
+                return "Đã bỏ ghép. Mã {$employee->code} trở lại thành mã chưa biết của ai.";
+            }
+            $employee->delete();
 
             return "Đã bỏ ghép và xóa {$employee->name} khỏi danh sách nhân viên.";
         });
