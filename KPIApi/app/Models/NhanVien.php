@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -44,10 +45,22 @@ class NhanVien extends Model
         return $this->hasMany(LichLamViec::class, 'employee_id');
     }
 
+    /** Người tương ứng trong hệ thống khác. */
+    public function link(): HasOne
+    {
+        return $this->hasOne(AnhXaNhanVien::class, 'employee_id');
+    }
+
+    /** Người đã biết là ai: có trong file nhân sự, hoặc đã ghép với hệ thống khác. */
+    public function scopeIdentified(Builder $query): void
+    {
+        $query->where(fn ($w) => $w->whereNotNull('hr_id')->orWhereHas('link'));
+    }
+
     /** Dòng tự sinh khi tải máy, chưa biết là ai trong danh sách nhân sự. */
     public function scopeUnidentified(Builder $query): void
     {
-        $query->whereNull('hr_id')->whereNull('department_id')->whereNull('work_group_id')->whereDoesntHave('schedules');
+        $query->whereNull('hr_id')->whereNull('department_id')->whereNull('work_group_id')->whereDoesntHave('schedules')->whereDoesntHave('link');
     }
 
     /** Số lượt phải chấm mỗi ngày: của người, rồi nhóm, rồi khoa/phòng, cuối cùng là 4. */

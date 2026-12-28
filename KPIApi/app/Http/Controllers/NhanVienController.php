@@ -49,7 +49,7 @@ class NhanVienController extends Controller
             'employee' => $employee->setVisible(['id', ...self::FIELDS]),
             'departments' => KhoaPhong::orderBy('name')->get(['id', 'name']),
             'groups' => NhomLich::orderBy('name')->get(['id', 'name']),
-            'people' => NhanVien::whereNotNull('hr_id')->whereKeyNot($employee->id)->orderBy('name')->get(['id', 'name']),
+            'people' => NhanVien::identified()->whereKeyNot($employee->id)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 

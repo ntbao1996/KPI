@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AnhXaController;
 use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\BangCongThangController;
 use App\Http\Controllers\ChotThangController;
@@ -54,6 +55,13 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, 
         Route::get('/employees', [NhanVienController::class, 'index']);
         Route::get('/employees/{employee}', [NhanVienController::class, 'show']);
         Route::put('/employees/{employee}', [NhanVienController::class, 'update']);
+        Route::get('/employee-links', [AnhXaController::class, 'index']);
+        Route::post('/employee-links', [AnhXaController::class, 'link']);
+        Route::post('/employee-links/import', [AnhXaController::class, 'import']);
+        Route::post('/employee-links/add', [AnhXaController::class, 'add']);
+        Route::post('/employee-links/ignore', [AnhXaController::class, 'ignore']);
+        Route::post('/employee-links/{link}/delete', [AnhXaController::class, 'unlink']);
+        Route::post('/employee-links/{link}/apply', [AnhXaController::class, 'apply']);
         Route::get('/units', [DonViController::class, 'index']);
         Route::put('/units', [DonViController::class, 'update']);
         Route::get('/schedules', [LichLamViecController::class, 'index']);

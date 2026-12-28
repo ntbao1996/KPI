@@ -17,7 +17,7 @@ class LichLamViecController extends Controller
         $periods = DotLich::orderByDesc('starts_on')->get();
         $period = $periods->find($request->integer('period')) ?? $periods->first();
 
-        $employees = $period ? NhanVien::where(fn ($w) => $w->whereNotNull('hr_id')
+        $employees = $period ? NhanVien::where(fn ($w) => $w->identified()
             ->orWhereHas('schedules', fn ($s) => $s->where('schedule_period_id', $period->id)))
             ->with(['workGroup', 'schedules' => fn ($s) => $s->where('schedule_period_id', $period->id)])
             ->orderByRaw('hr_id is null')->orderBy('hr_id')->orderBy('id')->get() : collect();

@@ -151,6 +151,13 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - Xuất Excel gồm tổng giờ, vượt mức, làm thêm ngoài lịch, làm thêm ngày lễ, giờ thiếu, bốn loại trực, phép, số lần trễ và điểm trừ gợi ý. Không có tiền lương.
 - **Xong khi:** sửa lịch hoặc đơn sau khi chốt không làm đổi kết quả đã chốt.
 
+### Bổ sung: ánh xạ nhân viên với hệ thống khác
+- **Giai đoạn 1 (đã xong phần code, 28/12/2026):** nạp danh sách từ file ở trang Nhân viên, phần Ánh xạ; gợi ý theo họ tên, người dùng xác nhận từng cặp; thêm nhân viên mới; bảng `external_people`, `employee_links`.
+- Khóa ánh xạ là `manguoidung`. `khoa` = 1 là tài khoản bị khóa. Không lưu mật khẩu, chữ ký, vân tay, thông tin liên hệ. Khác nhau thì chỉ báo, không tự ghi đè.
+- **Giai đoạn 2 (chưa làm):** nút Tải từ API: đăng nhập bằng tài khoản, mật khẩu trong `KPIApi/.env` để lấy token, rồi tải danh sách. Cần địa chỉ API và tài liệu.
+- **Giai đoạn 3 (chưa làm):** tự tải mỗi ngày; người mới, bị khóa hoặc đổi thông tin thì chỉ báo.
+- Ánh xạ không cho biết mã trên máy chấm công; mã vẫn gắn ở từng nhân viên.
+
 ### Bước 7. Chạy song song
 - Chạy một tháng cùng với bảng Excel hiện tại, liệt kê mọi chênh lệch và lý do.
 - **Xong khi:** Phòng Hành chính - Nhân sự xác nhận chênh lệch và đồng ý dùng.

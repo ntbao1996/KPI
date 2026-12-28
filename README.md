@@ -58,6 +58,15 @@ Chạy trong `KPIApi`, trừ lệnh `dotnet`.
 - Sửa cầu nối thì build lại và chép vào `KPIApi/bin`:
   `dotnet build KPIDeviceBridge -c Release`
 
+## Sao lưu
+
+Bấm đúp `sao_luu_mysql.bat`: chọn 1 để sao lưu ngay, 2 để đặt lịch 12:00 hằng ngày, 3 để thử khôi phục vào database tạm.
+
+- Bản sao nằm trong `KPIApi/storage/app/sao_luu`, giữ 30 ngày gần nhất và bản cuối mỗi tháng trong 12 tháng. Nhật ký: `sao_luu.log` cùng chỗ.
+- Bản sao có dữ liệu nhân viên và không vào Git. Để chép thêm một bản sang ổ khác, đặt `BACKUP_COPY_DIR=<thư mục có sẵn>` trong `KPIApi/.env`.
+- Giữ riêng một bản `KPIApi/.env`: thiếu `APP_KEY` thì mật khẩu máy chấm công trong bản sao không đọc được.
+- Khôi phục thật: tạo database mới, giải nén file `.sql.gz` rồi nạp bằng `mysql`, cấp quyền cho tài khoản, sau đó đổi `DB_DATABASE`. Không nạp đè lên database đang dùng.
+
 ## Quyền
 
 - Vai trò: nhân viên, Nhân sự, quản trị. Người chấm ABC lấy từ ô "Người chấm ABC" của từng nhân viên, không phải vai trò riêng.

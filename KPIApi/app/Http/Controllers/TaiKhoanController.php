@@ -19,7 +19,7 @@ class TaiKhoanController extends Controller
             'roles' => User::ROLES,
             'accounts' => User::with('employee:id,name')->whereNotNull('username')->orderBy('username')->get()
                 ->map(fn ($u) => $u->only(['id', 'username', 'name', 'role', 'employee_id', 'is_active', 'must_change_password']) + ['employee' => $u->employee?->name]),
-            'people' => NhanVien::whereNotNull('hr_id')->orderBy('name')->get(['id', 'name'])
+            'people' => NhanVien::identified()->orderBy('name')->get(['id', 'name'])
                 ->map(fn ($e) => $e->only(['id', 'name'])),
         ]);
     }

@@ -2,6 +2,16 @@
 
 Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiền lương vào file này. Mã trong ngoặc là commit.
 
+## 28/12/2026
+
+**Ánh xạ nhân viên với hệ thống khác, giai đoạn 1**
+- Thêm bảng `external_people`, `employee_links`; phần Ánh xạ trong trang Nhân viên; nạp danh sách từ file JSON hoặc bảng.
+- Nhân viên thêm từ hệ thống kia không có `hr_id`; chỗ nào cần danh sách nhân viên thì dùng `NhanVien::identified()`.
+- API kia trả cả mật khẩu đã mã hóa: đã báo cần bỏ khỏi API, phần mềm không lưu.
+
+**MySQL và sao lưu**
+- Dựng MySQL bằng `dung_mysql.bat`; web đã chạy trên MySQL. Thêm `sao_luu_mysql.bat`.
+
 ## 26/12/2026
 
 **Bước 6: chốt tháng và xuất Excel**

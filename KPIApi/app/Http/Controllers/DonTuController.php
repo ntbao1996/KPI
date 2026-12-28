@@ -63,7 +63,7 @@ class DonTuController extends Controller
             'employee_id' => $employee?->id, 'month' => $first->format('Y-m'),
             'kinds' => DonTu::KINDS, 'leaves' => DonTu::LEAVES,
             'sources' => $employee ? array_map(fn ($s) => $s + ['label' => DonTu::SOURCES[$s['type']]], $comp->sources($employee, $first)) : [],
-            'people' => $hr ? NhanVien::whereNotNull('hr_id')->orderBy('name')->get(['id', 'name']) : [],
+            'people' => $hr ? NhanVien::identified()->orderBy('name')->get(['id', 'name']) : [],
         ]);
     }
 
