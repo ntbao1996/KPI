@@ -79,7 +79,7 @@ class AnhXaTest extends TestCase
 
     public function test_suggests_only_unique_names_and_links_after_confirmation(): void
     {
-        $this->load([$this->row('a', 'TRẦN VĂN ĐỨC (Leo)'), $this->row('b', 'Lê Thị Hoa'), $this->row('b2', 'Lê Thị Hoa'), $this->row('c', 'Phạm Quế An', ['khoa' => 1]), $this->row('d', 'Người Lạ')])->assertOk();
+        $this->load([$this->row('a', 'TRẦN VĂN ĐỨC (Leo)'), $this->row('b', 'Lê Thị Hoa'), $this->row('b2', 'Lê Thị Hoa'), $this->row('c', 'Phạm Quế An', ['khoa' => 1]), $this->row('d', 'Người Lạ')])->assertOk()->assertJsonPath('group', 'suggested');
         $this->assertStringNotContainsString('BI-MAT', NguoiNgoai::all()->toJson());
         $data = $this->group('suggested');
         $this->assertSame(['suggested' => 1, 'missing' => 2, 'external' => 4, 'linked' => 0, 'ignored' => 0], $data['counts']);
@@ -105,7 +105,7 @@ class AnhXaTest extends TestCase
         $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 1, 'person_id' => $this->id('a')]]])->assertCreated();
         $this->postJson('/api/employee-links/ignore', ['ids' => [$this->id('d')], 'ignored' => true])->assertOk();
         $this->travelTo('2026-12-29 08:00:00');
-        $this->load([$this->row('a', 'Trần Văn Đức Anh', ['khoa' => 1])])->assertOk()->assertJsonPath('message', 'Đã nạp 1 người, 0 người mới.');
+        $this->load([$this->row('a', 'Trần Văn Đức Anh', ['khoa' => 1])])->assertOk()->assertJson(['message' => 'Đã nạp 1 người, 0 người mới.', 'group' => 'linked']);
 
         $row = $this->group('linked')['rows'][0];
         $this->assertSame(['name' => ['ours' => 'Trần Văn Đức', 'theirs' => 'Trần Văn Đức Anh'], 'position' => ['ours' => 'Bác sĩ', 'theirs' => 'IT']], $row['differences']);
@@ -164,6 +164,7 @@ class AnhXaTest extends TestCase
             NhanVien::insert(['code' => $code, 'name' => '']); // như khi tải máy FP_CLOCK
             LuotCham::insert(['device_id' => $device->id, 'code' => $code, 'punched_at' => "2026-12-01 07:0{$code[0]}:00"]);
         }
+        $this->load([$this->row('d', 'Người Mới (Leo)')])->assertOk()->assertJsonPath('group', 'external');
         $this->load([$this->row('d', 'Người Mới (Leo)'), $this->row('h', 'Lê Thị Hoa', ['khoa' => 0])])->assertOk();
         $data = $this->group('missing');
         $this->assertSame([5, 5], [$data['counts']['missing'], count($data['rows'])]); // Lê Thị Hoa đã sang nhóm gợi ý

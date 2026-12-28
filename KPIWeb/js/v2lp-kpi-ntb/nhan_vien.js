@@ -35,10 +35,10 @@ function view() {
     },
     importFile() {
       return this.run(async () => {
-        const { message } = await api('POST', '/employee-links/import', new FormData(this.$refs.file));
+        const { message, group } = await api('POST', '/employee-links/import', new FormData(this.$refs.file));
         this.$refs.file.reset();
         this.m.q = '';
-        await this.fetchMap();
+        await this.fetchMap(group);
         return message;
       });
     },

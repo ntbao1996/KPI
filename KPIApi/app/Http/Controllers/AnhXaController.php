@@ -15,7 +15,7 @@ use RuntimeException;
 /** Ánh xạ nhân viên với hệ thống khác. */
 class AnhXaController extends Controller
 {
-    private const GROUPS = ['suggested' => 'Gợi ý theo tên', 'missing' => 'Nhân viên chưa ghép', 'external' => 'Chỉ có ở hệ thống kia', 'linked' => 'Đã ghép', 'ignored' => 'Không chấm công'];
+    private const GROUPS = ['suggested' => 'Gợi ý theo tên', 'missing' => 'Nhân viên chưa ghép', 'external' => 'Từ file, chưa ghép', 'linked' => 'Đã ghép', 'ignored' => 'Không chấm công'];
 
     private const LIMIT = 200;
 
@@ -69,7 +69,14 @@ class AnhXaController extends Controller
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
 
-        return response()->json(['message' => $message]);
+        // Mở ngay nhóm có người vừa nạp cần xử lý.
+        $group = match (true) {
+            $this->service->suggestions() !== [] => 'suggested',
+            NguoiNgoai::whereDoesntHave('link')->where('ignored', false)->exists() => 'external',
+            default => 'linked',
+        };
+
+        return response()->json(['message' => $message, 'group' => $group]);
     }
 
     public function link(Request $request): JsonResponse
