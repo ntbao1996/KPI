@@ -4,6 +4,15 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 28/12/2026
 
+**Nạp file Excel và xóa người đã nạp**
+- Phần Ánh xạ nhận thêm file `.xlsx`, đọc bằng `DocBangExcel`, không thêm package. File `.xls` đời cũ phải lưu lại dạng `.xlsx`.
+- Xóa được người đã nạp mà chưa ghép; người đã ghép phải bỏ ghép trước.
+
+**Đọc tên từ máy FP_CLOCK**
+- Cầu nối đọc thêm tên nhân viên, chỉ đọc. Tên trên máy không dấu, chỉ điền khi trên web còn trống.
+- `GetUserName` phải gọi qua `IDispatch.Invoke`, vì .NET truyền sai kiểu tham số tên.
+- Tìm tên trong phần Ánh xạ không phân biệt dấu; ghép mã với người cùng tên thì lấy tên có dấu.
+
 **Ánh xạ nhân viên với hệ thống khác, giai đoạn 1**
 - Thêm bảng `external_people`, `employee_links`; phần Ánh xạ trong trang Nhân viên; nạp danh sách từ file JSON hoặc bảng.
 - Nhân viên thêm từ hệ thống kia không có `hr_id`; chỗ nào cần danh sách nhân viên thì dùng `NhanVien::identified()`.

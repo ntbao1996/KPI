@@ -148,7 +148,7 @@ final class AnhXaService
         });
     }
 
-    /** Mã trên máy thường chưa có tên, nên lấy theo người được ghép. Tên máy đã có thì giữ. */
+    /** Tên trên máy trống hoặc không dấu thì lấy theo người được ghép. Tên khác hẳn thì giữ để người dùng xem chỗ khác nhau. */
     private function nameFrom(NhanVien $employee, NguoiNgoai $person): void
     {
         $name = mb_substr($person->cleanName(), 0, 150);
@@ -156,7 +156,8 @@ final class AnhXaService
         if ($same) {
             $this->fail("Mã {$employee->code}: đã có nhân viên {$same->name} trong danh sách. Gắn mã này cho người đó thay vì ghép, để không thành hai người.");
         }
-        $employee->update(['name' => trim((string) $employee->name) ?: $name, 'position' => $employee->position ?? ($person->position === null ? null : mb_substr($person->position, 0, 100))]);
+        $keep = trim((string) $employee->name) !== '' && NhanVien::plainName($employee->name) !== NhanVien::plainName($name);
+        $employee->update(['name' => $keep ? $employee->name : $name, 'position' => $employee->position ?? ($person->position === null ? null : mb_substr($person->position, 0, 100))]);
     }
 
     /** Bỏ ghép. Người không có trong file nhân sự thì trở lại thành mã chưa biết của ai, hoặc bị xóa nếu cũng không có mã. */
@@ -183,6 +184,16 @@ final class AnhXaService
 
             return "Đã bỏ ghép và xóa {$employee->name} khỏi danh sách nhân viên.";
         });
+    }
+
+    /**
+     * Xóa người đã nạp. Người đã ghép thì giữ lại, phải bỏ ghép trước.
+     *
+     * @param  list<int>|null  $ids  null: tất cả người chưa ghép, trừ người đã đánh dấu không chấm công
+     */
+    public function deletePeople(?array $ids): int
+    {
+        return NguoiNgoai::whereDoesntHave('link')->when($ids === null, fn ($q) => $q->where('ignored', false), fn ($q) => $q->whereKey($ids))->delete();
     }
 
     /** @return array<string, array{ours: ?string, theirs: string}> chỗ hai bên khác nhau; bên kia trống thì không tính */

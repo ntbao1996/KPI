@@ -34,22 +34,25 @@ class AnhXaController extends Controller
         $counts = ['suggested' => count($pairs), 'missing' => $missing->count(), 'external' => $external()->count(), 'linked' => AnhXaNhanVien::count(), 'ignored' => $ignored()->count()];
         $group = $data['group'] ?? array_key_first(array_filter($counts) ?: $counts);
 
-        $search = fn ($query) => $query->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->whereLike('name', "%{$q}%")->orWhereLike('username', "%{$q}%")->orWhere('staff_code', $q)));
+        // So tên không dấu, vì tên đọc từ máy chấm công không có dấu.
+        $plain = NhanVien::plainName($q);
+        $named = fn ($name) => $plain !== '' && str_contains(NhanVien::plainName((string) $name), $plain);
+        $search = fn ($query) => $query->get()->filter(fn ($p) => $q === '' || $p->staff_code === $q || $named($p->name) || mb_stripos((string) $p->username, $q) !== false);
         $person = fn (NguoiNgoai $p) => $p->only(['id', 'name', 'username', 'staff_code', 'position', 'department_code', 'is_locked'])
             + ['gone' => $p->getRawOriginal('seen_at') !== $lastSeen];
         $stats = $group === 'linked' ? collect() : $this->service->punchStats($free->where('from_device', true)->pluck('code'));
         $employee = fn ($e) => ['from_device' => (bool) $e->from_device, 'punches' => $stats[$e->code]->total ?? null, 'last_at' => $stats[$e->code]->last_at ?? null, 'id' => $e->id, 'name' => $e->name, 'code' => $e->code, 'position' => $e->position, 'department' => $e->department?->name];
-        $matches = fn ($e) => $q === '' || $e->code === $q || mb_stripos($e->name, $q) !== false;
+        $matches = fn ($e) => $q === '' || $e->code === $q || $named($e->name);
 
         $rows = match ($group) {
-            'suggested' => $search(NguoiNgoai::whereKey(array_keys($pairs)))->orderBy('name')->get()
+            'suggested' => $search(NguoiNgoai::whereKey(array_keys($pairs))->orderBy('name'))
                 ->map(fn ($p) => ['person' => $person($p), 'employee' => $employee($free->firstWhere('id', $pairs[$p->id]))]),
             'missing' => $missing->filter($matches)->map(fn ($e) => ['employee' => $employee($e)])->values(),
             'linked' => AnhXaNhanVien::with(['person', 'employee.department', 'linker:id,name'])->get()
-                ->filter(fn ($l) => $matches($l->employee) || mb_stripos($l->person->name, $q) !== false || $l->person->staff_code === $q)->sortBy('employee.name')
+                ->filter(fn ($l) => $matches($l->employee) || $named($l->person->name) || $l->person->staff_code === $q)->sortBy('employee.name')
                 ->map(fn ($l) => ['link_id' => $l->id, 'person' => $person($l->person), 'employee' => $employee($l->employee), 'differences' => (object) $this->service->differences($l),
                     'by' => $l->linker->name, 'at' => $l->linked_at->format('Y-m-d H:i')])->values(),
-            default => $search($group === 'external' ? $external() : $ignored())->orderBy('is_locked')->orderBy('name')->get()->map(fn ($p) => ['person' => $person($p)]),
+            default => $search(($group === 'external' ? $external() : $ignored())->orderBy('is_locked')->orderBy('name'))->map(fn ($p) => ['person' => $person($p)]),
         };
 
         return response()->json([
@@ -113,6 +116,14 @@ class AnhXaController extends Controller
         $count = NguoiNgoai::whereKey($ids)->whereDoesntHave('link')->update(['ignored' => $ignored]);
 
         return response()->json(['message' => $ignored ? "Đã đánh dấu {$count} người không chấm công." : "Đã đưa {$count} người trở lại danh sách."]);
+    }
+
+    /** Xóa người đã nạp nhưng chưa ghép: theo danh sách chọn, hoặc tất cả. */
+    public function deletePeople(Request $request): JsonResponse
+    {
+        $count = $this->service->deletePeople($request->boolean('all') ? null : $this->ids($request));
+
+        return response()->json(['message' => "Đã xóa {$count} người khỏi danh sách đã nạp."]);
     }
 
     public function unlink(AnhXaNhanVien $link): JsonResponse

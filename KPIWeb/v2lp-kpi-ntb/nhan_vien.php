@@ -37,7 +37,7 @@
 </div>
 <div x-show="mode === 'map'" x-cloak>
 <form class="row" x-ref="file" @submit.prevent="importFile()">
-  <label>File danh sách người dùng (JSON, CSV hoặc TXT)<input type="file" name="file" accept=".json,.csv,.txt,.tsv" required></label>
+  <label>File danh sách người dùng (Excel .xlsx, JSON, CSV hoặc TXT)<input type="file" name="file" accept=".xlsx,.json,.csv,.txt,.tsv" required></label>
   <button :disabled="busy">Nạp từ file</button>
 </form>
 <template x-if="map">
@@ -57,6 +57,8 @@
       <button type="button" x-show="map.group === 'external'" :disabled="busy || !picked.length" @click="addPicked()" x-text="`Thêm ${picked.length} người vào nhân viên`"></button>
       <button type="button" class="alt" x-show="map.group === 'external'" :disabled="busy || !picked.length" @click="ignorePicked(true)">Không chấm công</button>
       <button type="button" x-show="map.group === 'ignored'" :disabled="busy || !picked.length" @click="ignorePicked(false)">Đưa trở lại danh sách</button>
+      <button type="button" class="alt" :disabled="busy || !picked.length" @click="deletePicked()" x-text="`Xóa ${picked.length} người`"></button>
+      <button type="button" class="alt" x-show="map.group !== 'ignored'" :disabled="busy" @click="deleteAll()">Xóa hết người chưa ghép</button>
     </p>
     <div class="table"><table>
       <thead><tr><th x-show="picks"></th><th x-show="map.group !== 'missing'">Người ở hệ thống kia</th><th x-show="!['external', 'ignored'].includes(map.group)">Nhân viên trên web</th><th x-show="map.group === 'linked'">Khác nhau</th><th x-show="map.group !== 'ignored'"></th></tr></thead>

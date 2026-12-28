@@ -5,7 +5,7 @@ namespace App\NhanSu;
 use RuntimeException;
 
 /**
- * Đọc danh sách người dùng của hệ thống khác: JSON như API trả về, hoặc bảng có dòng tên cột (cách nhau bằng tab, dấu phẩy, chấm phẩy).
+ * Đọc danh sách người dùng của hệ thống khác: JSON như API trả về, file Excel .xlsx, hoặc bảng có dòng tên cột (cách nhau bằng tab, dấu phẩy, chấm phẩy).
  * Chỉ lấy các trường ở FIELDS. Mật khẩu, chữ ký, vân tay, liên hệ bị bỏ ngay tại đây.
  */
 final class DocNguoiNgoai
@@ -27,15 +27,28 @@ final class DocNguoiNgoai
 
     public function __construct(string $content)
     {
-        $content = trim(preg_replace('/^\xEF\xBB\xBF/', '', $content));
-        mb_check_encoding($content, 'UTF-8') || throw new RuntimeException('File không phải UTF-8.');
-        $rows = in_array($content[0] ?? '', ['[', '{'], true) ? $this->json($content) : $this->table($content);
-        foreach ($rows as $row) {
+        foreach ($this->rows($content) as $row) {
             $this->add($row);
         }
         if (! $this->people) {
             throw new RuntimeException('File không có người nào.');
         }
+    }
+
+    /** @return iterable<array<string, mixed>> */
+    private function rows(string $content): iterable
+    {
+        if (str_starts_with($content, "PK\x03\x04")) {
+            return DocBangExcel::read($content, 'manguoidung', array_keys(self::FIELDS));
+        }
+        if (str_starts_with($content, "\xD0\xCF\x11\xE0")) {
+            throw new RuntimeException('File Excel đời cũ (.xls) hoặc có đặt mật khẩu. Mở bằng Excel rồi lưu lại dạng .xlsx, không mật khẩu.');
+        }
+        $content = trim(preg_replace('/^\xEF\xBB\xBF/', '', $content));
+        mb_check_encoding($content, 'UTF-8') || throw new RuntimeException('File không phải UTF-8.');
+        $content !== '' || throw new RuntimeException('File trống.');
+
+        return in_array($content[0] ?? '', ['[', '{'], true) ? $this->json($content) : $this->table($content);
     }
 
     private function add(array $row): void
@@ -61,6 +74,10 @@ final class DocNguoiNgoai
             throw new RuntimeException("Trường khoa của {$person['name']} phải là 0 hoặc 1.");
         }
         $person['is_locked'] = $person['is_locked'] === '1';
+        // Ô ngày trong Excel là số ngày tính từ 30/12/1899.
+        if (is_numeric($person['source_updated_at']) && $person['source_updated_at'] > 0 && $person['source_updated_at'] < 2958466) {
+            $person['source_updated_at'] = gmdate('Y-m-d H:i:s', (int) round(($person['source_updated_at'] - 25569) * 86400));
+        }
         // Hệ thống kia dùng 0000-00-00 cho ngày trống.
         $updated = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', (string) $person['source_updated_at']);
         $person['source_updated_at'] = $updated && $updated->format('Y-m-d H:i:s') === $person['source_updated_at'] ? $person['source_updated_at'] : null;

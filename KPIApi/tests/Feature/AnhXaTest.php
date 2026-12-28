@@ -77,6 +77,64 @@ class AnhXaTest extends TestCase
         }
     }
 
+    /** File .xlsx tối thiểu: trang đầu không liên quan, trang hai là danh sách. Ô trống bị bỏ như Excel. */
+    private function excel(array $rows): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'thu');
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        $rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        $zip->addFromString('xl/workbook.xml', "<workbook xmlns:r=\"{$rel}\"><sheets><sheet name=\"A\" r:id=\"r1\"/><sheet name=\"B\" r:id=\"r2\"/></sheets></workbook>");
+        $zip->addFromString('xl/_rels/workbook.xml.rels', "<Relationships><Relationship Id=\"r2\" Type=\"{$rel}/worksheet\" Target=\"/xl/worksheets/s2.xml\"/><Relationship Id=\"r1\" Type=\"{$rel}/worksheet\" Target=\"worksheets/s1.xml\"/></Relationships>");
+        $zip->addFromString('xl/sharedStrings.xml', '<sst><si><t>manguoidung</t></si><si><r><t>Trần </t></r><r><t>Văn Đức</t></r><rPh><t>bỏ</t></rPh></si></sst>');
+        $zip->addFromString('xl/worksheets/s1.xml', '<worksheet><sheetData><row><c t="inlineStr"><is><t>Ghi chú</t></is></c></row></sheetData></worksheet>');
+        $xml = '';
+        foreach ($rows as $i => $cells) {
+            $xml .= '<row>';
+            foreach ($cells as $column => [$type, $value]) {
+                $xml .= "<c r=\"{$column}{$i}\"".($type ? " t=\"{$type}\"" : '').'>'.($type === 'inlineStr' ? "<is><t>{$value}</t></is>" : "<f>A1</f><v>{$value}</v>").'</c>';
+            }
+            $xml .= '</row>';
+        }
+        $zip->addFromString('xl/worksheets/s2.xml', "<worksheet><sheetData>{$xml}</sheetData></worksheet>");
+        $zip->close();
+
+        return tap(file_get_contents($path), fn () => unlink($path));
+    }
+
+    public function test_reads_excel(): void
+    {
+        $text = fn ($value) => ['inlineStr', $value];
+        $people = (new DocNguoiNgoai($this->excel([
+            2 => ['A' => ['s', 0], 'B' => $text('tennguoidung'), 'C' => $text('matkhau'), 'D' => $text('Khoa'), 'E' => $text('manv'), 'AA' => $text('ngay_update')],
+            3 => ['A' => $text('a'), 'B' => ['s', 1], 'C' => $text('BI-MAT'), 'D' => ['', 0], 'E' => ['', '1.2345678901E10'], 'AA' => ['', 45388.5]],
+            4 => ['A' => $text(' ')],
+            5 => ['A' => $text('b'), 'B' => $text('Lê Hoa'), 'D' => $text('1')],
+        ])))->people;
+        $this->assertSame(['external_id' => 'a', 'name' => 'Trần Văn Đức', 'is_locked' => false, 'staff_code' => '12345678901', 'username' => null, 'position' => null, 'department_code' => null, 'source_updated_at' => '2024-04-06 12:00:00'], $people['a']);
+        $this->assertSame([true, null, null], [$people['b']['is_locked'], $people['b']['staff_code'], $people['b']['source_updated_at']]);
+        $this->assertCount(2, $people);
+
+        foreach ([' ' => 'File trống', "\xD0\xCF\x11\xE0cu" => '.xlsx', "PK\x03\x04hong" => 'không mở được', $this->excel([1 => ['A' => $text('ten')], 2 => ['A' => $text('x')]]) => 'có cột manguoidung'] as $content => $message) {
+            $file = UploadedFile::fake()->createWithContent('ds.xlsx', $content);
+            $this->assertStringContainsString($message, $this->post('/api/employee-links/import', ['file' => $file], ['Accept' => 'application/json'])->assertUnprocessable()->json('message'));
+        }
+    }
+
+    public function test_deletes_loaded_people_but_never_linked_ones(): void
+    {
+        $this->load(array_map(fn ($i) => $this->row($i, "Người {$i}"), ['a', 'b', 'c', 'd']))->assertOk();
+        $this->postJson('/api/employee-links/add', ['ids' => [$this->id('a')]])->assertCreated();
+        $this->postJson('/api/employee-links/ignore', ['ids' => [$this->id('d')], 'ignored' => true])->assertOk();
+
+        $this->postJson('/api/employee-links/people/delete', [])->assertUnprocessable();
+        $this->postJson('/api/employee-links/people/delete', ['ids' => [$this->id('a'), $this->id('b')]])->assertOk()->assertJsonPath('message', 'Đã xóa 1 người khỏi danh sách đã nạp.');
+        $this->assertSame(['a', 'c', 'd'], NguoiNgoai::orderBy('external_id')->pluck('external_id')->all());
+        $this->postJson('/api/employee-links/people/delete', ['all' => true])->assertOk();
+        $this->assertSame(['a', 'd'], NguoiNgoai::orderBy('external_id')->pluck('external_id')->all());
+        $this->assertSame(1, AnhXaNhanVien::count());
+    }
+
     public function test_suggests_only_unique_names_and_links_after_confirmation(): void
     {
         $this->load([$this->row('a', 'TRẦN VĂN ĐỨC (Leo)'), $this->row('b', 'Lê Thị Hoa'), $this->row('b2', 'Lê Thị Hoa'), $this->row('c', 'Phạm Quế An', ['khoa' => 1]), $this->row('d', 'Người Lạ')])->assertOk()->assertJsonPath('group', 'suggested');
@@ -155,6 +213,21 @@ class AnhXaTest extends TestCase
         NhanVien::firstWhere('name', 'Có Mã')->assignCode('77');
         $this->postJson("/api/employee-links/{$link('e')}/delete")->assertOk();
         $this->assertSame(['', true], [NhanVien::firstWhere('code', '77')->name, NhanVien::unidentified()->where('code', '77')->exists()]);
+    }
+
+    public function test_unaccented_names_from_device(): void
+    {
+        $same = NhanVien::create(['code' => '901', 'name' => 'Vo Dinh Tri']);
+        $other = NhanVien::create(['code' => '902', 'name' => 'Ten Khac']);
+        $this->load([$this->row('a', 'Võ Đình Trí'), $this->row('b', 'Bùi Minh')])->assertOk();
+
+        $this->assertSame([$this->id('a')], array_column(array_column($this->group('external', 'dinh')['rows'], 'person'), 'id'));
+        $this->assertSame(['901'], array_column(array_column($this->group('missing', 'Đình')['rows'], 'employee'), 'code'));
+        $this->assertSame(['901'], array_column(array_column($this->group('missing', '901')['rows'], 'employee'), 'code'));
+
+        $pairs = [['employee_id' => $same->id, 'person_id' => $this->id('a')], ['employee_id' => $other->id, 'person_id' => $this->id('b')]];
+        $this->postJson('/api/employee-links', ['pairs' => $pairs])->assertCreated();
+        $this->assertSame(['Võ Đình Trí', 'Ten Khac'], [$same->refresh()->name, $other->refresh()->name]);
     }
 
     public function test_codes_loaded_from_device(): void

@@ -61,6 +61,7 @@ Route::middleware([ChiMayChu::class, BatBuocAjax::class, EncryptCookies::class, 
         Route::post('/employee-links/add', [AnhXaController::class, 'add']);
         Route::post('/employee-links/assign-code', [AnhXaController::class, 'assignCode']);
         Route::post('/employee-links/ignore', [AnhXaController::class, 'ignore']);
+        Route::post('/employee-links/people/delete', [AnhXaController::class, 'deletePeople']);
         Route::post('/employee-links/{link}/delete', [AnhXaController::class, 'unlink']);
         Route::post('/employee-links/{link}/apply', [AnhXaController::class, 'apply']);
         Route::get('/units', [DonViController::class, 'index']);

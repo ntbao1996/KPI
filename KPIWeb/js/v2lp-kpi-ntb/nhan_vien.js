@@ -51,6 +51,13 @@ function view() {
       if (confirm(`Thêm ${this.picked.length} người vào danh sách nhân viên?`)) return this.change('/add', { ids: this.picked });
     },
     ignorePicked(ignored) { return this.change('/ignore', { ids: this.picked, ignored }); },
+    deletePicked() {
+      if (confirm(`Xóa ${this.picked.length} người khỏi danh sách đã nạp? Nạp lại file thì có lại.`)) return this.change('/people/delete', { ids: this.picked });
+    },
+    deleteAll() {
+      const count = this.map.counts.suggested + this.map.counts.external;
+      if (confirm(`Xóa tất cả ${count} người đã nạp mà chưa ghép? Người đã ghép và người không chấm công được giữ.`)) return this.change('/people/delete', { all: true });
+    },
     choose(person, select) {
       const name = select.selectedOptions[0].text;
       if (select.value && confirm(`Ghép ${person.name} (hệ thống kia) với ${name}?`)) return this.link([[+select.value, person.id]]);
