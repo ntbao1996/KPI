@@ -2,6 +2,12 @@
 
 Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiền lương vào file này. Mã trong ngoặc là commit.
 
+## 29/12/2026
+
+**File chạy web**
+- Thêm `chay_web.bat`: chờ MySQL, chạy API, web và tự tải máy chấm công, tự mở lại khi có phần bị tắt.
+- Đã thử bằng cổng MySQL giả và bản sao dữ liệu demo, có tải máy thật. Chưa thử với MySQL thật.
+
 ## 28/12/2026
 
 **Rà soát vận hành và bảo mật**
@@ -17,7 +23,7 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 Còn lại, chưa sửa:
 - Nhân sự nhập đơn hộ rồi tự duyệt được, nếu nhân viên đó không có người chấm ABC. Đã hỏi, quyết định giữ nguyên, không chặn.
 - Chưa đặt lịch sao lưu; chưa thử khôi phục; bản sao cùng ổ với dự án.
-- Tự tải máy chỉ chạy khi mở `php artisan schedule:work`; web và MySQL phải bật tay.
+- MySQL phải bật tay. Web và tự tải máy: đã có `chay_web.bat` (29/12).
 - `Dữ liệu phân tích`, `Nguồn tài liệu` vẫn cho mọi tài khoản Windows đọc.
 
 **Nạp file Excel và xóa người đã nạp**

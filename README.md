@@ -18,6 +18,10 @@ Trong `KPIWeb`:
 
 Thêm trang: tính năng mới đặt trong thư mục riêng `v2lp-kpi-ntb-<tên-trang>/` và `js/v2lp-kpi-ntb-<tên-trang>/`, rồi khai báo trong `$pages` và `$folders` của `index.php`.
 
+## Chạy hằng ngày
+
+Bật MySQL trong XAMPP rồi bấm đúp `chay_web.bat`. File này mở API, web, trình duyệt và tự tải các máy đang bật mỗi 15 phút (`ATTENDANCE_SYNC_INTERVAL` trong `KPIApi/.env`). Đóng cửa sổ là tắt web.
+
 ## Chạy lần đầu
 
 Cách nhanh: bật MySQL trong XAMPP rồi bấm đúp `dung_mysql.bat`. File này làm các bước tạo database, tạo bảng, nhập nhân viên và tạo quản trị (bước 1, 2, 5, 6), có hỏi trước khi lưu và chạy lại được.

@@ -189,7 +189,5 @@ if ($db->query("SELECT COUNT(*) FROM users WHERE role = 'admin' AND is_active = 
     $done || stop('Chưa có tài khoản quản trị. Chạy lại file này để tạo.');
 }
 
-echo "\n=== XONG ===\nTắt bản demo nếu đang chạy, rồi mở hai cửa sổ lệnh:\n"
-    ."  1. Trong KPIApi:           php artisan serve\n"
-    ."  2. Trong thư mục này:      php -S 127.0.0.1:8080 -t KPIWeb\n"
-    ."Vào http://127.0.0.1:8080, đăng nhập rồi khai báo máy chấm công.\n";
+echo "\n=== XONG ===\nTắt bản demo nếu đang chạy, rồi bấm đúp chay_web.bat.\n"
+    ."Đăng nhập rồi khai báo máy chấm công.\n";
