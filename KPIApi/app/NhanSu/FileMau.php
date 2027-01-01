@@ -17,7 +17,8 @@ final class FileMau
         'didong' => [false, '10 số; Excel làm mất số 0 đầu cũng được', '0900000000'],
         'email' => [false, 'Địa chỉ email', 'mau@example.com'],
         'chucdanhnghenghiep' => [false, 'Chức danh nghề nghiệp', 'Điều dưỡng'],
-        'tenkhoaphong' => [false, 'Tên khoa/phòng đúng như trên web. Chỉ dùng khi thêm nhân viên mới; người đã có thì giữ theo web', 'Khoa Dược'],
+        'makhoaphong' => [false, 'Mã khoa phòng ở hệ thống kia, đã ghép ở trang Khoa/phòng', 'KP0001'],
+        'tenkhoaphong' => [false, 'Tên khoa/phòng đúng như trên web, khi không có mã. Chỉ dùng khi thêm nhân viên mới; người đã có thì giữ theo web', 'Khoa Dược'],
     ];
 
     public const ACCOUNTS = [

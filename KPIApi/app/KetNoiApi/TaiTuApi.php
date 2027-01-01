@@ -3,7 +3,8 @@
 namespace App\KetNoiApi;
 
 use App\Models\KetNoiApi;
-use App\NhanSu\DocNguoiNgoai;
+use App\NhanSu\DocKhoaPhong;
+use App\NhanSu\DocNhanVien;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -14,20 +15,38 @@ use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
-/** Đăng nhập hệ thống khác, lấy token rồi tải danh sách người dùng. Token chỉ giữ trong lúc chạy. */
-final class TaiNguoiNgoai
+/** Đăng nhập hệ thống khác, lấy token rồi tải danh mục khoa phòng, danh mục nhân viên. Token chỉ giữ trong lúc chạy. */
+final class TaiTuApi
 {
-    public function fetch(KetNoiApi $c): DocNguoiNgoai
+    public function staff(KetNoiApi $c): DocNhanVien
+    {
+        return $this->run($c, fn (string $token) => $this->readStaff($c, $token));
+    }
+
+    public function departments(KetNoiApi $c): DocKhoaPhong
+    {
+        $c->department_url !== null || throw new LoiKetNoiApi('Chưa khai địa chỉ danh mục khoa phòng ở trang Kết nối API.');
+
+        return $this->run($c, fn (string $token) => $this->readDepartments($c, $token));
+    }
+
+    /** @return array{DocNhanVien, ?DocKhoaPhong} cả hai danh mục, dùng chung một lần đăng nhập; khoa phòng trống khi chưa khai địa chỉ */
+    public function both(KetNoiApi $c): array
+    {
+        return $this->run($c, fn (string $token) => [$this->readStaff($c, $token), $c->department_url === null ? null : $this->readDepartments($c, $token)]);
+    }
+
+    private function run(KetNoiApi $c, callable $read): mixed
     {
         $c->exists || throw new LoiKetNoiApi('Chưa lưu cấu hình kết nối.');
-        $lock = Cache::lock('api_connection', $c->timeout * 2 + 30);
+        $lock = Cache::lock('api_connection', $c->timeout * 3 + 30);
         $lock->get() || throw new LoiKetNoiApi('Đang có lần tải khác chạy, thử lại sau.');
-        set_time_limit($c->timeout * 2 + 60);
+        set_time_limit($c->timeout * 3 + 60);
         try {
-            $people = $this->read($c);
+            $data = $read($this->token($c));
             $c->forceFill(['last_run_at' => now(), 'last_error' => null])->save();
 
-            return $people;
+            return $data;
         } catch (LoiKetNoiApi $e) {
             $c->forceFill(['last_error' => Str::limit($e->getMessage(), 490)])->save();
             throw $e;
@@ -36,7 +55,7 @@ final class TaiNguoiNgoai
         }
     }
 
-    private function read(KetNoiApi $c): DocNguoiNgoai
+    private function token(KetNoiApi $c): string
     {
         try {
             $password = $c->password;
@@ -50,10 +69,17 @@ final class TaiNguoiNgoai
             throw new LoiKetNoiApi("Đăng nhập: không thấy token ở vị trí \"{$c->token_path}\". Kết quả có: {$this->keys($login)}.");
         }
 
-        $header = trim($c->token_prefix.' '.trim($token));
-        $list = $this->call('Lấy danh sách', $c, fn (PendingRequest $http) => $http->withHeaders([$c->token_header => $header])->send($c->list_method, $c->list_url), [$password, $token]);
+        return trim($token);
+    }
 
-        return $this->people($c, $list);
+    private function readStaff(KetNoiApi $c, string $token): DocNhanVien
+    {
+        return $this->list('Danh mục nhân viên', $c, $token, $c->list_method, $c->list_url, $c->list_path, DocNhanVien::class, fn ($d) => count($d->people));
+    }
+
+    private function readDepartments(KetNoiApi $c, string $token): DocKhoaPhong
+    {
+        return $this->list('Danh mục khoa phòng', $c, $token, $c->department_method, $c->department_url, $c->department_path, DocKhoaPhong::class, fn ($d) => count($d->departments));
     }
 
     /** @param  list<string>  $secrets  không được xuất hiện trong thông báo lỗi */
@@ -81,27 +107,29 @@ final class TaiNguoiNgoai
         return is_array($data) ? $data : throw new LoiKetNoiApi("{$step}: kết quả không phải JSON. Kiểm tra lại địa chỉ.");
     }
 
-    private function people(KetNoiApi $c, array $data): DocNguoiNgoai
+    /** @param  class-string  $reader  lớp đọc danh sách */
+    private function list(string $step, KetNoiApi $c, string $token, string $method, string $url, ?string $path, string $reader, callable $count): mixed
     {
-        $list = $c->list_path === null ? $data : data_get($data, $c->list_path);
+        $data = $this->call($step, $c, fn (PendingRequest $http) => $http->withHeaders([$c->token_header => trim("{$c->token_prefix} {$token}")])->send($method, $url), [(string) $c->password, $token]);
+        $list = $path === null ? $data : data_get($data, $path);
         if (! is_array($list)) {
-            throw new LoiKetNoiApi("Lấy danh sách: không thấy danh sách ở vị trí \"{$c->list_path}\". Kết quả có: {$this->keys($data)}.");
+            throw new LoiKetNoiApi("{$step}: không thấy danh sách ở vị trí \"{$path}\". Kết quả có: {$this->keys($data)}.");
         }
         try {
-            $people = new DocNguoiNgoai(json_encode($list, JSON_THROW_ON_ERROR));
+            $read = new $reader(json_encode($list, JSON_THROW_ON_ERROR));
         } catch (RuntimeException $e) {
-            throw new LoiKetNoiApi("Lấy danh sách: {$e->getMessage()} Kết quả có: {$this->keys($data)}.");
+            throw new LoiKetNoiApi("{$step}: {$e->getMessage()} Kết quả có: {$this->keys($data)}.");
         }
-        // Chỉ nhận được một trang thì báo, không lưu thiếu người.
-        $rows = count($people->people) + $people->skipped;
+        // Chỉ nhận được một trang thì báo, không lưu thiếu.
+        $rows = $count($read) + $read->skipped;
         foreach (['', 'meta.', 'data.', 'pagination.'] as $at) {
             [$pages, $total] = [data_get($data, "{$at}last_page"), data_get($data, "{$at}total")];
             if ((is_numeric($pages) && $pages > 1) || (is_numeric($total) && $total > $rows)) {
-                throw new LoiKetNoiApi("Lấy danh sách: API chia trang, mới nhận {$rows} người nên chưa lưu. Thêm tham số lấy tất cả vào địa chỉ, nếu API có.");
+                throw new LoiKetNoiApi("{$step}: API chia trang, mới nhận {$rows} dòng nên chưa lưu. Thêm tham số lấy tất cả vào địa chỉ, nếu API có.");
             }
         }
 
-        return $people;
+        return $read;
     }
 
     /** Tên các trường ở hai mức đầu, không kèm giá trị. */

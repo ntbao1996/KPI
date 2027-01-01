@@ -3,6 +3,7 @@
 namespace App\NhanSu;
 
 use App\Models\KhoaPhong;
+use App\Models\KhoaPhongNgoai;
 use App\Models\NhanVien;
 use App\Services\AnhXaService;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,9 @@ final class NhapFileNhanVien
 {
     /** Thông tin được lấy theo file khi người dùng chọn. */
     public const CHANGEABLE = ['name', 'gender', 'birthday', 'phone', 'email', 'job_title'];
+
+    /** @var array{array<string, int>, array<string, int>}|null mã đã ghép và tên trên web => id khoa/phòng */
+    private ?array $departments = null;
 
     public function __construct(private readonly AnhXaService $links) {}
 
@@ -60,7 +64,6 @@ final class NhapFileNhanVien
             $employees = NhanVien::get();
             $known = $employees->whereNotNull('staff_code')->keyBy('staff_code');
             $free = $employees->whereNull('staff_code')->keyBy('id');
-            $departments = KhoaPhong::pluck('id', 'name');
             $counts = ['added' => 0, 'matched' => 0, 'updated' => 0, 'same' => 0, 'left' => 0];
             foreach ($source->people as $code => $p) {
                 $choice = (string) ($choices[$code] ?? '');
@@ -72,7 +75,7 @@ final class NhapFileNhanVien
                 if ($known->has($code)) {
                     $employee = $known[$code];
                 } elseif ($choice === 'new') {
-                    $employee = new NhanVien(['name' => $p['name'], 'department_id' => $departments[$p['department']] ?? null]);
+                    $employee = new NhanVien(['name' => $p['name'], 'department_id' => $this->departmentId($p)]);
                 } else {
                     // Lấy ra khỏi danh sách để không gắn hai mã cho một người.
                     $employee = $free->pull((int) $choice) ?? throw ValidationException::withMessages(['choices' => "{$p['name']}: nhân viên được chọn đã có mã khác, hoặc bị chọn hai lần."]);
@@ -90,6 +93,14 @@ final class NhapFileNhanVien
         });
     }
 
+    /** Khoa/phòng trên web ứng với mã khoa phòng bên kia; chưa ghép thì tìm đúng tên. */
+    private function departmentId(array $p): ?int
+    {
+        $this->departments ??= [KhoaPhongNgoai::whereNotNull('department_id')->pluck('department_id', 'code')->all(), KhoaPhong::pluck('id', 'name')->all()];
+
+        return $this->departments[0][$p['department_code'] ?? ''] ?? $this->departments[1][$p['department'] ?? ''] ?? null;
+    }
+
     /** @return array<string, string> thông tin trên web còn trống mà file có */
     private function blanks(NhanVien $employee, array $p): array
     {
@@ -102,6 +113,10 @@ final class NhapFileNhanVien
         $list = [];
         foreach ([...self::CHANGEABLE, 'department'] as $field) {
             $ours = $field === 'department' ? (string) $employee->department?->name : $this->ours($employee, $field);
+            // Khoa đã ghép thì so theo khoa trên web, không so cách viết tên.
+            if ($field === 'department' && $employee->department_id !== null && $this->departmentId($p) === $employee->department_id) {
+                continue;
+            }
             if ($p[$field] !== null && $ours !== '' && mb_strtolower($ours) !== mb_strtolower($p[$field])) {
                 $list[$field] = ['ours' => $ours, 'theirs' => $p[$field]];
             }

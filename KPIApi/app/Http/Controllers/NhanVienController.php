@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\KetNoiApi\LoiKetNoiApi;
+use App\KetNoiApi\TaiTuApi;
+use App\Models\KetNoiApi;
 use App\Models\KhoaPhong;
 use App\Models\LuotCham;
 use App\Models\NhanVien;
@@ -47,6 +50,7 @@ class NhanVienController extends Controller
                 'daily_punches' => $e->dailyPunches(), 'evaluator' => $e->evaluator?->name,
             ]),
             'unknown_codes' => $this->unknownCodes(),
+            'has_api' => KetNoiApi::usable('list_url'),
         ]);
     }
 
@@ -100,16 +104,35 @@ class NhanVienController extends Controller
     /** Nạp file nhân sự. Gọi lần đầu chỉ xem trước; gửi lại kèm choices thì mới lưu. */
     public function import(Request $request, NhapFileNhanVien $import): JsonResponse
     {
-        $data = $request->validate(['file' => 'required|file|max:40960', 'choices' => 'nullable|json'], [], ['choices' => 'lựa chọn']);
+        $data = $request->validate(['file' => 'required|file|max:40960']);
         try {
             $source = new DocNhanVien(file_get_contents($data['file']->getRealPath()));
         } catch (RuntimeException $e) {
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
-        if (! isset($data['choices'])) {
+
+        return $this->previewOrSave($request, $import, $source);
+    }
+
+    /** Như nạp file, nhưng lấy danh mục nhân viên từ API. Lúc lưu thì tải lại để không giữ dữ liệu cá nhân ở chỗ tạm. */
+    public function fetch(Request $request, NhapFileNhanVien $import, TaiTuApi $client): JsonResponse
+    {
+        try {
+            $source = $client->staff(KetNoiApi::enabled());
+        } catch (LoiKetNoiApi $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return $this->previewOrSave($request, $import, $source);
+    }
+
+    private function previewOrSave(Request $request, NhapFileNhanVien $import, DocNhanVien $source): JsonResponse
+    {
+        $choices = $request->validate(['choices' => 'nullable|json'], [], ['choices' => 'lựa chọn'])['choices'] ?? null;
+        if ($choices === null) {
             return response()->json($import->preview($source));
         }
-        $choices = Validator::make((array) json_decode($data['choices'], true), [
+        $choices = Validator::make((array) json_decode($choices, true), [
             'people' => 'array', 'people.*' => ['regex:/^(new|\d{1,18})$/'], 'overwrite' => 'array', 'overwrite.*' => 'array', 'overwrite.*.*' => Rule::in(NhapFileNhanVien::CHANGEABLE),
         ], [], ['people.*' => 'nhân viên', 'overwrite.*.*' => 'thông tin'])->validate();
 

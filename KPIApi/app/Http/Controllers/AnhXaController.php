@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\KetNoiApi\LoiKetNoiApi;
-use App\KetNoiApi\TaiNguoiNgoai;
-use App\Models\KetNoiApi;
 use App\Models\NhanVien;
 use App\Models\User;
 use App\NhanSu\DocNguoiNgoai;
@@ -58,7 +55,7 @@ class AnhXaController extends Controller
         $stats = $this->service->punchStats($shown->map(fn ($r) => $r[0]?->code)->filter());
 
         return response()->json([
-            'groups' => self::GROUPS, 'counts' => $counts, 'group' => $group, 'q' => $q, 'loaded_at' => $lastSeen, 'has_api' => KetNoiApi::where('enabled', true)->exists(),
+            'groups' => self::GROUPS, 'counts' => $counts, 'group' => $group, 'q' => $q, 'loaded_at' => $lastSeen,
             'total' => $rows->count(),
             'rows' => $shown->map(fn ($r) => $this->row($r[0], $r[1], $stats, $lastSeen)),
             // Nhân viên còn thiếu đúng phần đang cần ghép.
@@ -97,25 +94,6 @@ class AnhXaController extends Controller
             throw ValidationException::withMessages(['file' => $e->getMessage()]);
         }
 
-        return $this->imported($message);
-    }
-
-    /** Tải danh sách từ hệ thống khác theo cấu hình ở trang Kết nối API. */
-    public function fetch(TaiNguoiNgoai $client): JsonResponse
-    {
-        $connection = KetNoiApi::current();
-        abort_unless($connection->exists && $connection->enabled, 422, 'Kết nối API chưa được cấu hình hoặc đang tắt.');
-        try {
-            $source = $client->fetch($connection);
-        } catch (LoiKetNoiApi $e) {
-            return response()->json(['message' => $e->getMessage()], 422);
-        }
-
-        return $this->imported($this->service->import($source));
-    }
-
-    private function imported(string $message): JsonResponse
-    {
         // Mở ngay nhóm có người vừa nạp cần xử lý.
         $group = match (true) {
             $this->service->suggestions() !== [] => 'suggested',

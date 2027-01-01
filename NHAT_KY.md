@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Khoa phòng và nhân viên lấy từ API**
+- Trang Kết nối API có hai địa chỉ riêng: khoa phòng và nhân viên, dùng chung một lần đăng nhập. Thử kết nối thử cả hai.
+- Trang Khoa/phòng có danh mục khoa phòng của hệ thống khác (bảng `external_departments`), nạp từ API hoặc từ file, rồi ghép với khoa/phòng trên web. Trùng tên thì gợi ý, người dùng xác nhận.
+- Tải nhân viên từ API chuyển sang phần Nạp file nhân sự, cũng xem trước rồi mới lưu. Danh sách tài khoản ở Ánh xạ tài khoản chỉ còn nạp bằng file.
+- Khoa đã ghép thì không báo khác chỉ vì viết tên khác; nhân viên thêm mới được điền khoa đã ghép; khoa của người đang có không đổi.
+- File mẫu thật: đọc được 41 khoa phòng, gợi ý 4; 70 nhân viên đều có mã khoa nằm trong danh mục. Mới thử bằng API giả.
+- Lùi lại: `php artisan migrate:rollback --step=1`, chỉ mất danh mục bên kia, các cặp khoa đã ghép và địa chỉ khoa phòng.
+
 **Kết nối API**
 - Thêm trang Kết nối API cho quản trị: địa chỉ, tài khoản, cách lấy token, địa chỉ danh sách, nút Thử kết nối. Bảng mới `api_connections`, chỉ một kết nối.
 - Trang Nhân viên, phần Ánh xạ tài khoản có nút Tải từ API; cách ghép giống nạp từ file.

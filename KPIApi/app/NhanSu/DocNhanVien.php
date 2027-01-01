@@ -12,7 +12,7 @@ final class DocNhanVien extends DocDanhSach
 {
     private const FIELDS = [
         'manv' => ['staff_code', 50], 'hovaten' => ['name', 150], 'gioitinh' => ['gender', 20], 'ngaysinh' => ['birthday', 20], 'didong' => ['phone', 30],
-        'email' => ['email', 150], 'chucdanhnghenghiep' => ['job_title', 150], 'tenkhoaphong' => ['department', 120],
+        'email' => ['email', 150], 'chucdanhnghenghiep' => ['job_title', 150], 'makhoaphong' => ['department_code', 50], 'tenkhoaphong' => ['department', 120],
     ];
 
     /** @var array<string, array<string, ?string>> nhân viên theo mã nhân viên */

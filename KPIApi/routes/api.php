@@ -8,6 +8,7 @@ use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
 use App\Http\Controllers\KetNoiApiController;
+use App\Http\Controllers\KhoaPhongNgoaiController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichTrucController;
 use App\Http\Controllers\LuotChamController;
@@ -58,6 +59,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/employees', [NhanVienController::class, 'index']);
         Route::get('/employees/template', [NhanVienController::class, 'template']);
         Route::post('/employees/import', [NhanVienController::class, 'import']);
+        Route::post('/employees/fetch', [NhanVienController::class, 'fetch']);
         Route::get('/employees/{employee}', [NhanVienController::class, 'show']);
         Route::post('/employees/{employee}/delete', [NhanVienController::class, 'destroy']);
         Route::put('/employees/{employee}', [NhanVienController::class, 'update']);
@@ -65,7 +67,6 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/employee-links', [AnhXaController::class, 'link']);
         Route::get('/employee-links/template', [AnhXaController::class, 'template']);
         Route::post('/employee-links/import', [AnhXaController::class, 'import']);
-        Route::post('/employee-links/fetch', [AnhXaController::class, 'fetch']);
         Route::post('/employee-links/add', [AnhXaController::class, 'add']);
         Route::post('/employee-links/ignore', [AnhXaController::class, 'ignore']);
         Route::post('/employee-links/people/delete', [AnhXaController::class, 'deletePeople']);
@@ -73,6 +74,10 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/employee-links/{account}/apply', [AnhXaController::class, 'apply']);
         Route::get('/units', [DonViController::class, 'index']);
         Route::put('/units', [DonViController::class, 'update']);
+        Route::get('/external-departments', [KhoaPhongNgoaiController::class, 'index']);
+        Route::put('/external-departments', [KhoaPhongNgoaiController::class, 'update']);
+        Route::post('/external-departments/import', [KhoaPhongNgoaiController::class, 'import']);
+        Route::post('/external-departments/fetch', [KhoaPhongNgoaiController::class, 'fetch']);
         Route::get('/schedules', [LichLamViecController::class, 'index']);
         Route::post('/schedules', [LichLamViecController::class, 'store']);
         Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);

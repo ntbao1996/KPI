@@ -18,7 +18,7 @@
       <label>Hiện<select x-model="f.show"><template x-for="[key, label] in Object.entries(data.filters)" :key="key"><option :value="key" :selected="key === f.show" x-text="label"></option></template></select></label>
       <button>Xem</button>
     </form>
-    <p class="muted"><span x-text="`${data.employees.length} người.`"></span> <a href="?page=don_vi">Số lượt chấm theo đơn vị</a></p>
+    <p class="muted"><span x-text="`${data.employees.length} người.`"></span> <a href="?page=don_vi">Khoa/phòng và số lượt chấm</a></p>
     <div class="table"><table>
       <thead><tr><th>Mã chấm công</th><th>Mã nhân viên</th><th>Tên</th><th>Khoa/phòng</th><th>Nhóm</th><th>Lượt/ngày</th><th>Người chấm ABC</th><th></th></tr></thead>
       <tbody>
@@ -38,19 +38,20 @@
 </template>
 </div>
 <div x-show="mode === 'file'" x-cloak>
-<form class="row" x-ref="staff" @submit.prevent="previewStaff()">
+<form class="row" x-ref="staff" @submit.prevent="previewStaff('import')">
   <label>File nhân sự (Excel .xlsx, JSON, CSV hoặc TXT), có cột manv và hovaten<input type="file" name="file" accept=".xlsx,.json,.csv,.txt,.tsv" required @change="staff = null"></label>
   <button :disabled="busy">Xem trước</button>
   <button type="button" class="alt" @click="template('/employees')">Tải file mẫu</button>
+  <button type="button" x-show="data?.has_api" :disabled="busy" @click="previewStaff('fetch')">Tải từ API</button>
 </form>
-<p class="muted">Chỉ lấy mã nhân viên, họ tên, giới tính, ngày sinh, điện thoại, email, chức danh. CCCD, địa chỉ, ngân hàng, bảo hiểm và sức khỏe trong file không được lưu.</p>
+<p class="muted">Chỉ lấy mã nhân viên, họ tên, giới tính, ngày sinh, điện thoại, email, chức danh. CCCD, địa chỉ, ngân hàng, bảo hiểm và sức khỏe không được lưu.</p>
 <template x-if="staff">
   <div>
     <p x-text="staffSummary"></p>
-    <p class="muted">Chỗ còn trống trên web sẽ được điền theo file. Chỗ khác nhau giữ theo web, trừ khi bạn đánh dấu lấy theo file. Khoa/phòng luôn giữ theo web.</p>
+    <p class="muted">Chỗ còn trống trên web sẽ được điền thêm. Chỗ khác nhau giữ theo web, trừ khi bạn đánh dấu để lấy theo danh sách nạp. Khoa/phòng luôn giữ theo web.</p>
     <p><button type="button" :disabled="busy" @click="saveStaff()">Lưu</button> <button type="button" class="alt" :disabled="busy" @click="staff = null">Bỏ</button></p>
     <div class="table"><table>
-      <thead><tr><th>Trong file</th><th>Nhân viên trên web</th><th>Khác nhau (web → file)</th></tr></thead>
+      <thead><tr><th>Trong danh sách nạp</th><th>Nhân viên trên web</th><th>Khác nhau (web → danh sách nạp)</th></tr></thead>
       <tbody>
         <template x-for="r in staff.rows" :key="r.staff_code">
           <tr>
@@ -64,13 +65,13 @@
             </td>
             <td><template x-for="[field, d] in Object.entries(r.differences)" :key="field"><div>
               <template x-if="field === 'department'"><span class="muted" x-text="`${FIELDS[field]}: ${d.ours} → ${d.theirs} (giữ theo web)`"></span></template>
-              <template x-if="field !== 'department'"><div><input type="checkbox" :value="`${r.staff_code} ${field}`" x-model="staffFields" :aria-label="`Lấy ${FIELDS[field]} của ${r.name} theo file`"> <span x-text="`${FIELDS[field]}: ${shown(field, d.ours)} → ${shown(field, d.theirs)}`"></span></div></template>
+              <template x-if="field !== 'department'"><div><input type="checkbox" :value="`${r.staff_code} ${field}`" x-model="staffFields" :aria-label="`Lấy ${FIELDS[field]} của ${r.name} theo danh sách nạp`"> <span x-text="`${FIELDS[field]}: ${shown(field, d.ours)} → ${shown(field, d.theirs)}`"></span></div></template>
             </div></template></td>
           </tr>
         </template>
       </tbody>
     </table></div>
-    <details x-show="staff.missing.length"><summary x-text="`${staff.missing.length} nhân viên trên web chưa khớp với ai trong file (được giữ nguyên)`"></summary><p x-text="staff.missing.join(', ')"></p></details>
+    <details x-show="staff.missing.length"><summary x-text="`${staff.missing.length} nhân viên trên web chưa khớp với ai trong danh sách nạp (được giữ nguyên)`"></summary><p x-text="staff.missing.join(', ')"></p></details>
   </div>
 </template>
 </div>
@@ -79,7 +80,6 @@
   <label>File tài khoản của hệ thống khác (Excel .xlsx, JSON, CSV hoặc TXT), có cột manguoidung<input type="file" name="file" accept=".xlsx,.json,.csv,.txt,.tsv" required></label>
   <button :disabled="busy">Nạp từ file</button>
   <button type="button" class="alt" @click="template('/employee-links')">Tải file mẫu</button>
-  <button type="button" x-show="map?.has_api" :disabled="busy" @click="fetchApi()">Tải từ API</button>
 </form>
 <template x-if="map">
   <div>

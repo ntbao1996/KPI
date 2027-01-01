@@ -42,7 +42,7 @@ class NhapNhanVienTest extends TestCase
     public function test_reads_only_needed_columns(): void
     {
         $read = new DocNhanVien(json_encode([$this->row('NV1', 'A'), $this->row('NV2', 'B', ['gioitinh' => '2', 'ngaysinh' => '31/12/1990', 'didong' => '123', 'email' => 'sai']), $this->row('', 'C')]));
-        $this->assertSame(['staff_code' => 'NV1', 'name' => 'A', 'gender' => 'male', 'birthday' => '2000-01-01', 'phone' => '0912345678', 'email' => null, 'job_title' => 'Bác sĩ', 'department' => 'Khoa B'], $read->people['NV1']);
+        $this->assertSame(['staff_code' => 'NV1', 'name' => 'A', 'gender' => 'male', 'birthday' => '2000-01-01', 'phone' => '0912345678', 'email' => null, 'job_title' => 'Bác sĩ', 'department_code' => null, 'department' => 'Khoa B'], $read->people['NV1']);
         $this->assertSame(['female', '1990-12-31', null, null], array_values(array_intersect_key($read->people['NV2'], array_flip(['gender', 'birthday', 'phone', 'email']))));
         $this->assertSame([1, 2], [$read->skipped, $read->invalid]);
         foreach ([json_encode([$this->row('NV1', 'A'), $this->row('NV1', 'B')]) => 'hai lần', '[{"manv":"1"}]' => 'thiếu trường hovaten', '' => 'File trống'] as $content => $message) {

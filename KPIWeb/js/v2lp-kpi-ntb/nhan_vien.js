@@ -17,7 +17,12 @@ function view() {
     init() { this.show(this.mode); },
     show(mode) {
       this.mode = mode;
-      if (mode === 'file') return remember('nhan_vien', { mode });
+      if (mode === 'file') {
+        return this.run(async () => {
+          this.data ??= await api('GET', '/employees');
+          remember('nhan_vien', { mode });
+        });
+      }
       return mode === 'map' ? this.loadMap(this.m.group) : this.load();
     },
     load() {
@@ -29,19 +34,20 @@ function view() {
 
     template(path) { location.href = API_URL + path + '/template'; },
 
-    // Nạp file nhân sự: xem trước, chọn, rồi gửi lại cùng file để lưu.
-    previewStaff() {
+    // Nạp file nhân sự hoặc tải từ API: xem trước, chọn, rồi gửi lại để lưu.
+    /** from: import (file đang chọn) hoặc fetch (API). */
+    previewStaff(from) {
       return this.run(async () => {
         this.staff = null;
-        const staff = await api('POST', '/employees/import', new FormData(this.$refs.staff));
+        const staff = await api('POST', `/employees/${from}`, from === 'import' ? new FormData(this.$refs.staff) : {});
         this.staffPeople = Object.fromEntries(staff.rows.filter((r) => r.status !== 'known').map((r) => [r.staff_code, String(r.employee_id ?? '')]));
         this.staffFields = [];
-        this.staff = staff;
+        this.staff = { ...staff, from };
       });
     },
     get staffSummary() {
       const count = (status) => this.staff.rows.filter((r) => r.status === status).length;
-      return `${this.staff.rows.length} người trong file: ${count('known')} trùng mã nhân viên, ${count('name')} trùng tên, ${count('many') + count('unknown')} cần bạn chọn.`
+      return `${this.staff.rows.length} người trong danh sách: ${count('known')} trùng mã nhân viên, ${count('name')} trùng tên, ${count('many') + count('unknown')} cần bạn chọn.`
         + (this.staff.invalid ? ` ${this.staff.invalid} ô điện thoại, email hoặc ngày sinh không hợp lệ nên để trống.` : '')
         + (this.staff.skipped ? ` Bỏ qua ${this.staff.skipped} dòng thiếu mã hoặc tên.` : '');
     },
@@ -57,9 +63,9 @@ function view() {
           const [code, field] = pick.split(' ');
           (overwrite[code] ??= []).push(field);
         }
-        const form = new FormData(this.$refs.staff);
+        const form = this.staff.from === 'import' ? new FormData(this.$refs.staff) : new FormData();
         form.append('choices', JSON.stringify({ people, overwrite }));
-        const { message } = await api('POST', '/employees/import', form);
+        const { message } = await api('POST', `/employees/${this.staff.from}`, form);
         this.staff = null;
         this.$refs.staff.reset();
         return message;
@@ -85,14 +91,6 @@ function view() {
       return this.run(async () => {
         const { message, group } = await api('POST', '/employee-links/import', new FormData(this.$refs.file));
         this.$refs.file.reset();
-        this.m.q = '';
-        await this.fetchMap(group);
-        return message;
-      });
-    },
-    fetchApi() {
-      return this.run(async () => {
-        const { message, group } = await api('POST', '/employee-links/fetch');
         this.m.q = '';
         await this.fetchMap(group);
         return message;

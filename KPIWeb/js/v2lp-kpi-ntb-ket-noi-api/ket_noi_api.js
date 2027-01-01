@@ -10,7 +10,7 @@ function view() {
       this.saved = saved;
       this.changed = false;
     },
-    get insecure() { return [this.form.login_url, this.form.list_url].some((url) => /^http:\/\//i.test(url)); },
+    get insecure() { return [this.form.login_url, this.form.list_url, this.form.department_url].some((url) => /^http:\/\//i.test(url)); },
     save() {
       return this.run(async () => {
         const { active, last_run_at, last_error, ...body } = this.form;

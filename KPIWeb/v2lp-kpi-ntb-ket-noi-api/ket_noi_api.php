@@ -1,4 +1,4 @@
-<p class="muted">Dùng để tải danh sách tài khoản từ hệ thống khác vào trang Nhân viên, phần Ánh xạ tài khoản. Phần mềm đăng nhập để lấy token, rồi dùng token lấy danh sách.</p>
+<p class="muted">Dùng để tải danh mục khoa phòng và danh mục nhân viên từ hệ thống khác. Phần mềm đăng nhập để lấy token, rồi dùng token gọi từng địa chỉ. Tải ở trang Nhân viên và trang Khoa/phòng.</p>
 <template x-if="form">
   <div>
     <p class="msg warn" x-show="insecure">Địa chỉ dùng http:// nên mật khẩu đi qua mạng không được mã hóa. Nếu API có https:// thì nên dùng.</p>
@@ -20,11 +20,20 @@
         <label>Header gửi token<input x-model="form.token_header" required maxlength="50"></label>
         <label>Chữ đứng trước token<input x-model="form.token_prefix" maxlength="20" placeholder="để trống nếu không có"></label>
       </div>
-      <h2>Danh sách người dùng</h2>
+      <h2>Danh mục khoa phòng</h2>
       <div class="grid">
-        <label>Địa chỉ danh sách<input type="url" x-model="form.list_url" required maxlength="500" placeholder="https://…/users"></label>
+        <label>Địa chỉ khoa phòng<input type="url" x-model="form.department_url" maxlength="500" placeholder="để trống nếu chưa có"></label>
+        <label>Cách gọi<select x-model="form.department_method"><option>GET</option><option>POST</option></select></label>
+        <label>Vị trí danh sách trong kết quả<input x-model="form.department_path" maxlength="100" placeholder="để trống thì tự tìm" autocapitalize="none"></label>
+      </div>
+      <h2>Danh mục nhân viên</h2>
+      <div class="grid">
+        <label>Địa chỉ nhân viên<input type="url" x-model="form.list_url" required maxlength="500" placeholder="https://…/nhanvien"></label>
         <label>Cách gọi<select x-model="form.list_method"><option>GET</option><option>POST</option></select></label>
         <label>Vị trí danh sách trong kết quả<input x-model="form.list_path" maxlength="100" placeholder="để trống thì tự tìm" autocapitalize="none"></label>
+      </div>
+      <h2>Chung</h2>
+      <div class="grid">
         <label>Chờ tối đa mỗi lần gọi (giây)<input type="number" x-model="form.timeout" required min="5" max="60"></label>
         <label>Trạng thái<select x-model="form.active"><option value="1">Bật</option><option value="0">Tắt</option></select></label>
       </div>
