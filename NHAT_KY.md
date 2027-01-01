@@ -2,6 +2,12 @@
 
 Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiền lương vào file này. Mã trong ngoặc là commit.
 
+## 01/01/2027
+
+**Quy tắc tính công vào dự án**
+- Thêm `Quy_tac_tinh_cong.html` ở thư mục gốc, chép từ `Dữ liệu phân tích`, chỉ bỏ tên nhân viên. Từ nay sửa quy tắc ở bản này.
+- Bản gốc còn tên 7 người ngoại lệ và 5 hộ lý làm chiều Chủ nhật; khai đủ trên web rồi mới xóa.
+
 ## 29/12/2026
 
 **File chạy web**
@@ -24,7 +30,7 @@ Còn lại, chưa sửa:
 - Nhân sự nhập đơn hộ rồi tự duyệt được, nếu nhân viên đó không có người chấm ABC. Đã hỏi, quyết định giữ nguyên, không chặn.
 - Chưa đặt lịch sao lưu; chưa thử khôi phục; bản sao cùng ổ với dự án.
 - MySQL phải bật tay. Web và tự tải máy: đã có `chay_web.bat` (29/12).
-- `Dữ liệu phân tích`, `Nguồn tài liệu` vẫn cho mọi tài khoản Windows đọc.
+- `Dữ liệu phân tích`, `Nguồn tài liệu` vẫn cho mọi tài khoản Windows đọc. Quyết định giữ nguyên, vì hai thư mục này sẽ bị xóa khi chốt dự án.
 
 **Nạp file Excel và xóa người đã nạp**
 - Phần Ánh xạ nhận thêm file `.xlsx`, đọc bằng `DocBangExcel`, không thêm package. File `.xls` đời cũ phải lưu lại dạng `.xlsx`.

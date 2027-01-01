@@ -1,0 +1,120 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Quy tắc tính công</title>
+<style>body{font:16px/1.6 Segoe UI,sans-serif;max-width:900px;margin:32px auto;padding:0 20px;color:#222}table{border-collapse:collapse;margin:12px 0}td,th{border:1px solid #bbb;padding:6px 10px;text-align:left}th{background:#eef2f6}code{background:#f2f2f2;padding:1px 4px}</style>
+</head><body>
+<h1>Quy tắc tính công</h1>
+<p>Chốt ngày 25/12/2026. Mọi câu hỏi Q1–Q21 và K1–K8 đã có câu trả lời. Phần mềm mới có nhân viên, lịch và số lượt chấm, chưa tính công.</p>
+<p>Số liệu làm căn cứ nằm trong <code>Phan_tich_cham_cong_T10-2026.html</code> và <code>Phan_tich_cham_cong_T11-2026.html</code>.</p>
+
+<h2>1. Kỳ tính và lượt chấm</h2>
+<ul>
+<li><strong>Kỳ tính:</strong> từ ngày 1 đến hết ngày cuối tháng dương lịch, dùng chung cho đi trễ, bảng công, làm thêm và phiếu ABC.</li>
+<li><strong>2 lượt mỗi ngày</strong> (vào đầu ngày, ra cuối ngày): Hộ lý, Da liễu và nhóm Kính của khoa Mắt tổng hợp. Kiểu này không phát hiện được về sớm buổi sáng và đi trễ buổi chiều.</li>
+<li><strong>4 lượt mỗi ngày</strong> (vào và ra từng buổi): mọi đơn vị còn lại, gồm cả khoa Mắt tổng hợp, IT và Kế toán.</li>
+<li>Thiếu một lượt: đánh dấu "thiếu lượt", được duyệt giờ thật thì mới tính công buổi đó.</li>
+<li>Người chấm 4 lượt có hai buổi liền nhau (ví dụ sáng đến 13:00, chiều từ 13:00): chấm <strong>một lượt</strong> lúc chuyển buổi, vừa là ra buổi sáng vừa là vào buổi chiều. Quên thì báo thiếu lượt. Theo lịch từ 16/11/2026 có 7 người như vậy.</li>
+<li>Buổi có đủ lượt chấm được tính đủ giờ theo lịch. Đi trễ, về sớm không làm giảm giờ công, chỉ xử lý theo mục 2.</li>
+</ul>
+
+<h2>2. Đi trễ, về sớm</h2>
+<p>Phần mềm đếm số lần và gợi ý điểm trừ cho mục II.1.2 của phiếu ABC; cấp trên là người chấm.</p>
+<table>
+<tr><th>Trường hợp</th><th>Số lần trong tháng</th><th>Điểm trừ</th></tr>
+<tr><td rowspan="3">Đi trễ hoặc về sớm quá 5 phút, không được duyệt</td><td>1</td><td>-2</td></tr>
+<tr><td>2</td><td>-3</td></tr>
+<tr><td>Từ 3</td><td>-7</td></tr>
+<tr><td rowspan="3">Đi trễ 4–5 phút, cộng với về sớm 4–5 phút không trừ được vào làm thêm</td><td>5</td><td>-2</td></tr>
+<tr><td>6 đến 10</td><td>-3</td></tr>
+<tr><td>Trên 10</td><td>-7</td></tr>
+</table>
+<ul>
+<li>Bỏ phần giây của lượt chấm khi so giờ: lịch 07:00, chấm 07:05:59 là trễ 5 phút.</li>
+<li>Đi trễ 1–3 phút: bỏ qua.</li>
+<li>Có cả hai loại lỗi thì cộng điểm trừ, tối đa 7 điểm.</li>
+<li>Về sớm 1–5 phút: trừ số phút vào giờ làm thêm của tháng. Trừ lần lượt theo ngày; lần nào giờ làm thêm còn lại không đủ trừ hết thì không trừ, mà về sớm 4–5 phút được đếm như trong bảng, về sớm 1–3 phút bỏ qua. Ví dụ còn 8 phút làm thêm, về sớm 3 lần mỗi lần 5 phút: trừ lần đầu, đếm 2 lần sau.</li>
+<li><strong>Thứ Sáu có hai lịch:</strong> có mổ và không mổ (không mổ vào lúc 06:45). Mỗi thứ Sáu phải được đánh dấu, phần mềm lấy đúng lịch để tính trễ.</li>
+</ul>
+
+<h2>3. Ngoại lệ</h2>
+<table>
+<tr><th>Loại</th><th>Dùng khi</th><th>Cần ghi</th></tr>
+<tr><td>Theo người</td><td>Miễn tính đi trễ, về sớm lâu dài</td><td>Lý do, buổi được miễn</td></tr>
+<tr><td>Theo buổi</td><td>Một lần trễ hoặc sớm được duyệt, ví dụ hôm trước về trễ</td><td>Buổi, lý do, người duyệt</td></tr>
+</table>
+<p>Lượt chấm gốc luôn được giữ nguyên; ngoại lệ chỉ đổi cách tính. Ngoại lệ này khác với cột <code>mien_cham_abc</code> (miễn chấm phiếu ABC) đang có.</p>
+<p>Danh sách ban đầu (bỏ tên vì file này nằm trên Git; tên khai ở trang Ngoại lệ):</p>
+<table>
+<tr><th>Nhân viên</th><th>Lý do trong file tháng 10</th><th>Áp dụng</th></tr>
+<tr><td>Người 1</td><td>Đưa đón bác sĩ</td><td>Không tính đi trễ cả ngày</td></tr>
+<tr><td>Người 2</td><td>Đưa con đi học</td><td>Không tính đi trễ cả ngày</td></tr>
+<tr><td>Người 3</td><td>Làm BH, đi trễ - về trễ</td><td>Không tính đi trễ cả ngày</td></tr>
+<tr><td>Người 4, 5, 6</td><td>Giờ ăn linh hoạt theo hồ sơ ra viện</td><td>Không tính đi trễ buổi chiều</td></tr>
+<tr><td>Người 7</td><td>Hôm đưa con đi học (chồng trực)</td><td>Hôm đó không tính giờ tăng cường; đi trễ thì xin theo từng buổi</td></tr>
+</table>
+
+<h2>4. Làm thêm giờ</h2>
+<p>Có hai loại, ghi ở hai cột riêng để một giờ không bị tính hai lần.</p>
+<h3>4.1. Vượt mức chuẩn theo lịch: phần mềm tự tính</h3>
+<ul>
+<li>So tổng giờ làm theo lịch của cả tháng với mức chuẩn tháng. Phần vượt là làm thêm. Tuần nhiều bù được cho tuần ít, không gõ tay.</li>
+<li>Mức chuẩn tháng = (số ngày trong tháng − số Chủ nhật − số ngày lễ) × 8 giờ.<br>Ví dụ tháng 11/2026: (30 − 5 − 1) × 8 = 192 giờ.</li>
+<li>Giờ nghỉ lễ không cộng vào tổng giờ, vì ngày lễ đã được trừ khỏi mức chuẩn.</li>
+<li>Nghỉ phép (P) và nghỉ chế độ (CD) cộng vào tổng đúng số giờ của buổi theo lịch. Nghỉ không lương (KL) không cộng.</li>
+<li>Buổi nghỉ bù sau trực và buổi nghỉ bù của hộ lý làm chiều Chủ nhật được cộng giờ như có làm. Nghỉ bù ngày lễ không cộng, vì giờ làm ngày lễ đã vào tổng.</li>
+<li>Người vào làm hoặc nghỉ việc giữa tháng: mức chuẩn chỉ tính các ngày từ ngày vào đến ngày làm cuối cùng, cũng trừ Chủ nhật và lễ.</li>
+<li>Tổng giờ thấp hơn mức chuẩn: trừ phần thiếu vào giờ làm thêm ngoài lịch của cùng tháng, sau khi đã trừ các lần về sớm 1–5 phút; còn thiếu nữa thì chỉ thống kê.</li>
+</ul>
+<h3>4.2. Làm ngoài lịch: phải khai và duyệt</h3>
+<ul>
+<li>Nhân viên khai như sheet "Lam them" hiện nay; phần mềm so với giờ chấm và báo lệch; sau đó duyệt.</li>
+<li>Công nhận đúng số phút khai nằm trong giờ chấm, không có mốc tối thiểu, không làm tròn.<br>Ví dụ: khai 17:00–19:00, chấm ra 18:40 thì được 1 giờ 40 phút.</li>
+<li>Không chuyển giờ làm thêm hay giờ thiếu sang tháng sau.</li>
+</ul>
+
+<h2>5. Buổi nghỉ và ngày lễ</h2>
+<ul>
+<li>Buổi nghỉ trong tuần phải đăng ký trước. Vắng buổi khác mà không có phép là vắng.</li>
+<li>Chiều Chủ nhật là buổi nghỉ chung. <strong>Ngoại lệ:</strong> 5 hộ lý có lịch 14:00–16:00. Mỗi chiều Chủ nhật đi làm được nghỉ bù một buổi khác trong cùng tháng, phải đăng ký.</li>
+<li><strong>Đi làm ngày lễ:</strong> chọn một trong hai, nghỉ bù một ngày trong cùng tháng hoặc ghi vào cột "Làm thêm ngày lễ". Đã ghi vào cột này thì không tính lại ở mục 4.1.</li>
+</ul>
+
+<h2>6. Trực đêm</h2>
+<ul>
+<li>Ca trực luôn từ <strong>17:00 đến 07:00 hôm sau</strong> (14 giờ), ghi vào ngày vào trực, có cột riêng và không cộng vào giờ làm thêm.</li>
+<li>Lịch buổi chiều kết thúc sau 17:00: hôm đi trực, buổi chiều tính đến 17:00.</li>
+<li>Lịch buổi sáng bắt đầu trước 07:00: hôm ra trực, buổi sáng tính từ 07:00 và không coi là trễ.</li>
+<li>Người trực <strong>phải chấm khi vào trực và khi ra trực</strong>. Ca nối liền buổi chiều hoặc buổi sáng vẫn chấm một lượt lúc giao ca; lượt đó vừa là ra ca trước, vừa là vào ca sau.</li>
+<li>Bốn loại trực: thường, ngày mổ, Chủ nhật, ngày lễ. Phần mềm tự xếp loại theo ngày vào trực.</li>
+<li>Ra trực <strong>được quyền nghỉ bù buổi chiều</strong> cùng ngày nhưng phải đăng ký; không đăng ký thì vẫn làm theo lịch. Được dời sang buổi khác trong <strong>tháng của ngày ra trực</strong>, hết tháng thì mất.</li>
+<li>Ra trực vào Chủ nhật (trực đêm thứ Bảy) thì không có nghỉ bù.</li>
+<li>Làm liên tục từ 24 giờ: phần mềm cảnh báo cho người duyệt, không chặn.</li>
+</ul>
+
+<h2>7. Duyệt</h2>
+<p>Giờ thiếu lượt, làm thêm, nghỉ bù và ngoại lệ đều qua <strong>hai cấp</strong>: người chấm ABC duyệt trước, Phòng Hành chính - Nhân sự duyệt lần cuối.</p>
+
+<h2>8. Chỗ tôi tự hiểu, cần bạn xem lại</h2>
+<ul>
+<li>32 người chưa có người chấm ABC: tạm thời chỉ qua Phòng Hành chính - Nhân sự.</li>
+<li>Về sớm 1–5 phút chỉ trừ vào giờ làm thêm ngoài lịch, và không làm giờ làm thêm bị âm. Quy tắc cũ cho phép âm khi về sớm.</li>
+<li>Lượt chấm lúc chuyển hai buổi liền nhau chỉ để xác nhận có mặt, không tính trễ hay sớm, vì người đó đang làm liên tục.</li>
+<li>Một ngày thuộc nhiều loại trực thì ưu tiên: ngày lễ, Chủ nhật, ngày mổ, rồi đến thường.</li>
+</ul>
+
+<h2>9. Việc cần làm ngoài phần mềm</h2>
+<ul>
+<li>Sửa phiếu ABC cho khớp: trễ 1–3 phút không tính; quá 5 phút từ 3 lần là -7 (phiếu đang ghi 3 lần là -4); về sớm 4–5 phút có thể bị đếm.</li>
+<li>Phòng Hành chính - Nhân sự đối chiếu quy định về thời gian làm việc liên tục, nghỉ bù sau trực, và trả công ngày lễ.</li>
+<li>Thông báo cho người trực về việc phải chấm máy, và cho khoa Mắt tổng hợp, IT, Kế toán về việc chấm 4 lượt.</li>
+<li>Bổ sung lịch thứ Sáu không mổ cho từng người.</li>
+</ul>
+
+<h2>10. Thay đổi cần có trong dữ liệu</h2>
+<p>Danh sách để làm sau, chưa thực hiện.</p>
+<ul>
+<li>Mã chấm công cho nhân viên; kiểu 2 hoặc 4 lượt cho đơn vị, có thể đặt riêng cho từng người (nhóm Kính nằm trong khoa Mắt tổng hợp).</li>
+<li>Bảng ngoại lệ theo người và theo buổi.</li>
+<li>Bảng đăng ký buổi nghỉ, số buổi nghỉ bù còn lại, và bảng ca trực. Không đưa ca trực vào <code>lich_lam_viec</code> vì bảng này không nhận giờ qua nửa đêm.</li>
+<li>Danh sách ngày lễ, ngày mổ, và lịch thứ Sáu thứ hai.</li>
+<li>Trạng thái duyệt hai cấp cho <code>lam_them</code>, nghỉ bù, ngoại lệ và lượt chấm được bổ sung.</li>
+</ul>
+</body></html>

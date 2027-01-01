@@ -1,6 +1,6 @@
 # Kế hoạch viết code phần tính công
 
-Lập ngày 25/12/2026. Quy tắc nghiệp vụ nằm ở `E:\KPI\Dữ liệu phân tích\Quy_tac_tinh_cong.html` (gọi tắt là QT). Khi hai file khác nhau thì theo QT.
+Lập ngày 25/12/2026. Quy tắc nghiệp vụ nằm ở [Quy_tac_tinh_cong.html](Quy_tac_tinh_cong.html) (gọi tắt là QT). Khi hai file khác nhau thì theo QT.
 
 ## 1. Phạm vi
 

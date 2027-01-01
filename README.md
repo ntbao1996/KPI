@@ -8,7 +8,7 @@ Web nội bộ tải dữ liệu từ máy chấm công về MySQL. Chia thư m�
 | `KPIWeb/` | Giao diện PHP và Alpine.js, không đụng database. |
 | `KPIDeviceBridge/` | Chương trình 32-bit gọi SDK của hãng. Bản đã build nằm ở `KPIApi/bin/`. |
 
-Xem thêm: kế hoạch ở [KE_HOACH.md](KE_HOACH.md), nhật ký ở [NHAT_KY.md](NHAT_KY.md).
+Xem thêm: quy tắc tính công ở [Quy_tac_tinh_cong.html](Quy_tac_tinh_cong.html), kế hoạch ở [KE_HOACH.md](KE_HOACH.md), nhật ký ở [NHAT_KY.md](NHAT_KY.md).
 
 Trong `KPIWeb`:
 
