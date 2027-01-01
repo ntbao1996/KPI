@@ -2,15 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\AnhXaNhanVien;
 use App\Models\LuotCham;
 use App\Models\MayChamCong;
-use App\Models\NguoiNgoai;
 use App\Models\NhanVien;
 use App\Models\User;
 use App\NhanSu\DocNguoiNgoai;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -49,7 +48,7 @@ class AnhXaTest extends TestCase
 
     private function id(string $externalId): int
     {
-        return NguoiNgoai::firstWhere('external_id', $externalId)->id;
+        return User::firstWhere('external_id', $externalId)->id;
     }
 
     public function test_reads_json_and_tables_without_sensitive_fields(): void
@@ -129,38 +128,38 @@ class AnhXaTest extends TestCase
 
         $this->postJson('/api/employee-links/people/delete', [])->assertUnprocessable();
         $this->postJson('/api/employee-links/people/delete', ['ids' => [$this->id('a'), $this->id('b')]])->assertOk()->assertJsonPath('message', 'Đã xóa 1 người khỏi danh sách đã nạp.');
-        $this->assertSame(['a', 'c', 'd'], NguoiNgoai::orderBy('external_id')->pluck('external_id')->all());
+        $this->assertSame(['a', 'c', 'd'], User::whereNotNull('external_id')->orderBy('external_id')->pluck('external_id')->all());
         $this->postJson('/api/employee-links/people/delete', ['all' => true])->assertOk();
-        $this->assertSame(['a', 'd'], NguoiNgoai::orderBy('external_id')->pluck('external_id')->all());
-        $this->assertSame(1, AnhXaNhanVien::count());
+        $this->assertSame(['a', 'd'], User::whereNotNull('external_id')->orderBy('external_id')->pluck('external_id')->all());
+        $this->assertSame(1, $this->linked());
     }
 
     public function test_suggests_only_unique_names_and_links_after_confirmation(): void
     {
         $this->load([$this->row('a', 'TRẦN VĂN ĐỨC (Leo)'), $this->row('b', 'Lê Thị Hoa'), $this->row('b2', 'Lê Thị Hoa'), $this->row('c', 'Phạm Quế An', ['khoa' => 1]), $this->row('d', 'Người Lạ')])->assertOk()->assertJsonPath('group', 'suggested');
-        $this->assertStringNotContainsString('BI-MAT', NguoiNgoai::all()->toJson());
+        $this->assertStringNotContainsString('BI-MAT', json_encode(DB::table('users')->get()));
         $data = $this->group('suggested');
-        $this->assertSame(['suggested' => 1, 'missing' => 2, 'external' => 4, 'linked' => 0, 'ignored' => 0], $data['counts']);
+        $this->assertSame(['suggested' => 1, 'codes' => 0, 'no_code' => 3, 'external' => 4, 'linked' => 0, 'ignored' => 0], $data['counts']);
         $this->assertSame(['TRẦN VĂN ĐỨC (Leo)', 'Trần Văn Đức'], [$data['rows'][0]['person']['name'], $data['rows'][0]['employee']['name']]);
-        $this->assertSame(0, AnhXaNhanVien::count()); // chỉ gợi ý, chưa ghép
+        $this->assertSame(0, $this->linked()); // chỉ gợi ý, chưa ghép
 
-        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 1, 'person_id' => $this->id('a')], ['employee_id' => 2, 'person_id' => $this->id('b')]]])->assertCreated();
-        $this->assertSame([$this->hr->id, $this->hr->id], AnhXaNhanVien::pluck('linked_by')->all());
+        $this->link([[1, 'a'], [2, 'b']])->assertCreated();
+        $this->assertSame('a', NhanVien::find(1)->account->external_id);
 
         // Một người chỉ ghép với một người; một cặp sai thì không lưu cặp nào.
         foreach ([[[2, 'd']], [[3, 'a']], [[3, 'd'], [1, 'b2']], [[3, 'd'], [3, 'b2']], [[99, 'd']]] as $pairs) {
-            $this->postJson('/api/employee-links', ['pairs' => array_map(fn ($p) => ['employee_id' => $p[0], 'person_id' => $this->id($p[1])], $pairs)])->assertUnprocessable();
+            $this->link($pairs)->assertUnprocessable();
         }
-        $this->assertSame(2, AnhXaNhanVien::count());
-        $this->assertSame(['Phạm Quế An'], array_column(array_column($this->group('missing')['rows'], 'employee'), 'name'));
+        $this->assertSame(2, $this->linked());
         $this->assertSame(['Người Lạ'], array_column(array_column($this->group('external', 'NVd')['rows'], 'person'), 'name'));
+        $this->assertSame(['Phạm Quế An'], array_column($this->group('external')['free'], 'name'));
     }
 
     public function test_loading_again_keeps_links_and_never_overwrites_employees(): void
     {
         $this->travelTo('2026-12-28 08:00:00');
         $this->load([$this->row('a', 'Trần Văn Đức'), $this->row('d', 'Người Lạ')])->assertOk();
-        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 1, 'person_id' => $this->id('a')]]])->assertCreated();
+        $this->link([[1, 'a']])->assertCreated();
         $this->postJson('/api/employee-links/ignore', ['ids' => [$this->id('d')], 'ignored' => true])->assertOk();
         $this->travelTo('2026-12-29 08:00:00');
         $this->load([$this->row('a', 'Trần Văn Đức Anh', ['khoa' => 1])])->assertOk()->assertJson(['message' => 'Đã nạp 1 người, 0 người mới.', 'group' => 'linked']);
@@ -168,12 +167,23 @@ class AnhXaTest extends TestCase
         $row = $this->group('linked')['rows'][0];
         $this->assertSame(['name' => ['ours' => 'Trần Văn Đức', 'theirs' => 'Trần Văn Đức Anh'], 'position' => ['ours' => 'Bác sĩ', 'theirs' => 'IT']], $row['differences']);
         $this->assertSame([true, false], [$row['person']['is_locked'], $row['person']['gone']]);
-        $this->assertTrue($this->group('ignored')['rows'][0]['person']['gone']); // không còn trong lần tải mới, vẫn giữ đánh dấu
+        $this->assertTrue($this->group('ignored')['rows'][0]['person']['gone']); // không còn trong lần nạp mới, vẫn giữ đánh dấu
 
-        $this->postJson("/api/employee-links/{$row['link_id']}/apply", ['field' => 'name'])->assertOk();
-        $this->postJson("/api/employee-links/{$row['link_id']}/apply", ['field' => 'name'])->assertStatus(422);
-        $this->postJson("/api/employee-links/{$row['link_id']}/apply", ['field' => 'code'])->assertUnprocessable();
+        $this->postJson("/api/employee-links/{$row['id']}/apply", ['field' => 'name'])->assertOk();
+        $this->postJson("/api/employee-links/{$row['id']}/apply", ['field' => 'name'])->assertStatus(422);
+        $this->postJson("/api/employee-links/{$row['id']}/apply", ['field' => 'code'])->assertUnprocessable();
         $this->assertSame(['Trần Văn Đức Anh', 'Bác sĩ'], [NhanVien::find(1)->name, NhanVien::find(1)->position]);
+    }
+
+    public function test_same_staff_code_is_linked_automatically(): void
+    {
+        NhanVien::find(1)->update(['staff_code' => 'NVa']);
+        NhanVien::find(2)->update(['staff_code' => 'NVtrung']);
+        $this->load([$this->row('a', 'Tên Khác Hẳn'), $this->row('b', 'X', ['manv' => 'NVtrung']), $this->row('c', 'Y', ['manv' => 'NVtrung'])])
+            ->assertOk()->assertJsonPath('message', 'Đã nạp 3 người, 3 người mới. Tự ghép 1 người trùng mã nhân viên.');
+        $this->assertSame(['a', null], [NhanVien::find(1)->account->external_id, NhanVien::find(2)->account->external_id]);
+        $this->assertSame('Trần Văn Đức', NhanVien::find(1)->name);
+        $this->load([$this->row('a', 'Tên Khác Hẳn')])->assertJsonPath('message', 'Đã nạp 1 người, 0 người mới.');
     }
 
     public function test_adds_employees_one_or_many(): void
@@ -182,83 +192,91 @@ class AnhXaTest extends TestCase
         $ids = array_map(fn ($x) => $this->id($x), ['a', 'd', 'e', 'f', 'g']);
         $message = $this->postJson('/api/employee-links/add', ['ids' => $ids])->assertCreated()->json('message');
         $this->assertStringStartsWith('Đã thêm 2 nhân viên. Chưa thêm 3 người', $message);
-        $this->assertSame(['Người Mới', 'Vũ Thị Lan'], NhanVien::whereNull('hr_id')->orderBy('id')->pluck('name')->all());
+        $this->assertSame([['Người Mới', 'NVd'], ['Vũ Thị Lan', 'NVg']], NhanVien::whereNull('hr_id')->orderBy('id')->get()->map(fn ($e) => [$e->name, $e->staff_code])->all());
         $this->postJson('/api/employee-links/add', ['ids' => [$ids[0]]])->assertJsonValidationErrors('ids'); // cùng tên người chưa ghép
         $this->postJson('/api/employee-links/add', ['ids' => [$ids[2]]])->assertCreated(); // trùng tên thật thì thêm riêng được
 
-        // Người mới dùng được như người trong file nhân sự, không bị coi là dòng tự sinh.
         $new = NhanVien::firstWhere('name', 'Vũ Thị Lan');
         $new->assignCode('55');
-        $this->assertFalse(NhanVien::unidentified()->whereKey($new->id)->exists());
         $this->assertContains('Vũ Thị Lan', array_column($this->getJson('/api/calendar')->json('people'), 'name'));
         $this->assertContains('Vũ Thị Lan', array_column($this->getJson('/api/timesheets/monthly?month=2026-12')->json('rows'), 'name'));
         $this->assertStringContainsString('đang thuộc về', $this->putJson('/api/employees/2', ['name' => 'Lê Thị Hoa', 'code' => '55'])->assertUnprocessable()->json('errors.code.0'));
     }
 
-    public function test_unlink(): void
+    public function test_unlink_and_delete_employee(): void
     {
-        $this->load([$this->row('a', 'Trần Văn Đức'), $this->row('d', 'Người Mới'), $this->row('e', 'Có Mã')])->assertOk();
-        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 1, 'person_id' => $this->id('a')]]])->assertCreated();
-        $this->postJson('/api/employee-links/add', ['ids' => [$this->id('d'), $this->id('e')]])->assertCreated();
-        $link = fn (string $x) => AnhXaNhanVien::firstWhere('external_person_id', $this->id($x))->id;
+        $this->load([$this->row('a', 'Trần Văn Đức'), $this->row('d', 'Người Mới')])->assertOk();
+        $this->code('77', 'TRAN VAN DUC');
+        $this->link([[1, 'a']])->assertCreated();
+        NhanVien::find(1)->assignCode('77');
+        $account = NhanVien::find(1)->account;
 
-        $this->postJson("/api/employee-links/{$link('a')}/delete")->assertOk();
-        $this->assertNotNull(NhanVien::find(1));
-        $this->postJson("/api/employee-links/{$link('d')}/delete")->assertOk();
-        $this->assertNull(NhanVien::firstWhere('name', 'Người Mới'));
-        $this->account('employee', NhanVien::firstWhere('name', 'Có Mã')->id);
-        $this->postJson("/api/employee-links/{$link('e')}/delete")->assertJsonValidationErrors('link');
-        $this->assertSame(1, AnhXaNhanVien::count());
-        User::where('employee_id', '>', 0)->delete();
-        NhanVien::firstWhere('name', 'Có Mã')->assignCode('77');
-        $this->postJson("/api/employee-links/{$link('e')}/delete")->assertOk();
-        $this->assertSame(['', true], [NhanVien::firstWhere('code', '77')->name, NhanVien::unidentified()->where('code', '77')->exists()]);
-    }
+        $this->postJson("/api/employee-links/{$account->id}/delete")->assertUnprocessable();
+        $this->postJson("/api/employee-links/{$account->id}/delete", ['part' => 'external'])->assertOk();
+        $this->assertSame(['77', null, 1], [$account->refresh()->code, $account->external_id, User::unlinkedExternal()->where('external_id', 'a')->count()]);
+        $this->postJson("/api/employee-links/{$account->id}/delete", ['part' => 'external'])->assertUnprocessable();
+        $this->postJson("/api/employee-links/{$account->id}/delete", ['part' => 'code'])->assertOk();
+        $this->assertSame(['77', 'TRAN VAN DUC'], array_values(User::unknownCodes()->sole()->only(['code', 'device_name'])));
 
-    public function test_unaccented_names_from_device(): void
-    {
-        $same = NhanVien::create(['code' => '901', 'name' => 'Vo Dinh Tri']);
-        $other = NhanVien::create(['code' => '902', 'name' => 'Ten Khac']);
-        $this->load([$this->row('a', 'Võ Đình Trí'), $this->row('b', 'Bùi Minh')])->assertOk();
-
-        $this->assertSame([$this->id('a')], array_column(array_column($this->group('external', 'dinh')['rows'], 'person'), 'id'));
-        $this->assertSame(['901'], array_column(array_column($this->group('missing', 'Đình')['rows'], 'employee'), 'code'));
-        $this->assertSame(['901'], array_column(array_column($this->group('missing', '901')['rows'], 'employee'), 'code'));
-
-        $pairs = [['employee_id' => $same->id, 'person_id' => $this->id('a')], ['employee_id' => $other->id, 'person_id' => $this->id('b')]];
-        $this->postJson('/api/employee-links', ['pairs' => $pairs])->assertCreated();
-        $this->assertSame(['Võ Đình Trí', 'Ten Khac'], [$same->refresh()->name, $other->refresh()->name]);
+        // Thêm nhầm thì xóa được; người và mã trở lại danh sách.
+        $this->postJson('/api/employee-links/add', ['ids' => [$this->id('d')]])->assertCreated();
+        $new = NhanVien::firstWhere('name', 'Người Mới');
+        $new->assignCode('77');
+        $login = $this->account('employee', $new->id);
+        $this->postJson("/api/employees/{$new->id}/delete")->assertJsonValidationErrors('link');
+        $login->forceFill(['username' => null])->save();
+        $this->postJson("/api/employees/{$new->id}/delete")->assertOk();
+        $this->assertSame([null, 1, 2], [NhanVien::find($new->id), User::unknownCodes()->count(), User::unlinkedExternal()->count()]);
+        NhanVien::find(1)->update(['evaluator_id' => 2]);
+        $this->postJson('/api/employees/2/delete')->assertJsonValidationErrors('link');
     }
 
     public function test_codes_loaded_from_device(): void
     {
         $device = MayChamCong::create(['name' => 'Cổng', 'driver' => 'demo', 'host' => 'h']);
-        foreach (['9', '10', '11'] as $code) {
-            NhanVien::insert(['code' => $code, 'name' => '']); // như khi tải máy FP_CLOCK
-            LuotCham::insert(['device_id' => $device->id, 'code' => $code, 'punched_at' => "2026-12-01 07:0{$code[0]}:00"]);
+        foreach (['9' => 'BS.LE THI HOA', '10' => null, '11' => 'Vo Dinh Tri', '12' => 'PHAM QUE AN', '13' => 'PHAM QUE AN'] as $code => $name) {
+            $this->code((string) $code, $name);
+            LuotCham::insert(['device_id' => $device->id, 'code' => $code, 'punched_at' => '2026-12-01 07:00:00']);
         }
-        $this->load([$this->row('d', 'Người Mới (Leo)')])->assertOk()->assertJsonPath('group', 'external');
-        $this->load([$this->row('d', 'Người Mới (Leo)'), $this->row('h', 'Lê Thị Hoa', ['khoa' => 0])])->assertOk();
-        $data = $this->group('missing');
-        $this->assertSame([5, 5], [$data['counts']['missing'], count($data['rows'])]); // Lê Thị Hoa đã sang nhóm gợi ý
-        $this->assertSame([null, null, '9', '10', '11'], array_column(array_column($data['rows'], 'employee'), 'code'));
-        $this->assertSame([true, 1, '2026-12-01 07:09:00'], array_values(array_intersect_key($data['rows'][2]['employee'], array_flip(['from_device', 'punches', 'last_at']))));
-        $this->assertCount(3, $data['no_code']);
-        $this->assertContains('10', array_column($this->group('external')['free'], 'code'));
+        $this->load([$this->row('h', 'Lê Thị Hoa'), $this->row('v', 'Võ Đình Trí')])->assertOk()->assertJsonPath('group', 'suggested');
+        $data = $this->group('suggested');
+        $this->assertSame([[2, '9'], [2, null]], array_map(fn ($r) => [$r['employee']['id'], $r['code']], collect($data['rows'])->sortByDesc('code')->values()->all())); // cùng người: một mã, một tài khoản
+        $codes = $this->group('codes');
+        $this->assertSame(['10', '11', '12', '13'], array_column($codes['rows'], 'code')); // hai mã cùng tên thì không gợi ý
+        $this->assertSame([1, '2026-12-01 07:00:00'], [$codes['rows'][0]['punches'], $codes['rows'][0]['last_at']]);
+        $this->assertCount(3, $codes['free']);
+        $this->assertSame(['11'], array_column($this->group('codes', 'Đình')['rows'], 'code')); // tìm không phân biệt dấu
 
-        // Ghép mã với người bên kia: lấy tên bên kia, lượt chấm có chủ.
-        $id = fn (string $code) => NhanVien::firstWhere('code', $code)->id;
-        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => $id('9'), 'person_id' => $this->id('d')]]])->assertCreated();
-        $this->assertSame(['Người Mới', 'IT', true], [NhanVien::firstWhere('code', '9')->name, NhanVien::firstWhere('code', '9')->position, NhanVien::identified()->where('code', '9')->exists()]);
-        // Đã có nhân viên cùng tên thì phải gắn mã cho người đó, không tạo người thứ hai.
-        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => $id('10'), 'person_id' => $this->id('h')]]])->assertJsonValidationErrors('link');
-        $this->assertSame('', NhanVien::firstWhere('code', '10')->name);
+        // Xác nhận cả hai gợi ý cùng lúc.
+        $pairs = array_map(fn ($r) => ['employee_id' => $r['employee']['id'], 'person_id' => $r['id']], $data['rows']);
+        $this->postJson('/api/employee-links', ['pairs' => $pairs])->assertCreated();
+        $hoa = NhanVien::find(2);
+        $this->assertSame(['Lê Thị Hoa', '9', 'h'], [$hoa->name, $hoa->code, $hoa->account->external_id]);
+        $this->assertSame([1, 1], [$this->group('linked')['counts']['linked'], User::where('employee_id', 2)->count()]);
 
-        $assign = fn (int $employee, string $code) => $this->postJson('/api/employee-links/assign-code', ['employee_id' => $employee, 'code' => $code]);
-        $assign(2, '10')->assertOk();
-        $this->assertSame([2, 1], [$id('10'), NhanVien::where('code', '10')->count()]);
-        $assign(2, '11')->assertJsonValidationErrors('link'); // đã có mã
-        $assign(3, '10')->assertJsonValidationErrors('link'); // mã đã có người
-        $assign($id('11'), '11')->assertJsonValidationErrors('link');
+        $row = fn (string $code) => User::firstWhere('code', $code)->id;
+        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 2, 'person_id' => $row('10')]]])->assertJsonValidationErrors('link'); // đã có mã
+        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 3, 'person_id' => $row('9')]]])->assertJsonValidationErrors('link'); // mã đã có người
+        $this->postJson('/api/employee-links', ['pairs' => [['employee_id' => 1, 'person_id' => $row('11')]]])->assertCreated();
+        $this->assertTrue(collect($this->group('linked')['rows'])->firstWhere('code', '11')['other_name']); // tên trên máy là người khác
+        $this->postJson('/api/employee-links/add', ['ids' => [$row('10')]])->assertJsonValidationErrors('ids'); // máy chưa có tên
+        $this->postJson('/api/employee-links/people/delete', ['ids' => [$row('10')]])->assertOk();
+        $this->assertNotNull(User::firstWhere('code', '10')); // mã trên máy không bị xóa cùng người đã nạp
+    }
+
+    private function link(array $pairs)
+    {
+        return $this->postJson('/api/employee-links', ['pairs' => array_map(fn ($p) => ['employee_id' => $p[0], 'person_id' => $this->id($p[1])], $pairs)]);
+    }
+
+    private function linked(): int
+    {
+        return User::whereNotNull('employee_id')->whereNotNull('external_id')->count();
+    }
+
+    /** Như khi tải máy chấm công. */
+    private function code(string $code, ?string $name): void
+    {
+        User::create(User::NO_LOGIN + ['code' => $code, 'name' => (string) $name, 'device_name' => $name]);
     }
 }

@@ -64,7 +64,7 @@ final class GhiExcelService
         foreach ($sheet['titles'] as $title) {
             $rows .= $this->row(++$row, [$title], self::TITLE);
         }
-        $header = $row + 2; // chừa một dòng trống
+        $header = $row === 0 ? 1 : $row + 2; // chừa một dòng trống dưới tiêu đề
         $rows .= $this->row($header, array_keys($sheet['columns']), self::HEADER);
         foreach ($sheet['rows'] as $i => $cells) {
             $rows .= $this->row($header + 1 + $i, $cells);

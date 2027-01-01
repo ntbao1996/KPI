@@ -2,20 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AnhXaNhanVien;
-use App\Models\NguoiNgoai;
 use App\Models\NhanVien;
+use App\Models\User;
 use App\NhanSu\DocNguoiNgoai;
+use App\NhanSu\FileMau;
 use App\Services\AnhXaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
-/** Ánh xạ nhân viên với hệ thống khác. */
+/** Ánh xạ nhân viên với mã trên máy chấm công và với hệ thống khác. */
 class AnhXaController extends Controller
 {
-    private const GROUPS = ['suggested' => 'Gợi ý theo tên', 'missing' => 'Nhân viên chưa ghép', 'external' => 'Từ file, chưa ghép', 'linked' => 'Đã ghép', 'ignored' => 'Không chấm công'];
+    private const GROUPS = ['suggested' => 'Gợi ý theo tên', 'codes' => 'Mã chưa biết của ai', 'no_code' => 'Nhân viên chưa có mã', 'external' => 'Từ file, chưa ghép', 'linked' => 'Đã ghép', 'ignored' => 'Không chấm công'];
 
     private const LIMIT = 200;
 
@@ -26,41 +27,62 @@ class AnhXaController extends Controller
         $data = $request->validate(['group' => 'nullable|in:'.implode(',', array_keys(self::GROUPS)), 'q' => 'nullable|string|max:150'], [], ['group' => 'nhóm', 'q' => 'tên']);
         $q = trim($data['q'] ?? '');
         $pairs = $this->service->suggestions();
-        $free = $this->service->freeEmployees();
-        $missing = $free->whereNotIn('id', $pairs);
-        $lastSeen = NguoiNgoai::max('seen_at');
-        $external = fn () => NguoiNgoai::whereDoesntHave('link')->where('ignored', false)->whereKeyNot(array_keys($pairs));
-        $ignored = fn () => NguoiNgoai::whereDoesntHave('link')->where('ignored', true);
-        $counts = ['suggested' => count($pairs), 'missing' => $missing->count(), 'external' => $external()->count(), 'linked' => AnhXaNhanVien::count(), 'ignored' => $ignored()->count()];
+        $lastSeen = User::max('external_seen_at');
+        $employees = NhanVien::with('department')->get()->sortBy(fn ($e) => NhanVien::plainName($e->name))->keyBy('id');
+        $linkedRows = fn () => User::whereNotNull('employee_id')->where(fn ($w) => $w->whereNotNull('code')->orWhereNotNull('external_id'));
+        $queries = [
+            'suggested' => fn () => User::whereKey(array_keys($pairs)),
+            'codes' => fn () => User::unknownCodes()->whereKeyNot(array_keys($pairs)),
+            'external' => fn () => User::unlinkedExternal()->where('ignored', false)->whereKeyNot(array_keys($pairs)),
+            'linked' => $linkedRows,
+            'ignored' => fn () => User::unlinkedExternal()->where('ignored', true),
+        ];
+        $noCode = $employees->filter(fn ($e) => $e->code === null);
+        $counts = array_replace(self::GROUPS, array_map(fn ($query) => $query()->count(), $queries), ['no_code' => $noCode->count()]);
         $group = $data['group'] ?? array_key_first(array_filter($counts) ?: $counts);
 
         // So tên không dấu, vì tên đọc từ máy chấm công không có dấu.
         $plain = NhanVien::plainName($q);
-        $named = fn ($name) => $plain !== '' && str_contains(NhanVien::plainName((string) $name), $plain);
-        $search = fn ($query) => $query->get()->filter(fn ($p) => $q === '' || $p->staff_code === $q || $named($p->name) || mb_stripos((string) $p->username, $q) !== false);
-        $person = fn (NguoiNgoai $p) => $p->only(['id', 'name', 'username', 'staff_code', 'position', 'department_code', 'is_locked'])
-            + ['gone' => $p->getRawOriginal('seen_at') !== $lastSeen];
-        $stats = $group === 'linked' ? collect() : $this->service->punchStats($free->where('from_device', true)->pluck('code'));
-        $employee = fn ($e) => ['from_device' => (bool) $e->from_device, 'punches' => $stats[$e->code]->total ?? null, 'last_at' => $stats[$e->code]->last_at ?? null, 'id' => $e->id, 'name' => $e->name, 'code' => $e->code, 'position' => $e->position, 'department' => $e->department?->name];
-        $matches = fn ($e) => $q === '' || $e->code === $q || $named($e->name);
+        $matches = fn (?User $a, ?NhanVien $e) => $q === '' || in_array($q, [$a?->code, $a?->external_staff_code, $e?->staff_code], true) || mb_stripos((string) $a?->external_username, $q) !== false
+            || ($plain !== '' && collect([$a?->device_name, $a?->external_name, $e?->name])->contains(fn ($name) => str_contains(NhanVien::plainName((string) $name), $plain)));
+        $owner = fn (User $a) => $employees[$a->employee_id ?? $pairs[$a->id] ?? 0] ?? null;
 
-        $rows = match ($group) {
-            'suggested' => $search(NguoiNgoai::whereKey(array_keys($pairs))->orderBy('name'))
-                ->map(fn ($p) => ['person' => $person($p), 'employee' => $employee($free->firstWhere('id', $pairs[$p->id]))]),
-            'missing' => $missing->filter($matches)->map(fn ($e) => ['employee' => $employee($e)])->values(),
-            'linked' => AnhXaNhanVien::with(['person', 'employee.department', 'linker:id,name'])->get()
-                ->filter(fn ($l) => $matches($l->employee) || $named($l->person->name) || $l->person->staff_code === $q)->sortBy('employee.name')
-                ->map(fn ($l) => ['link_id' => $l->id, 'person' => $person($l->person), 'employee' => $employee($l->employee), 'differences' => (object) $this->service->differences($l),
-                    'by' => $l->linker->name, 'at' => $l->linked_at->format('Y-m-d H:i')])->values(),
-            default => $search(($group === 'external' ? $external() : $ignored())->orderBy('is_locked')->orderBy('name'))->map(fn ($p) => ['person' => $person($p)]),
-        };
+        $rows = $group === 'no_code'
+            ? $noCode->filter(fn ($e) => $matches($e->account, $e))->map(fn ($e) => [$e->account, $e])
+            : $queries[$group]()->get()->map(fn ($a) => [$a, $owner($a)])->filter(fn ($r) => $matches(...$r));
+        $rows = $rows->toBase()->sortBy(fn ($r) => $group === 'codes' ? sprintf('%020d%s', (int) $r[0]->code, $r[0]->code) : ($r[0]?->external_locked ? '1' : '0').NhanVien::plainName((string) ($r[1]?->name ?? $r[0]->external_name)))->values();
+        $shown = $rows->take(self::LIMIT);
+        $stats = $this->service->punchStats($shown->map(fn ($r) => $r[0]?->code)->filter());
 
         return response()->json([
             'groups' => self::GROUPS, 'counts' => $counts, 'group' => $group, 'q' => $q, 'loaded_at' => $lastSeen,
-            'total' => $rows->count(), 'rows' => $rows->take(self::LIMIT)->values(),
-            'free' => $group === 'external' ? $free->map($employee)->values() : [],
-            'no_code' => $group === 'missing' ? NhanVien::identified()->whereNull('code')->orderBy('name')->get(['id', 'name']) : [],
+            'total' => $rows->count(),
+            'rows' => $shown->map(fn ($r) => $this->row($r[0], $r[1], $stats, $lastSeen)),
+            // Nhân viên còn thiếu đúng phần đang cần ghép.
+            'free' => match ($group) {
+                'codes' => $noCode->values()->map->only(['id', 'name']),
+                'external' => $employees->filter(fn ($e) => $e->account?->external_id === null)->values()->map(fn ($e) => $e->only(['id', 'name', 'code'])),
+                default => [],
+            },
         ]);
+    }
+
+    private function row(?User $a, ?NhanVien $e, $stats, ?string $lastSeen): array
+    {
+        return [
+            'id' => $a?->id,
+            'code' => $a?->code, 'device_name' => $a?->device_name, 'punches' => $stats[$a?->code]->total ?? 0, 'last_at' => $stats[$a?->code]->last_at ?? null,
+            'person' => $a?->external_id === null ? null : ['name' => $a->external_name, 'username' => $a->external_username, 'staff_code' => $a->external_staff_code, 'position' => $a->external_position,
+                'department_code' => $a->external_department, 'is_locked' => $a->external_locked, 'gone' => $a->getRawOriginal('external_seen_at') !== $lastSeen],
+            'employee' => $e ? ['id' => $e->id, 'name' => $e->name, 'staff_code' => $e->staff_code, 'position' => $e->position, 'department' => $e->department?->name] : null,
+            'differences' => (object) ($a?->employee_id ? $this->service->differences($a->setRelation('employee', $e)) : []),
+            'other_name' => $a?->employee_id && $a->device_name !== null && NhanVien::plainName($a->device_name) !== NhanVien::plainName($e->name),
+        ];
+    }
+
+    public function template(FileMau $template): BinaryFileResponse
+    {
+        return $template->download(FileMau::ACCOUNTS, 'Mau-tai-khoan.xlsx');
     }
 
     public function import(Request $request): JsonResponse
@@ -75,7 +97,7 @@ class AnhXaController extends Controller
         // Mở ngay nhóm có người vừa nạp cần xử lý.
         $group = match (true) {
             $this->service->suggestions() !== [] => 'suggested',
-            NguoiNgoai::whereDoesntHave('link')->where('ignored', false)->exists() => 'external',
+            User::unlinkedExternal()->where('ignored', false)->exists() => 'external',
             default => 'linked',
         };
 
@@ -84,23 +106,15 @@ class AnhXaController extends Controller
 
     public function link(Request $request): JsonResponse
     {
-        $data = $request->validate(['pairs' => 'required|array|max:500', 'pairs.*.employee_id' => 'required|integer|distinct', 'pairs.*.person_id' => 'required|integer|distinct'],
-            ['distinct' => 'Có người bị chọn hai lần.', 'pairs.required' => 'Chưa chọn cặp nào.'], ['pairs.*.employee_id' => 'nhân viên', 'pairs.*.person_id' => 'người bên hệ thống kia']);
+        $data = $request->validate(['pairs' => 'required|array|max:500', 'pairs.*.employee_id' => 'required|integer', 'pairs.*.person_id' => 'required|integer|distinct'],
+            ['distinct' => 'Có người bị chọn hai lần.', 'pairs.required' => 'Chưa chọn cặp nào.'], ['pairs.*.employee_id' => 'nhân viên', 'pairs.*.person_id' => 'người cần ghép']);
 
-        return response()->json(['message' => "Đã ghép {$this->service->link($request->user(), $data['pairs'])} người."], 201);
-    }
-
-    public function assignCode(Request $request): JsonResponse
-    {
-        $data = $request->validate(['employee_id' => 'required|integer', 'code' => 'required|string|max:50'], [], ['employee_id' => 'nhân viên', 'code' => 'mã']);
-        $employee = $this->service->assignCode($data['employee_id'], $data['code']);
-
-        return response()->json(['message' => "Đã gắn mã {$data['code']} cho {$employee->name}."]);
+        return response()->json(['message' => "Đã ghép {$this->service->link($data['pairs'])} người."], 201);
     }
 
     public function add(Request $request): JsonResponse
     {
-        ['added' => $added, 'skipped' => $skipped] = $this->service->add($request->user(), $this->ids($request));
+        ['added' => $added, 'skipped' => $skipped] = $this->service->add($this->ids($request));
         if ($added === 0) {
             throw ValidationException::withMessages(['ids' => $skipped ?: 'Người này không còn trong danh sách.']);
         }
@@ -113,7 +127,7 @@ class AnhXaController extends Controller
     {
         $ids = $this->ids($request);
         $ignored = $request->validate(['ignored' => 'required|boolean'])['ignored'];
-        $count = NguoiNgoai::whereKey($ids)->whereDoesntHave('link')->update(['ignored' => $ignored]);
+        $count = User::unlinkedExternal()->whereKey($ids)->update(['ignored' => $ignored]);
 
         return response()->json(['message' => $ignored ? "Đã đánh dấu {$count} người không chấm công." : "Đã đưa {$count} người trở lại danh sách."]);
     }
@@ -126,20 +140,22 @@ class AnhXaController extends Controller
         return response()->json(['message' => "Đã xóa {$count} người khỏi danh sách đã nạp."]);
     }
 
-    public function unlink(AnhXaNhanVien $link): JsonResponse
+    public function unlink(Request $request, User $account): JsonResponse
     {
-        return response()->json(['message' => $this->service->unlink($link)]);
+        $part = $request->validate(['part' => 'required|in:code,external'], [], ['part' => 'phần cần gỡ'])['part'];
+
+        return response()->json(['message' => $this->service->unlink($account, $part)]);
     }
 
     /** Lấy một thông tin theo hệ thống kia, khi người dùng chọn. */
-    public function apply(Request $request, AnhXaNhanVien $link): JsonResponse
+    public function apply(Request $request, User $account): JsonResponse
     {
         $field = $request->validate(['field' => 'required|in:name,position'], [], ['field' => 'thông tin'])['field'];
-        $change = $this->service->differences($link)[$field] ?? null;
+        $change = $account->employee ? $this->service->differences($account)[$field] ?? null : null;
         abort_if($change === null, 422, 'Hai bên đã giống nhau.');
-        $link->employee->update([$field => $change['theirs']]);
+        $account->employee->update([$field => $change['theirs']]);
 
-        return response()->json(['message' => "Đã cập nhật {$link->employee->name}."]);
+        return response()->json(['message' => "Đã cập nhật {$account->employee->name}."]);
     }
 
     /** @return list<int> */

@@ -53,7 +53,8 @@ Bốn chỗ ở mục 8 của QT cũng đang theo cách hiểu tạm: người c
 
 | Bảng | Nội dung chính |
 |---|---|
-| `employees` (sửa) | `code` cho phép trống; thêm chức vụ, khoa/phòng, nhóm, người chấm ABC, kiểu lượt riêng, ngày vào, ngày nghỉ |
+| `users` | Tài khoản: tên đăng nhập, mật khẩu, vai trò; mã chấm công `code`, tên trên máy, người ở hệ thống khác (`external_*`). Không có `username` thì chưa đăng nhập được |
+| `employees` | Thông tin nhân viên: mã nhân viên `staff_code` (manv), họ tên, giới tính, ngày sinh, điện thoại, email, chức danh, chức vụ, khoa/phòng, nhóm, người chấm ABC, kiểu lượt riêng, ngày vào, ngày nghỉ |
 | `departments`, `work_groups` | Khoa/phòng và nhóm; mỗi nơi có kiểu 2 hoặc 4 lượt |
 | `schedule_periods`, `schedules` | Đợt lịch; giờ từng buổi theo người và thứ, có thêm loại `normal` hoặc `no_surgery` |
 | `calendar_days` | Ngày lễ, ngày có mổ hoặc không mổ |
@@ -152,11 +153,11 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 - **Xong khi:** sửa lịch hoặc đơn sau khi chốt không làm đổi kết quả đã chốt.
 
 ### Bổ sung: ánh xạ nhân viên với hệ thống khác
-- **Giai đoạn 1 (đã xong phần code, 28/12/2026):** nạp danh sách từ file ở trang Nhân viên, phần Ánh xạ; gợi ý theo họ tên, người dùng xác nhận từng cặp; thêm nhân viên mới; bảng `external_people`, `employee_links`.
+- **Giai đoạn 1 (đã xong phần code, 01/01/2027):** nạp danh sách từ file ở trang Nhân viên, phần Ánh xạ tài khoản; trùng mã nhân viên (manv) thì tự ghép, trùng tên thì gợi ý để người dùng xác nhận. Ánh xạ nằm chung ở bảng `users`.
 - Khóa ánh xạ là `manguoidung`. `khoa` = 1 là tài khoản bị khóa. Không lưu mật khẩu, chữ ký, vân tay, thông tin liên hệ. Khác nhau thì chỉ báo, không tự ghi đè.
 - **Giai đoạn 2 (chưa làm):** nút Tải từ API: đăng nhập bằng tài khoản, mật khẩu trong `KPIApi/.env` để lấy token, rồi tải danh sách. Cần địa chỉ API và tài liệu.
 - **Giai đoạn 3 (chưa làm):** tự tải mỗi ngày; người mới, bị khóa hoặc đổi thông tin thì chỉ báo.
-- Ánh xạ không cho biết mã trên máy chấm công; mã vẫn gắn ở từng nhân viên.
+- Hệ thống khác không cho biết mã trên máy chấm công; mã lấy từ máy, được gợi ý theo tên hoặc chọn tay.
 
 ### Bước 7. Chạy song song
 - Chạy một tháng cùng với bảng Excel hiện tại, liệt kê mọi chênh lệch và lý do.

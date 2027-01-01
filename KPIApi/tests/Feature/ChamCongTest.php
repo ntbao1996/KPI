@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\LuotCham;
 use App\Models\MayChamCong;
 use App\Models\NhanVien;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -38,12 +39,14 @@ class ChamCongTest extends TestCase
     public function test_sync_twice_does_not_duplicate_and_keeps_edited_name(): void
     {
         $d = $this->device();
-        $this->postJson("/api/devices/{$d->id}/sync")->assertOk()->assertJsonPath('message', 'Cổng: Đọc 70 lượt, thêm mới 70, nhân viên mới 5.');
-        $this->putJson('/api/employees/'.NhanVien::firstWhere('code', '1')->id, ['name' => 'Nguyễn Văn A', 'code' => '1'])->assertOk();
-        $this->postJson("/api/devices/{$d->id}/sync")->assertOk()->assertJsonPath('message', 'Cổng: Đọc 70 lượt, thêm mới 0, nhân viên mới 0.');
+        $this->postJson("/api/devices/{$d->id}/sync")->assertOk()->assertJsonPath('message', 'Cổng: Đọc 70 lượt, thêm mới 70, mã mới 5.');
+        $person = NhanVien::create(['name' => 'Nguyễn Văn A']);
+        $this->putJson("/api/employees/{$person->id}", ['name' => 'Nguyễn Văn A', 'code' => '1'])->assertOk();
+        $this->postJson("/api/devices/{$d->id}/sync")->assertOk()->assertJsonPath('message', 'Cổng: Đọc 70 lượt, thêm mới 0, mã mới 0.');
 
         $this->assertSame(70, LuotCham::count());
-        $this->assertSame('Nguyễn Văn A', NhanVien::firstWhere('code', '1')->name);
+        $this->assertSame(['Nguyễn Văn A', '1'], [$person->refresh()->name, $person->code]);
+        $this->assertSame([5, 4], [User::whereNotNull('code')->count(), User::unknownCodes()->where('is_active', false)->whereNull('password')->count()]);
     }
 
     public function test_bridge_result_is_stored_and_request_goes_through_stdin(): void
@@ -85,7 +88,7 @@ class ChamCongTest extends TestCase
             "   77\t2024-07-16 08:00:00\t1\t1\t15\t0", "5\t2024-02-31 08:00:00\t1\t0\t1\t0", 'rác', '',
         ]));
         $this->postJson('/api/devices/import', ['device_id' => $d->id, 'file' => $file])
-            ->assertOk()->assertJsonPath('message', 'Cổng: Đọc 3 lượt, thêm mới 2, nhân viên mới 2, bỏ qua 2 dòng lỗi.');
+            ->assertOk()->assertJsonPath('message', 'Cổng: Đọc 3 lượt, thêm mới 2, mã mới 2, bỏ qua 2 dòng lỗi.');
         $this->assertDatabaseHas('punches', ['code' => '77', 'in_out_mode' => 1, 'verify_mode' => 15]);
     }
 

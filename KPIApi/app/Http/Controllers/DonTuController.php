@@ -36,7 +36,7 @@ class DonTuController extends Controller
                 ->unless($user->reaches('hr'), fn ($w) => $w->whereHas('employee', fn ($e) => $e->where('evaluator_id', $user->employee_id ?? 0))))
             ->unless($view === 'todo', fn ($b) => $b->overlaps($first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d')))
             ->when($view === 'mine', fn ($b) => $b->where('employee_id', $user->employee_id ?? 0))
-            ->when($view === 'all' && $q !== '', fn ($b) => $b->whereHas('employee', fn ($e) => $e->where('code', $q)->orWhereLike('name', "%{$q}%")))
+            ->when($view === 'all' && $q !== '', fn ($b) => $b->whereHas('employee', fn ($e) => $e->matching($q)))
             ->orderBy('date')->orderBy('id')->get();
         if ($view === 'todo') {
             $entries = $entries->filter(fn ($r) => in_array('approve', $this->flow->actions($user, $r), true));
@@ -63,7 +63,7 @@ class DonTuController extends Controller
             'employee_id' => $employee?->id, 'month' => $first->format('Y-m'),
             'kinds' => DonTu::KINDS, 'leaves' => DonTu::LEAVES,
             'sources' => $employee ? array_map(fn ($s) => $s + ['label' => DonTu::SOURCES[$s['type']]], $comp->sources($employee, $first)) : [],
-            'people' => $hr ? NhanVien::identified()->orderBy('name')->get(['id', 'name']) : [],
+            'people' => $hr ? NhanVien::orderBy('name')->get(['id', 'name']) : [],
         ]);
     }
 

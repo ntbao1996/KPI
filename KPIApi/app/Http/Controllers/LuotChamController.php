@@ -54,15 +54,17 @@ class LuotChamController extends Controller
     private function query(Carbon $from, Carbon $to, string $q): Builder
     {
         return LuotCham::query()
-            ->leftJoin('employees', 'employees.code', '=', 'punches.code')
+            ->leftJoin('users', 'users.code', '=', 'punches.code')
+            ->leftJoin('employees', 'employees.id', '=', 'users.employee_id')
             ->leftJoin('departments', 'departments.id', '=', 'employees.department_id')
             ->join('devices', 'devices.id', '=', 'punches.device_id')
             ->where('punched_at', '>=', $from)
             ->where('punched_at', '<', $to->copy()->addDay())
             ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w
-                ->where('punches.code', $q)->orWhereLike('employees.name', "%{$q}%")))
+                ->where('punches.code', $q)->orWhereLike('employees.name', "%{$q}%")->orWhereLike('users.device_name', "%{$q}%")))
             ->orderByDesc('punched_at')->orderByDesc('punches.id')
-            ->select('punches.*', 'employees.name', 'departments.name as department', 'devices.name as device');
+            ->select('punches.*', 'departments.name as department', 'devices.name as device')
+            ->selectRaw('coalesce(employees.name, users.device_name) as name');
     }
 
     /** Chặn Excel hiểu nội dung thành công thức. */

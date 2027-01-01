@@ -39,7 +39,7 @@ class LichTrucController extends Controller
 
         return response()->json([
             'month' => $first->format('Y-m'), 'days' => $days,
-            'people' => NhanVien::identified()->orderBy('name')->get(['id', 'name']),
+            'people' => NhanVien::orderBy('name')->get(['id', 'name']),
         ]);
     }
 

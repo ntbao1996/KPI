@@ -9,6 +9,7 @@ use App\Models\LuotCham;
 use App\Models\MayChamCong;
 use App\Models\NhanVien;
 use App\Models\NhomLich;
+use App\Models\User;
 use App\NhanSu\BangDoiChieuMa;
 use App\NhanSu\DocFileSql;
 use App\NhanSu\NhapNhanSu;
@@ -75,6 +76,11 @@ class NhanSuTest extends TestCase
         LuotCham::insert(['device_id' => $device->id, 'code' => $code, 'punched_at' => '2026-12-01 07:00:00']);
     }
 
+    private function deviceCode(string $code, string $name): void
+    {
+        User::create(User::NO_LOGIN + ['code' => $code, 'name' => $name, 'device_name' => $name]);
+    }
+
     public function test_import_creates_people_schedules_and_safe_codes_only(): void
     {
         $import = $this->import();
@@ -115,7 +121,7 @@ class NhanSuTest extends TestCase
 
     public function test_code_already_seen_on_device_is_joined_when_names_match(): void
     {
-        NhanVien::create(['code' => '11', 'name' => 'TRAN VAN DUC']);
+        $this->deviceCode('11', 'TRAN VAN DUC');
         $this->punch('11');
         $this->import();
         $this->assertSame([3, '11'], [NhanVien::count(), $this->person(1)->code]);
@@ -124,7 +130,7 @@ class NhanSuTest extends TestCase
 
     public function test_code_with_another_name_on_device_needs_confirmation(): void
     {
-        NhanVien::create(['code' => '11', 'name' => 'NGUYEN THI X']);
+        $this->deviceCode('11', 'NGUYEN THI X');
         $import = $this->import();
         $this->assertNull($this->person(1)->code);
         $this->assertStringContainsString('mang tên NGUYEN THI X', implode("\n", $import->warnings));
@@ -165,10 +171,10 @@ class NhanSuTest extends TestCase
     public function test_assigning_code_on_web(): void
     {
         $this->import();
-        NhanVien::create(['code' => '50', 'name' => 'HOA']);
+        $this->deviceCode('50', 'HOA');
         $this->punch('50');
         $this->punch('60'); // chưa có dòng nhân viên nào
-        $this->getJson('/api/employees?show=unidentified')->assertOk()->assertJsonCount(2, 'unknown_codes')->assertJsonCount(1, 'employees');
+        $this->getJson('/api/employees?show=no_code')->assertOk()->assertJsonCount(2, 'unknown_codes')->assertJsonCount(2, 'employees');
 
         $hoa = $this->person(2);
         $this->putJson("/api/employees/{$hoa->id}", ['name' => $hoa->name, 'code' => '50'])->assertOk();
@@ -244,6 +250,6 @@ class NhanSuTest extends TestCase
         (require database_path('migrations/2026_12_25_000000_tao_bang_cham_cong.php'))->up();
         DB::table('employees')->insert([['code' => '1', 'name' => 'A', 'department' => 'KT'], ['code' => '2', 'name' => 'B', 'department' => null]]);
         (require database_path('migrations/2026_12_25_100000_tao_bang_nhan_su.php'))->up();
-        $this->assertSame(['KT', null], NhanVien::orderBy('code')->get()->map(fn ($e) => $e->department?->name)->all());
+        $this->assertSame(['KT', null], DB::table('employees')->leftJoin('departments', 'departments.id', '=', 'department_id')->orderBy('code')->pluck('departments.name')->all());
     }
 }

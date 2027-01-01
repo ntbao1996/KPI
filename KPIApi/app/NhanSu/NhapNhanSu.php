@@ -118,7 +118,7 @@ final class NhapNhanSu
                 continue;
             }
             try {
-                $onDevice = $e->codeHolder($row['code'])?->name ?? '';
+                $onDevice = $e->codeHolder($row['code'])?->device_name ?? '';
                 // Tên trên máy khác hẳn là dấu hiệu mã MitaPro không phải mã trên máy.
                 if (! $row['confirmed'] && $onDevice !== '' && NhanVien::plainName($onDevice) !== NhanVien::plainName($e->name)) {
                     $this->warnings[] = "{$e->name}: mã {$row['code']} trên máy mang tên {$onDevice}, chưa gắn. Nếu đúng, ghi mã vào cột xác nhận.";

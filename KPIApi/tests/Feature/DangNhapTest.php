@@ -263,14 +263,35 @@ class DangNhapTest extends TestCase
         $this->flushHeaders()->post('/api/auth/login', ['username' => 'a', 'password' => 'b'])->assertForbidden();
     }
 
-    public function test_migration_can_roll_back(): void
+    public function test_rows_without_login_cannot_sign_in(): void
     {
         $this->people();
-        $this->account('employee', 2);
-        $migration = require database_path('migrations/2026_12_26_100000_them_dang_nhap_vao_users.php');
-        $migration->down();
-        $this->assertEqualsCanonicalizing(['id', 'name', 'email', 'email_verified_at', 'password', 'remember_token', 'created_at', 'updated_at'], array_keys((array) DB::table('users')->first()));
-        $migration->up();
-        $this->assertSame(1, DB::table('users')->count());
+        $holder = NhanVien::find(3)->account;
+        foreach (['', '13', 'Người 3'] as $name) {
+            $this->assertContains($this->login($name, '')->status(), [422]);
+        }
+        $this->signIn($this->account('admin'));
+        $this->assertSame(1, count($this->getJson('/api/accounts')->json('accounts'))); // dòng giữ mã không hiện ở trang tài khoản
+        $this->postJson("/api/accounts/{$holder->id}/password")->assertNotFound();
+        $this->putJson("/api/accounts/{$holder->id}", ['name' => 'x', 'role' => 'admin', 'employee_id' => 3, 'is_active' => true])->assertNotFound();
+    }
+
+    public function test_mapping_stays_with_the_employee(): void
+    {
+        $this->people();
+        $this->signIn($this->account('admin'));
+        $holder = NhanVien::find(2)->account->id;
+        $this->postJson('/api/accounts', ['username' => 'nguoi2', 'name' => 'Người 2', 'role' => 'employee', 'employee_id' => 2])->assertOk();
+        $user = User::firstWhere('username', 'nguoi2');
+        $this->assertSame([$holder, '12'], [$user->id, $user->code]); // dùng luôn dòng đang giữ mã
+
+        $change = fn (?int $id, string $role) => $this->putJson("/api/accounts/{$user->id}", ['name' => 'X', 'role' => $role, 'employee_id' => $id, 'is_active' => true])->assertOk();
+        $codes = fn () => NhanVien::orderBy('id')->get()->pluck('code')->all();
+        $change(3, 'employee');
+        $this->assertSame([['11', '12', '13', null], '13', 'nguoi2'], [$codes(), $user->refresh()->code, NhanVien::find(3)->account->username]);
+        $change(null, 'hr');
+        $this->assertSame([['11', '12', '13', null], null], [$codes(), $user->refresh()->code]);
+        $change(4, 'hr');
+        $this->assertSame([['11', '12', '13', null], 5], [$codes(), User::count()]); // bốn nhân viên và quản trị
     }
 }

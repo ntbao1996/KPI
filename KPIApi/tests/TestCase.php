@@ -18,7 +18,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function account(string $role, ?int $employeeId = null, array $extra = []): User
     {
-        return User::create($extra + ['username' => $role.User::count(), 'name' => $role, 'password' => 'mat-khau-thu', 'role' => $role,
+        return User::grantLogin($extra + ['username' => $role.User::whereNotNull('username')->count(), 'name' => $role, 'password' => 'mat-khau-thu', 'role' => $role,
             'employee_id' => $employeeId, 'is_active' => true, 'must_change_password' => false]);
     }
 

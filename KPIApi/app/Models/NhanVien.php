@@ -11,18 +11,35 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/** Thông tin nhân viên. Mã chấm công và ánh xạ nằm ở tài khoản (User). */
 class NhanVien extends Model
 {
     protected $table = 'employees';
 
     protected $fillable = [
-        'code', 'name', 'hr_id', 'nickname', 'position', 'department_id', 'work_group_id', 'evaluator_id',
+        'code', 'name', 'hr_id', 'staff_code', 'gender', 'birthday', 'phone', 'email', 'job_title', 'nickname', 'position', 'department_id', 'work_group_id', 'evaluator_id',
         'punches_per_day', 'hired_on', 'left_on', 'note',
     ];
 
+    protected $with = ['account'];
+
+    protected $hidden = ['account'];
+
+    /** Mã vừa gán, chưa lưu; false là không đổi. */
+    private string|false|null $newCode = false;
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $employee) {
+            if ($employee->newCode !== false || ! $employee->account) {
+                $employee->assignCode($employee->code);
+            }
+        });
+    }
+
     protected function casts(): array
     {
-        return ['hired_on' => 'date:Y-m-d', 'left_on' => 'date:Y-m-d'];
+        return ['birthday' => 'date:Y-m-d', 'hired_on' => 'date:Y-m-d', 'left_on' => 'date:Y-m-d'];
     }
 
     public function department(): BelongsTo
@@ -45,22 +62,27 @@ class NhanVien extends Model
         return $this->hasMany(LichLamViec::class, 'employee_id');
     }
 
-    /** Người tương ứng trong hệ thống khác. */
-    public function link(): HasOne
+    /** Dòng tài khoản giữ mã chấm công và ánh xạ. Nhân viên nào cũng có, kể cả khi chưa được cấp đăng nhập. */
+    public function account(): HasOne
     {
-        return $this->hasOne(AnhXaNhanVien::class, 'employee_id');
+        return $this->hasOne(User::class, 'employee_id');
     }
 
-    /** Người đã biết là ai: có trong file nhân sự, hoặc đã ghép với hệ thống khác. */
-    public function scopeIdentified(Builder $query): void
+    /** Mã chấm công nằm ở tài khoản; gán ở đây thì lưu cùng nhân viên. */
+    public function getCodeAttribute(): ?string
     {
-        $query->where(fn ($w) => $w->whereNotNull('hr_id')->orWhereHas('link'));
+        return $this->newCode === false ? $this->account?->code : $this->newCode;
     }
 
-    /** Dòng tự sinh khi tải máy, chưa biết là ai trong danh sách nhân sự. */
-    public function scopeUnidentified(Builder $query): void
+    public function setCodeAttribute(?string $code): void
     {
-        $query->whereNull('hr_id')->whereNull('department_id')->whereNull('work_group_id')->whereDoesntHave('schedules')->whereDoesntHave('link');
+        $this->newCode = $code;
+    }
+
+    /** Đúng mã chấm công, đúng mã nhân viên, hoặc tên có chứa chữ này. */
+    public function scopeMatching(Builder $query, string $q): void
+    {
+        $query->where(fn ($w) => $w->where('staff_code', $q)->orWhereLike('name', "%{$q}%")->orWhereHas('account', fn ($a) => $a->where('code', $q)));
     }
 
     /** Số lượt phải chấm mỗi ngày: của người, rồi nhóm, rồi khoa/phòng, cuối cùng là 4. */
@@ -69,12 +91,12 @@ class NhanVien extends Model
         return $this->punches_per_day ?? $this->workGroup?->punches_per_day ?? $this->department?->punches_per_day ?? 4;
     }
 
-    /** Dòng tự sinh đang giữ mã này, nếu có. Lỗi khi mã thuộc về một nhân viên đã xác định. */
-    public function codeHolder(string $code): ?self
+    /** Dòng mã chưa biết của ai đang giữ mã này, nếu có. Lỗi khi mã thuộc về nhân viên khác. */
+    public function codeHolder(string $code): ?User
     {
-        $holder = self::where('code', $code)->whereKeyNot($this->id ?? 0)->first();
-        if ($holder && ! self::unidentified()->whereKey($holder->id)->exists()) {
-            throw new DomainException("Mã {$code} đang thuộc về {$holder->name}.");
+        $holder = User::with('employee')->where('code', $code)->where(fn ($w) => $w->whereNull('employee_id')->orWhere('employee_id', '<>', $this->id ?? 0))->first();
+        if ($holder?->employee) {
+            throw new DomainException("Mã {$code} đang thuộc về {$holder->employee->name}.");
         }
 
         return $holder;
@@ -84,10 +106,14 @@ class NhanVien extends Model
     public function assignCode(?string $code): void
     {
         DB::transaction(function () use ($code) {
-            if ($code !== null) {
-                $this->codeHolder($code)?->delete();
+            $account = $this->account()->firstOrCreate([], User::NO_LOGIN + ['name' => $this->name]);
+            if ($account->code !== $code) {
+                $holder = $code === null ? null : $this->codeHolder($code);
+                $account->detach(User::DEVICE);
+                $holder ? $account->absorb($holder, User::DEVICE) : $account->forceFill(['code' => $code])->save();
             }
-            $this->forceFill(['code' => $code])->save();
+            $this->newCode = false;
+            $this->setRelation('account', $account);
         });
     }
 

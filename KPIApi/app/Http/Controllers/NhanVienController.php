@@ -6,18 +6,25 @@ use App\Models\KhoaPhong;
 use App\Models\LuotCham;
 use App\Models\NhanVien;
 use App\Models\NhomLich;
+use App\NhanSu\DocNhanVien;
+use App\NhanSu\FileMau;
+use App\NhanSu\NhapFileNhanVien;
+use App\Services\AnhXaService;
 use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class NhanVienController extends Controller
 {
-    private const FILTERS = ['' => 'Tất cả', 'no_code' => 'Chưa có mã', 'unidentified' => 'Mã chưa biết của ai', 'no_schedule' => 'Chưa có lịch'];
+    private const FILTERS = ['' => 'Tất cả', 'no_code' => 'Chưa có mã chấm công', 'no_staff_code' => 'Chưa có mã nhân viên', 'no_schedule' => 'Chưa có lịch'];
 
-    private const FIELDS = ['code', 'name', 'nickname', 'position', 'department_id', 'work_group_id', 'evaluator_id',
+    private const FIELDS = ['staff_code', 'code', 'name', 'gender', 'birthday', 'phone', 'email', 'job_title', 'nickname', 'position', 'department_id', 'work_group_id', 'evaluator_id',
         'punches_per_day', 'hired_on', 'left_on', 'note'];
 
     public function index(Request $request): JsonResponse
@@ -26,16 +33,16 @@ class NhanVienController extends Controller
         $show = $request->string('show')->value();
 
         $employees = NhanVien::with(['department', 'workGroup', 'evaluator'])
-            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('code', $q)->orWhereLike('name', "%{$q}%")))
-            ->when($show === 'no_code', fn ($b) => $b->whereNull('code'))
-            ->when($show === 'unidentified', fn ($b) => $b->unidentified())
+            ->when($q !== '', fn ($b) => $b->matching($q))
+            ->when($show === 'no_code', fn ($b) => $b->whereRelation('account', 'code', null))
+            ->when($show === 'no_staff_code', fn ($b) => $b->whereNull('staff_code'))
             ->when($show === 'no_schedule', fn ($b) => $b->whereDoesntHave('schedules'))
-            ->orderByRaw('hr_id is null')->orderBy('hr_id')->orderByRaw('length(code)')->orderBy('code')->get();
+            ->orderByRaw('hr_id is null')->orderBy('hr_id')->orderBy('id')->get();
 
         return response()->json([
             'filters' => self::FILTERS,
             'employees' => $employees->map(fn (NhanVien $e) => [
-                'id' => $e->id, 'code' => $e->code, 'name' => $e->name, 'left_on' => $e->left_on?->format('Y-m-d'),
+                'id' => $e->id, 'staff_code' => $e->staff_code, 'code' => $e->code, 'job_title' => $e->job_title, 'name' => $e->name, 'left_on' => $e->left_on?->format('Y-m-d'),
                 'department' => $e->department?->name, 'group' => $e->workGroup?->name,
                 'daily_punches' => $e->dailyPunches(), 'evaluator' => $e->evaluator?->name,
             ]),
@@ -46,10 +53,10 @@ class NhanVienController extends Controller
     public function show(NhanVien $employee): JsonResponse
     {
         return response()->json([
-            'employee' => $employee->setVisible(['id', ...self::FIELDS]),
+            'employee' => $employee->append('code')->setVisible(['id', ...self::FIELDS]),
             'departments' => KhoaPhong::orderBy('name')->get(['id', 'name']),
             'groups' => NhomLich::orderBy('name')->get(['id', 'name']),
-            'people' => NhanVien::identified()->whereKeyNot($employee->id)->orderBy('name')->get(['id', 'name']),
+            'people' => NhanVien::whereKeyNot($employee->id)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -58,6 +65,12 @@ class NhanVienController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:150',
             'code' => ['nullable', 'string', 'max:50', 'regex:/^[0-9A-Za-z_-]+$/'],
+            'staff_code' => ['nullable', 'string', 'max:50', 'regex:/^[0-9A-Za-z_-]+$/', Rule::unique('employees')->ignore($employee)],
+            'gender' => 'nullable|in:male,female',
+            'birthday' => 'nullable|date_format:Y-m-d|before_or_equal:today',
+            'phone' => ['nullable', 'string', 'regex:/^0\d{9,10}$/'],
+            'email' => 'nullable|email|max:150',
+            'job_title' => 'nullable|string|max:150',
             'nickname' => 'nullable|string|max:50',
             'position' => 'nullable|string|max:100',
             'department_id' => 'nullable|exists:departments,id',
@@ -67,11 +80,10 @@ class NhanVienController extends Controller
             'hired_on' => 'nullable|date_format:Y-m-d',
             'left_on' => ['nullable', 'date_format:Y-m-d', ...($request->filled('hired_on') ? ['after_or_equal:hired_on'] : [])],
             'note' => 'nullable|string|max:255',
-        ]);
+        ], ['staff_code.unique' => 'Mã nhân viên này đã có người dùng.', 'phone.regex' => 'Số điện thoại phải bắt đầu bằng 0 và có 10 hoặc 11 số.']);
         try {
             DB::transaction(function () use ($employee, $data) {
-                $employee->update(collect($data)->except('code')->all());
-                $employee->assignCode($data['code'] ?? null);
+                $employee->update($data + ['code' => null]);
             });
         } catch (DomainException $e) {
             throw ValidationException::withMessages(['code' => $e->getMessage()]);
@@ -80,13 +92,44 @@ class NhanVienController extends Controller
         return response()->json(['message' => "Đã lưu {$employee->name}."]);
     }
 
+    public function template(FileMau $template): BinaryFileResponse
+    {
+        return $template->download(FileMau::STAFF, 'Mau-nhan-vien.xlsx');
+    }
+
+    /** Nạp file nhân sự. Gọi lần đầu chỉ xem trước; gửi lại kèm choices thì mới lưu. */
+    public function import(Request $request, NhapFileNhanVien $import): JsonResponse
+    {
+        $data = $request->validate(['file' => 'required|file|max:40960', 'choices' => 'nullable|json'], [], ['choices' => 'lựa chọn']);
+        try {
+            $source = new DocNhanVien(file_get_contents($data['file']->getRealPath()));
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['file' => $e->getMessage()]);
+        }
+        if (! isset($data['choices'])) {
+            return response()->json($import->preview($source));
+        }
+        $choices = Validator::make((array) json_decode($data['choices'], true), [
+            'people' => 'array', 'people.*' => ['regex:/^(new|\d{1,18})$/'], 'overwrite' => 'array', 'overwrite.*' => 'array', 'overwrite.*.*' => Rule::in(NhapFileNhanVien::CHANGEABLE),
+        ], [], ['people.*' => 'nhân viên', 'overwrite.*.*' => 'thông tin'])->validate();
+
+        return response()->json(['message' => $import->save($source, $choices['people'] ?? [], $choices['overwrite'] ?? [])]);
+    }
+
+    public function destroy(NhanVien $employee, AnhXaService $links): JsonResponse
+    {
+        $links->deleteEmployee($employee);
+
+        return response()->json(['message' => "Đã xóa {$employee->name}."]);
+    }
+
     /** Mã có lượt chấm nhưng chưa gắn với ai trong danh sách nhân sự. */
     private function unknownCodes()
     {
-        return LuotCham::leftJoin('employees', 'employees.code', '=', 'punches.code')
-            ->where(fn ($w) => $w->whereNull('employees.id')->orWhereIn('employees.id', NhanVien::unidentified()->select('id')))
-            ->groupBy('punches.code', 'employees.name')
-            ->selectRaw('punches.code, employees.name, count(*) as total, max(punched_at) as last_at')
+        return LuotCham::leftJoin('users', 'users.code', '=', 'punches.code')
+            ->whereNull('users.employee_id')
+            ->groupBy('punches.code', 'users.device_name')
+            ->selectRaw('punches.code, users.device_name as name, count(*) as total, max(punched_at) as last_at')
             ->orderByDesc('total')->get();
     }
 }

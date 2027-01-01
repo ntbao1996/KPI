@@ -6,6 +6,7 @@ use App\Models\NhanVien;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,7 @@ class TaiKhoanController extends Controller
             'roles' => User::ROLES,
             'accounts' => User::with('employee:id,name')->whereNotNull('username')->orderBy('username')->get()
                 ->map(fn ($u) => $u->only(['id', 'username', 'name', 'role', 'employee_id', 'is_active', 'must_change_password']) + ['employee' => $u->employee?->name]),
-            'people' => NhanVien::identified()->orderBy('name')->get(['id', 'name'])
+            'people' => NhanVien::orderBy('name')->get(['id', 'name'])
                 ->map(fn ($e) => $e->only(['id', 'name'])),
         ]);
     }
@@ -29,29 +30,40 @@ class TaiKhoanController extends Controller
         $request->merge(['username' => is_string($request->input('username')) ? Str::lower($request->input('username')) : null]);
         $data = $request->validate(['username' => User::USERNAME_RULES] + $this->rules(), $this->messages(), $this->labels());
         $password = $this->temporaryPassword();
-        $user = User::create($data + ['password' => $password, 'is_active' => true, 'must_change_password' => true]);
+        $user = User::grantLogin($data + ['password' => $password, 'is_active' => true, 'must_change_password' => true]);
 
         return response()->json(['message' => "Đã tạo tài khoản {$user->username}.", 'username' => $user->username, 'temporary_password' => $password]);
     }
 
     public function update(Request $request, User $account): JsonResponse
     {
+        $this->onlyLogins($account);
         $data = $request->validate($this->rules($account) + ['is_active' => 'required|boolean'], $this->messages(), $this->labels());
         if ($account->is($request->user()) && ($data['role'] !== $account->role || ! $data['is_active'])) {
             throw ValidationException::withMessages(['role' => 'Không tự khóa hoặc tự đổi vai trò của mình được. Nhờ quản trị khác.']);
         }
-        $account->update($data);
+        DB::transaction(function () use ($account, $data) {
+            $account->changeEmployee($data['employee_id']);
+            $account->update($data);
+        });
 
         return response()->json(['message' => "Đã lưu tài khoản {$account->username}."]);
     }
 
     public function resetPassword(Request $request, User $account): JsonResponse
     {
+        $this->onlyLogins($account);
         abort_if($account->is($request->user()), 422, 'Dùng mục Đổi mật khẩu cho tài khoản của mình.');
         $password = $this->temporaryPassword();
         $account->update(['password' => $password, 'must_change_password' => true]);
 
         return response()->json(['message' => "Đã đặt lại mật khẩu của {$account->username}.", 'username' => $account->username, 'temporary_password' => $password]);
+    }
+
+    /** Dòng chỉ giữ mã chấm công thì chưa phải tài khoản đăng nhập. */
+    private function onlyLogins(User $account): void
+    {
+        abort_if($account->username === null, 404, 'Không có tài khoản này.');
     }
 
     private function rules(?User $account = null): array
@@ -60,7 +72,7 @@ class TaiKhoanController extends Controller
             'name' => 'required|string|max:150',
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             // Tài khoản nhân viên không gắn với ai thì không xem được gì.
-            'employee_id' => ['present', 'required_if:role,employee', 'nullable', 'integer', 'exists:employees,id', Rule::unique('users')->ignore($account)],
+            'employee_id' => ['present', 'required_if:role,employee', 'nullable', 'integer', 'exists:employees,id', Rule::unique('users')->ignore($account)->whereNotNull('username')],
         ];
     }
 

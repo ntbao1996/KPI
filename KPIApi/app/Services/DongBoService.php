@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\LuotCham;
 use App\Models\MayChamCong;
-use App\Models\NhanVien;
+use App\Models\User;
 use App\ThietBi\DanhSachKetNoi;
 use App\ThietBi\DuLieuMay;
 use App\ThietBi\LoiThietBi;
@@ -59,16 +59,16 @@ final readonly class DongBoService
             }
 
             $now = now();
-            $newEmployees = 0;
+            $newCodes = 0;
             foreach (array_chunk($names, 500, true) as $chunk) {
-                $newEmployees += NhanVien::insertOrIgnore(array_map(
-                    fn ($code, $name) => ['code' => (string) $code, 'name' => $name, 'created_at' => $now, 'updated_at' => $now],
+                $newCodes += User::insertOrIgnore(array_map(
+                    fn ($code, $name) => User::NO_LOGIN + ['code' => (string) $code, 'name' => $name, 'device_name' => $name === '' ? null : $name, 'created_at' => $now, 'updated_at' => $now],
                     array_keys($chunk), $chunk,
                 ));
-                // Chỉ điền tên khi còn trống, không ghi đè tên đã sửa trên web.
-                $codes = array_map(strval(...), array_keys(array_filter($chunk, fn ($n) => $n !== '')));
-                foreach (NhanVien::whereIn('code', $codes)->where('name', '')->get() as $e) {
-                    $e->update(['name' => $chunk[$e->code] ?? '']);
+                // Tên trên máy luôn theo máy; tên nhân viên nằm ở bảng employees nên không bị đổi.
+                foreach (User::whereIn('code', array_map(strval(...), array_keys($chunk)))->get(['id', 'code', 'device_name']) as $account) {
+                    $name = $chunk[$account->code] ?? '';
+                    $name === '' || $account->update(['device_name' => $name]);
                 }
             }
 
@@ -84,7 +84,7 @@ final readonly class DongBoService
                 ], $chunk));
             }
 
-            return new KetQuaDongBo(count($data->logs), $added, $newEmployees, $data->invalid);
+            return new KetQuaDongBo(count($data->logs), $added, $newCodes, $data->invalid);
         });
     }
 

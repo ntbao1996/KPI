@@ -4,6 +4,16 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Gộp còn hai bảng: tài khoản và thông tin nhân viên**
+- `users` là bảng tài khoản: đăng nhập, mã chấm công, tên trên máy, người tương ứng ở hệ thống khác. `employees` chỉ còn thông tin nhân viên, thêm mã nhân viên, giới tính, ngày sinh, điện thoại, email, chức danh. Bỏ `external_people`, `employee_links`.
+- Nhân viên nào cũng có một dòng tài khoản giữ mã, nhưng chỉ đăng nhập được khi quản trị cấp tên và mật khẩu.
+- Trang Nhân viên thêm Nạp file nhân sự: xem trước, trùng tên thì phải xác nhận, lần sau nhận theo mã nhân viên. Khoa/phòng giữ theo web. Không lưu CCCD, địa chỉ, ngân hàng, bảo hiểm, sức khỏe.
+- Nạp tài khoản hệ thống khác: trùng mã nhân viên thì tự ghép, còn lại vẫn phải xác nhận. Mã trên máy cũng được gợi ý theo tên.
+- Hai chỗ nạp file có nút Tải file mẫu (Excel, kèm trang hướng dẫn cách ghi).
+- Thêm nút xóa nhân viên thêm nhầm, chỉ khi chưa có lịch, đơn hay tài khoản đăng nhập.
+- So trước và sau trên bản sao MySQL có 134.249 lượt thật: danh sách, bảng công tháng 10, 11, 12 và dữ liệu chấm giống hệt.
+- Lùi lại: chỉ bằng cách khôi phục bản sao lưu làm trước khi nâng cấp, cùng với code trước commit này.
+
 **Quy tắc tính công vào dự án**
 - Thêm `Quy_tac_tinh_cong.html` ở thư mục gốc, chép từ `Dữ liệu phân tích`, chỉ bỏ tên nhân viên. Từ nay sửa quy tắc ở bản này.
 - Bản gốc còn tên 7 người ngoại lệ và 5 hộ lý làm chiều Chủ nhật; khai đủ trên web rồi mới xóa.

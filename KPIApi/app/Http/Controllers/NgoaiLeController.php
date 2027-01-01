@@ -18,7 +18,7 @@ class NgoaiLeController extends Controller
             'sessions' => self::SESSIONS,
             'exemptions' => NgoaiLe::with('employee:id,name')->orderBy('id')->get()
                 ->map(fn ($x) => $x->only(['id', 'employee_id', 'session', 'starts_on', 'ends_on', 'reason']) + ['name' => $x->employee->name]),
-            'people' => NhanVien::identified()->orderBy('name')->get(['id', 'name']),
+            'people' => NhanVien::orderBy('name')->get(['id', 'name']),
         ]);
     }
 

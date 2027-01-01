@@ -1,4 +1,4 @@
-<p class="muted">Người chấm ABC không phải vai trò riêng: ai được ghi là người chấm của một nhân viên thì xem được bảng công của người đó.</p>
+<p class="muted">Người chấm ABC không phải vai trò riêng: ai được ghi là người chấm của một nhân viên thì xem được bảng công của người đó. Nhân viên chưa có tên ở đây thì chưa đăng nhập được, nhưng vẫn được tính công.</p>
 <div class="msg warn" x-show="issued" x-cloak role="status">
   Mật khẩu tạm của <strong x-text="issued?.username"></strong>: <code x-text="issued?.temporary_password"></code>. Chỉ hiện một lần, hãy ghi lại rồi đưa cho người dùng.
   <button type="button" class="alt" @click="issued = null">Đã ghi</button>

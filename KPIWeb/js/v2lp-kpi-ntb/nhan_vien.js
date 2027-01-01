@@ -1,23 +1,71 @@
 function view() {
+  const mode = ['map', 'file'].includes(param('mode')) ? param('mode') : 'list';
   return page({
-    f: { q: param('q'), show: param('show') }, data: null,
-    mode: param('mode') === 'map' ? 'map' : 'list', m: { group: param('group'), q: param('mode') === 'map' ? param('q') : '' }, map: null, picked: [],
-    FIELDS: { name: 'Tên', position: 'Chức vụ' },
+    f: { q: mode === 'list' ? param('q') : '', show: param('show') }, data: null,
+    mode, m: { group: param('group'), q: mode === 'map' ? param('q') : '' }, map: null, picked: [],
+    staff: null, staffPeople: {}, staffFields: [],
+    FIELDS: { name: 'Tên', position: 'Chức vụ', gender: 'Giới tính', birthday: 'Ngày sinh', phone: 'Điện thoại', email: 'Email', job_title: 'Chức danh', department: 'Khoa/phòng' },
+    STATUS: { name: 'Trùng tên, xem có đúng người không', many: 'Có nhiều người cùng tên, hãy chọn', unknown: 'Không có ai cùng tên trên web' },
     HINTS: {
-      suggested: 'Hai bên cùng họ tên. Xem chức vụ, tên đăng nhập có đúng người không rồi mới xác nhận.',
-      missing: 'Gồm nhân viên trên web và các mã tải từ máy chấm công chưa biết của ai. Mã của người đã có trong danh sách thì chọn "Gắn mã cho…".',
+      suggested: 'Cùng họ tên với một nhân viên. Xem có đúng người không rồi mới xác nhận.',
+      codes: 'Mã tải từ máy chấm công. Chọn nhân viên dùng mã này, hoặc thêm thành nhân viên mới nếu chưa có trong danh sách.',
+      no_code: 'Những người này chưa tính công được vì chưa biết mã trên máy.',
       external: 'Ghép với nhân viên đang có, thêm thành nhân viên mới, hoặc đánh dấu không chấm công. Người trùng tên hoặc bị khóa không được gợi ý.',
       linked: 'Chỗ khác nhau chỉ đổi khi bạn chọn; không có gì tự ghi đè.',
       ignored: 'Tài khoản không phải người chấm công, ví dụ tài khoản quản trị hay tài khoản dùng chung.',
     },
     init() { this.show(this.mode); },
-    show(mode) { this.mode = mode; return mode === 'map' ? this.loadMap(this.m.group) : this.load(); },
+    show(mode) {
+      this.mode = mode;
+      if (mode === 'file') return remember('nhan_vien', { mode });
+      return mode === 'map' ? this.loadMap(this.m.group) : this.load();
+    },
     load() {
       return this.run(async () => {
         this.data = await api('GET', '/employees' + query(this.f));
         remember('nhan_vien', this.f);
       });
     },
+
+    template(path) { location.href = API_URL + path + '/template'; },
+
+    // Nạp file nhân sự: xem trước, chọn, rồi gửi lại cùng file để lưu.
+    previewStaff() {
+      return this.run(async () => {
+        this.staff = null;
+        const staff = await api('POST', '/employees/import', new FormData(this.$refs.staff));
+        this.staffPeople = Object.fromEntries(staff.rows.filter((r) => r.status !== 'known').map((r) => [r.staff_code, String(r.employee_id ?? '')]));
+        this.staffFields = [];
+        this.staff = staff;
+      });
+    },
+    get staffSummary() {
+      const count = (status) => this.staff.rows.filter((r) => r.status === status).length;
+      return `${this.staff.rows.length} người trong file: ${count('known')} trùng mã nhân viên, ${count('name')} trùng tên, ${count('many') + count('unknown')} cần bạn chọn.`
+        + (this.staff.invalid ? ` ${this.staff.invalid} ô điện thoại, email hoặc ngày sinh không hợp lệ nên để trống.` : '')
+        + (this.staff.skipped ? ` Bỏ qua ${this.staff.skipped} dòng thiếu mã hoặc tên.` : '');
+    },
+    shown: (field, value) => (field === 'birthday' ? dmy(value) : { male: 'Nam', female: 'Nữ' }[value] ?? value),
+    saveStaff() {
+      const people = Object.fromEntries(Object.entries(this.staffPeople).filter(([, id]) => id));
+      const added = Object.values(people).filter((id) => id === 'new').length;
+      const total = this.staff.rows.filter((r) => r.status === 'known').length + Object.keys(people).length;
+      if (!confirm(`Lưu ${total} người${added ? `, trong đó thêm mới ${added}` : ''}?`)) return;
+      return this.run(async () => {
+        const overwrite = {};
+        for (const pick of this.staffFields) {
+          const [code, field] = pick.split(' ');
+          (overwrite[code] ??= []).push(field);
+        }
+        const form = new FormData(this.$refs.staff);
+        form.append('choices', JSON.stringify({ people, overwrite }));
+        const { message } = await api('POST', '/employees/import', form);
+        this.staff = null;
+        this.$refs.staff.reset();
+        return message;
+      });
+    },
+
     loadMap(group) { return this.run(() => this.fetchMap(group)); },
     async fetchMap(group) {
       this.map = await api('GET', '/employee-links' + query({ group: group ?? '', q: this.m.q }));
@@ -42,11 +90,11 @@ function view() {
         return message;
       });
     },
-    get picks() { return ['suggested', 'external', 'ignored'].includes(this.map.group); },
+    get picks() { return ['suggested', 'codes', 'external', 'ignored'].includes(this.map.group); },
     get allPicked() { return this.picked.length === this.map.rows.length; },
-    pickAll() { this.picked = this.allPicked ? [] : this.map.rows.map((r) => r.person.id); },
+    pickAll() { this.picked = this.allPicked ? [] : this.map.rows.map((r) => r.id); },
     link(pairs) { return this.change('', { pairs: pairs.map(([employee_id, person_id]) => ({ employee_id, person_id })) }); },
-    linkPicked() { return this.link(this.map.rows.filter((r) => this.picked.includes(r.person.id)).map((r) => [r.employee.id, r.person.id])); },
+    linkPicked() { return this.link(this.map.rows.filter((r) => this.picked.includes(r.id)).map((r) => [r.employee.id, r.id])); },
     addPicked() {
       if (confirm(`Thêm ${this.picked.length} người vào danh sách nhân viên?`)) return this.change('/add', { ids: this.picked });
     },
@@ -55,26 +103,21 @@ function view() {
       if (confirm(`Xóa ${this.picked.length} người khỏi danh sách đã nạp? Nạp lại file thì có lại.`)) return this.change('/people/delete', { ids: this.picked });
     },
     deleteAll() {
-      const count = this.map.counts.suggested + this.map.counts.external;
-      if (confirm(`Xóa tất cả ${count} người đã nạp mà chưa ghép? Người đã ghép và người không chấm công được giữ.`)) return this.change('/people/delete', { all: true });
+      if (confirm('Xóa tất cả người đã nạp mà chưa ghép, kể cả người đang ở nhóm gợi ý? Người đã ghép và người không chấm công được giữ.')) return this.change('/people/delete', { all: true });
     },
-    choose(person, select) {
+    choose(r, select) {
       const name = select.selectedOptions[0].text;
-      if (select.value && confirm(`Ghép ${person.name} (hệ thống kia) với ${name}?`)) return this.link([[+select.value, person.id]]);
+      if (select.value && confirm(`${this.rowName(r)} là của ${name}?`)) return this.link([[+select.value, r.id]]);
       select.value = '';
     },
-    unlink(r) {
-      if (confirm(`Bỏ ghép ${r.employee.name}?`)) return this.change(`/${r.link_id}/delete`);
+    unlink(r, part) {
+      const ask = part === 'code' ? `Gỡ mã ${r.code} khỏi ${r.employee.name}? Người này sẽ không tính công được cho tới khi có mã.` : `Bỏ ghép ${r.employee.name}?`;
+      if (confirm(ask)) return this.change(`/${r.id}/delete`, { part });
     },
-    apply(r, field) { return this.change(`/${r.link_id}/apply`, { field }); },
-    label: (e) => (e.from_device ? `Mã ${e.code}${e.name ? `, ${e.name}` : ''}` : e.name),
-    assignCode(employee, select) {
-      const name = select.selectedOptions[0].text;
-      if (select.value && confirm(`Gắn mã ${employee.code} cho ${name}?`)) return this.change('/assign-code', { employee_id: +select.value, code: employee.code });
-      select.value = '';
-    },
-    /** Tìm theo tên gọi, vì họ tên đầy đủ đã không khớp. Mã trên máy chưa có tên thì hiện hết để chọn. */
-    find(employee) { this.m.q = (employee.name ?? '').trim().split(/\s+/).at(-1); return this.loadMap('external'); },
+    apply(r, field) { return this.change(`/${r.id}/apply`, { field }); },
+    rowName: (r) => (r.code ? `Mã ${r.code}${r.device_name ? `, ${r.device_name}` : ''}` : r.person?.name ?? r.employee?.name),
+    /** Tìm theo tên gọi, vì họ tên đầy đủ đã không khớp. */
+    find(employee) { this.m.q = employee.name.trim().split(/\s+/).at(-1); return this.loadMap('codes'); },
     about: (p) => [p.username, p.staff_code && `mã NV ${p.staff_code}`, p.position, p.department_code && `khoa ${p.department_code}`].filter(Boolean).join(', '),
   });
 }

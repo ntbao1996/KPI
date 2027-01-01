@@ -21,10 +21,9 @@ final readonly class BangCongService
     public function people(Carbon $from, Carbon $to, string $q = ''): Collection
     {
         return NhanVien::with(['department', 'workGroup'])
-            ->where(fn ($w) => $w->identified()->orWhereHas('schedules'))
             ->where(fn ($w) => $w->whereNull('hired_on')->orWhereDate('hired_on', '<=', $to))
             ->where(fn ($w) => $w->whereNull('left_on')->orWhereDate('left_on', '>=', $from))
-            ->when($q !== '', fn ($b) => $b->where(fn ($w) => $w->where('code', $q)->orWhereLike('name', "%{$q}%")))
+            ->when($q !== '', fn ($b) => $b->matching($q))
             ->orderByRaw('hr_id is null')->orderBy('hr_id')->orderBy('id')->get();
     }
 
