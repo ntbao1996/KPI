@@ -219,3 +219,5 @@ td button.slot:disabled { opacity: 1; cursor: default; }
 .modal .msg + h3, .modal h3:first-of-type { margin-top: 0; }
 label.check { display: flex; align-items: center; gap: 8px; }
 .modal .table + p { margin-top: 12px; }
+.start { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0 0 10px; }
+.start select { width: 100%; }

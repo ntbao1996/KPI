@@ -28,44 +28,67 @@ function view() {
         return message;
       });
     },
+    fetchPlan() { return api('GET', '/duties/plan' + query({ month: this.data.month })); },
+    createAuto() {
+      const month = this.data.month;
+      if (!confirm(`Tạo lịch trực tháng ${month.split('-').reverse().join('/')} theo vòng của từng loại? Ngày đã có người trực thì giữ nguyên.`)) return;
+      return this.run(async () => {
+        const { message } = await api('POST', '/duties/month', { month, mode: 'auto' });
+        await this.load();
+        return message;
+      });
+    },
     openPlan() {
       return this.run(async () => {
-        const { weekly, groups, start, previous } = await api('GET', '/duties/plan' + query({ month: this.data.month }));
-        this.plan = {
-          month: this.data.month, replace: false, groups, previous, start: groups.length ? String(start ?? 0) : '',
-          weekly: Object.fromEntries(Object.entries(weekly).map(([role, days]) => [role, blanks(days)])),
-        };
+        const { roles, previous } = await this.fetchPlan();
+        this.plan = { month: this.data.month, replace: false, roles, previous, starts: Object.fromEntries(Object.entries(roles).map(([role, r]) => [role, r.start === null ? '' : String(r.start)])) };
         await this.$nextTick();
         this.$refs.plan.showModal();
       });
     },
-    /** follow: lấy nguyên mẫu tháng trước, không dùng phần đang chọn. */
-    createMonth(follow = false) {
-      const { month, replace, weekly, start } = this.plan;
+    createMonth(mode) {
+      const { month, replace, starts } = this.plan;
       if (replace && !confirm('Xóa các ca trực đã xếp từ hôm nay đến cuối tháng rồi tạo lại?')) return;
       return this.run(async () => {
-        const { message } = await api('POST', '/duties/month', { month, replace, ...(follow ? { continue: true } : { weekly, start: start === '' ? null : start }) });
+        const body = mode === 'manual' ? { starts: Object.fromEntries(Object.entries(starts).map(([role, n]) => [role, n === '' ? null : n])) } : {};
+        const { message } = await api('POST', '/duties/month', { month, mode, replace, ...body });
         this.$refs.plan.close();
         await this.load();
         return message;
       });
     },
     names(ids) { return ids.map((id) => this.data.people.find((p) => p.id === id)?.name ?? 'người đã nghỉ').join(', '); },
-    openGroups() {
+    openGroups(role = 'nurse') {
       return this.run(async () => {
-        const { groups } = await api('GET', '/duties/plan' + query({ month: this.data.month }));
-        const list = groups.length ? groups : Array.from({ length: 5 }, () => []);
-        this.groups = list.map((ids, key) => ({ key, ids: [0, 1, 2].map((k) => ids[k] ?? '') }));
+        this.groups = { all: (await this.fetchPlan()).roles, role, list: [], saved: '' };
+        this.fillGroups(role);
         await this.$nextTick();
         this.$refs.groups.showModal();
       });
     },
-    addGroup() { this.groups.push({ key: Math.max(...this.groups.map((g) => g.key)) + 1, ids: ['', '', ''] }); },
+    /** Nhóm đã lưu, chưa có thì nhóm gợi ý từ lịch trực đã xếp. */
+    fillGroups(role) {
+      const { groups, draft } = this.groups.all[role];
+      this.groups.role = role;
+      this.groups.list = (groups.length ? groups : draft).map((ids, i) => ({ key: `${role}${i}`, ids: [0, 1, 2].map((k) => ids[k] ?? '') }));
+      this.groups.kept = this.groupIds();
+    },
+    groupIds() { return JSON.stringify(this.groups.list.map((g) => g.ids.map(String))); },
+    pickRole(role) {
+      if (role === this.groups.role || (this.groupIds() !== this.groups.kept && !confirm('Nhóm đang sửa chưa lưu. Bỏ phần vừa sửa?'))) return;
+      this.errors = [];
+      this.groups.saved = '';
+      this.fillGroups(role);
+    },
+    addGroup() { this.groups.list.push({ key: `moi${Date.now()}`, ids: ['', '', ''] }); },
     saveGroups() {
       return this.run(async () => {
-        const { message } = await api('PUT', '/duties/groups', { groups: this.groups.map((g) => g.ids) });
-        this.$refs.groups.close();
-        return message;
+        const { role, list } = this.groups;
+        this.groups.saved = '';
+        const { message } = await api('PUT', '/duties/groups', { role, groups: list.map((g) => g.ids) });
+        this.groups.all = (await this.fetchPlan()).roles;
+        this.fillGroups(role);
+        this.groups.saved = message;
       });
     },
     removeDuty(id) {

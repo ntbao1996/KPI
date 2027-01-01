@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Tạo lịch trực tự động theo vòng của từng nhóm**
+
+- Trang Lịch trực có nút Tạo tự động: xếp cả tháng cho mọi loại trực đã có nhóm, mỗi loại nối tiếp vòng của mình.
+- Nhóm trực có cho cả 4 loại. Một người được ở nhiều nhóm. Đủ 7 nhóm thì nhóm 1 là thứ Hai, dùng cho bác sĩ và bảo vệ trực theo thứ.
+- Tìm chỗ nối vòng bằng cách so cả chuỗi ngày đã trực, nên đổi ca vài đêm không làm lệch vòng.
+- Ca đã có được giữ. Xếp lại từ đầu chỉ xóa ca từ hôm nay của những loại được xếp.
+- Bảng `duty_group_members` thêm cột `role`; nhóm đã lưu chuyển thành nhóm điều dưỡng. Quay lại: `php artisan migrate:rollback --step=1`, nhóm của 3 loại kia sẽ mất.
+
 **Nhóm trực điều dưỡng, tạo lịch nối tiếp tháng trước**
 - Trang Lịch trực có nút Nhóm trực: lưu các nhóm điều dưỡng xoay vòng, mỗi người một nhóm. Tạo lịch tháng chỉ cần chọn nhóm trực ngày 1.
 - Nút Nối tiếp tháng trước tạo cả tháng một lần: bác sĩ, bảo vệ theo thứ như tháng trước, điều dưỡng tiếp nhóm kế sau.

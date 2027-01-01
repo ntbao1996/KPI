@@ -10,74 +10,83 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Tạo lịch trực cả tháng: bác sĩ, bảo vệ lặp theo thứ trong tuần; điều dưỡng lặp theo vòng từ ngày 1. */
+/** Tạo lịch trực cả tháng. Mỗi loại trực có các nhóm riêng, trực lần lượt, hết thì quay lại nhóm 1. */
 final readonly class TaoLichTrucService
 {
-    /** Các loại trực xếp theo thứ. */
-    public const WEEKLY = ['leader', 'specialist', 'guard'];
-
-    private const WEEKDAYS = [1 => 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
-
     public function __construct(private KhoaThangService $lock) {}
 
     /**
-     * Mẫu điền sẵn: bác sĩ, bảo vệ lấy từ bốn tuần trước tháng này, chưa có thì lấy những ngày đã xếp trong tháng.
-     *
-     * @return array{weekly: array<string, array<int, int|null>>, groups: list<list<int>>, start: int|null, previous: bool} start: nhóm trực ngày 1 để nối tiếp; previous: tháng trước có lịch
+     * @return array{roles: array<string, array{groups: list<list<int>>, start: int|null, draft: list<list<int>>}>, previous: bool}
+     *                                                                                                                              start: nhóm trực ngày 1 nếu nối theo vòng; draft: nhóm gợi ý khi chưa lưu nhóm nào; previous: tháng trước có lịch
      */
-    public function suggest(Carbon $first): array
+    public function plan(Carbon $first): array
     {
-        $working = NhanVien::whereNull('left_on')->orWhereDate('left_on', '>=', $first)->pluck('id')->flip();
         $duties = CaTruc::whereBetween('date', [$first->copy()->subDays(28)->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d')])->orderBy('id')->get();
-        [$past, $now] = $duties->partition(fn ($d) => $d->date < $first->format('Y-m-d'));
-
-        $weekly = [];
-        foreach (self::WEEKLY as $role) {
-            $by = fn (Collection $list) => $list->where('role', $role)->filter(fn ($d) => $working->has($d->employee_id))->groupBy(fn ($d) => Carbon::parse($d->date)->dayOfWeekIso);
-            [$old, $new] = [$by($past), $by($now)];
-            foreach (array_keys(self::WEEKDAYS) as $weekday) {
-                // Người trực nhiều nhất trong thứ đó, để một lần đổi ca không làm lệch mẫu.
-                $list = $old[$weekday] ?? $new[$weekday] ?? collect();
-                $weekly[$role][$weekday] = $list->countBy('employee_id')->sortDesc()->keys()->first();
-            }
+        $previous = $first->copy()->subMonth()->format('Y-m');
+        $roles = [];
+        foreach (NhomTruc::groups() as $role => $groups) {
+            $mine = $duties->where('role', $role);
+            $roles[$role] = ['groups' => $groups, 'start' => $groups ? $this->start($mine, $groups, $first) : null, 'draft' => $groups ? [] : $this->draft($mine, $role)];
         }
-        $groups = NhomTruc::groups();
 
-        return ['weekly' => $weekly, 'groups' => $groups, 'start' => $this->nextGroup($past, $groups, $first), 'previous' => $past->isNotEmpty()];
+        return ['roles' => $roles, 'previous' => $duties->contains(fn ($d) => str_starts_with($d->date, $previous))];
     }
 
-    /** Nhóm trực ngày 1 nếu nối tiếp tháng trước. Ngày cuối có đổi người thì dò lùi đến ngày trực đúng cả nhóm. */
-    private function nextGroup(Collection $past, array $groups, Carbon $first): ?int
+    /**
+     * Nhóm trực ngày 1. Chọn cách xếp vòng khớp nhiều ngày nhất với lịch đã có, nên vài lần đổi ca không làm lệch vòng,
+     * và một người ở nhiều nhóm vẫn nhận ra đúng chỗ. Ưu tiên lịch tháng trước, rồi đến những ngày đã xếp trong tháng.
+     */
+    private function start(Collection $duties, array $groups, Carbon $first): int
     {
         $count = count($groups);
-        $sorted = fn (array $ids) => collect($ids)->sort()->values()->all();
-        $roster = $past->where('role', 'nurse')->groupBy('date')->map(fn ($list) => $sorted($list->pluck('employee_id')->all()));
-        $partial = null;
-        for ($back = 1; $back <= max($count, 7) && $count; $back++) {
-            $ids = $roster[$first->copy()->subDays($back)->format('Y-m-d')] ?? [];
-            foreach ($groups as $i => $group) {
-                if ($ids && $ids === $sorted($group)) {
-                    return ($i + $back) % $count;
+        $groups = array_map(fn ($ids) => collect($ids)->sort()->values()->all(), $groups);
+        [$past, $now] = $duties->partition(fn ($d) => $d->date < $first->format('Y-m-d'));
+        foreach ([$past, $now] as $known) {
+            $scores = array_fill(0, $count, 0.0);
+            foreach ($known->groupBy('date') as $date => $list) {
+                $ids = $list->pluck('employee_id')->sort()->values()->all();
+                $offset = (int) $first->diffInDays(Carbon::parse($date)); // âm với ngày của tháng trước
+                foreach ($groups as $i => $group) {
+                    // Khớp cả nhóm được 2 điểm, khớp một phần 1 điểm; ngày gần hơn nhỉnh hơn một chút để phân định khi bằng điểm.
+                    $match = $ids === $group ? 2 : (array_intersect($ids, $group) ? 1 : 0);
+                    $scores[((($i - $offset) % $count) + $count) % $count] += $match * (1 + 0.01 / (1 + abs($offset)));
                 }
-                if ($partial === null && array_intersect($group, $ids)) {
-                    $partial = ($i + $back) % $count;
-                }
+            }
+            if (max($scores) > 0) {
+                return array_search(max($scores), $scores, true);
             }
         }
 
-        return $partial;
+        // Chưa có lịch nào: đủ 7 nhóm thì nhóm 1 trực thứ Hai, còn lại bắt đầu từ nhóm 1.
+        return $count === 7 ? $first->dayOfWeekIso - 1 : 0;
+    }
+
+    /** Gợi ý nhóm từ lịch đã có. Điều dưỡng: 5 nhóm trống; loại khác: người trực nhiều nhất ở mỗi thứ. */
+    private function draft(Collection $duties, string $role): array
+    {
+        if ($role === 'nurse') {
+            return array_fill(0, 5, []);
+        }
+        $by = $duties->groupBy(fn ($d) => Carbon::parse($d->date)->dayOfWeekIso);
+
+        return array_map(fn ($weekday) => ($by[$weekday] ?? collect())->countBy('employee_id')->sortDesc()->keys()->take(1)->all(), range(1, 7));
     }
 
     /** @param list<list<int|null>> $groups theo thứ tự trong vòng */
-    public function saveGroups(array $groups): int
+    public function saveGroups(string $role, array $groups): int
     {
-        $groups = array_values(array_filter(array_map(fn ($group) => array_values(array_filter($group)), $groups)));
-        $all = array_merge(...$groups ?: [[]]);
-        count($all) === count(array_unique($all)) || $this->fail('Mỗi người chỉ thuộc một nhóm. Có người đang được chọn hai lần.');
-        DB::transaction(function () use ($groups) {
-            NhomTruc::query()->delete();
+        $groups = array_map(fn ($group) => array_values(array_filter($group)), array_values($groups));
+        while ($groups && ! end($groups)) {
+            array_pop($groups);
+        }
+        foreach ($groups as $i => $group) {
+            $group || $this->fail('Nhóm '.($i + 1).' chưa có người. Chọn người hoặc bỏ nhóm này.');
+            count($group) === count(array_unique($group)) || $this->fail('Nhóm '.($i + 1).' có một người ghi hai lần.');
+        }
+        DB::transaction(function () use ($role, $groups) {
+            NhomTruc::where('role', $role)->delete();
             foreach ($groups as $i => $group) {
-                NhomTruc::insert(array_map(fn ($id) => ['group_no' => $i + 1, 'employee_id' => $id], $group));
+                NhomTruc::insert(array_map(fn ($id) => ['role' => $role, 'group_no' => $i + 1, 'employee_id' => $id], $group));
             }
         });
 
@@ -85,61 +94,58 @@ final readonly class TaoLichTrucService
     }
 
     /**
-     * Tạo lịch nối tiếp: bác sĩ, bảo vệ như tháng trước, điều dưỡng tiếp nhóm kế sau nhóm trực cuối tháng trước.
+     * Tạo tự động: mọi loại trực đã có nhóm, mỗi loại nối tiếp vòng của mình.
      *
-     * @return array{added: int, skipped: int}
+     * @param  bool  $previous  chỉ tạo khi tháng trước có lịch để nối
+     * @return array{added: int, skipped: list<string>, missing: list<string>}
      */
-    public function continue(Carbon $first, bool $replace): array
+    public function auto(Carbon $first, bool $replace, bool $previous = false): array
     {
-        $plan = $this->suggest($first);
-        $plan['previous'] || $this->fail('Tháng trước chưa có lịch trực để nối tiếp. Chọn người rồi bấm Tạo lịch.');
-        if ($plan['groups'] && $plan['start'] === null) {
-            $this->fail('Cuối tháng trước không có nhóm điều dưỡng nào trực nên không biết nối từ nhóm nào. Chọn nhóm trực ngày 1 rồi bấm Tạo lịch.');
-        }
-        $plan['groups'] || $this->fail('Chưa có nhóm trực điều dưỡng. Bấm Nhóm trực để tạo nhóm trước.');
+        $plan = $this->plan($first);
+        $previous && ! $plan['previous'] && $this->fail('Tháng trước chưa có lịch trực để nối tiếp. Chọn nhóm trực ngày 1 rồi bấm Tạo lịch.');
+        $missing = array_keys(array_filter($plan['roles'], fn ($r) => ! $r['groups']));
 
-        return $this->create($first, $plan['weekly'], $plan['start'], $replace);
+        return $this->create($first, array_map(fn ($r) => $r['start'], $plan['roles']), $replace) + ['missing' => array_map(fn ($role) => CaTruc::ROLES[$role], $missing)];
     }
 
     /**
-     * @param  array<string, array<int, int|null>>  $weekly  loại trực => thứ => người
-     * @param  int|null  $start  nhóm điều dưỡng trực ngày 1, tính từ 0; null là không xếp điều dưỡng
+     * @param  array<string, int|null>  $starts  loại trực => nhóm trực ngày 1, tính từ 0; null là không xếp loại này
      * @param  bool  $replace  xóa ca đã xếp từ hôm nay trở đi rồi tạo lại; nếu không thì giữ, chỉ điền chỗ trống
-     * @return array{added: int, skipped: int}
+     * @return array{added: int, skipped: list<string>} skipped: ca không xếp được
      */
-    public function create(Carbon $first, array $weekly, ?int $start, bool $replace): array
+    public function create(Carbon $first, array $starts, bool $replace): array
     {
         $last = $first->copy()->endOfMonth()->startOfDay();
         $this->lock->assertOpen($first->format('Y-m-d'));
-        $weekly = array_map(fn ($days) => array_filter($days), array_intersect_key($weekly, array_flip(self::WEEKLY)));
-        $groups = $start === null ? [] : NhomTruc::groups();
-        $start === null || isset($groups[$start]) || $this->fail('Nhóm trực ngày 1 không còn. Tải lại trang rồi chọn lại.');
-        $this->check($weekly, $groups);
+        $groups = NhomTruc::groups();
+        $starts = array_filter($starts, fn ($start) => $start !== null);
+        $starts || $this->fail('Chưa có nhóm trực nào. Bấm Nhóm trực để tạo nhóm trước.');
+        foreach ($starts as $role => $start) {
+            isset($groups[$role][$start]) || $this->fail(CaTruc::ROLES[$role].': nhóm trực ngày 1 không còn. Tải lại trang rồi chọn lại.');
+        }
 
-        return DB::transaction(function () use ($first, $last, $weekly, $groups, $start, $replace) {
+        return DB::transaction(function () use ($first, $last, $starts, $groups, $replace) {
             $range = [$first->format('Y-m-d'), $last->format('Y-m-d')];
             if ($replace) {
-                CaTruc::whereBetween('date', $range)->where('date', '>=', today()->format('Y-m-d'))->delete();
+                // Loại không xếp lần này thì giữ nguyên ca đã có.
+                CaTruc::whereBetween('date', $range)->where('date', '>=', today()->format('Y-m-d'))->whereIn('role', array_keys($starts))->delete();
             }
             $kept = CaTruc::whereBetween('date', $range)->lockForUpdate()->get();
             $filled = $kept->map(fn ($d) => "{$d->date} {$d->role}")->flip();
             $busy = $kept->map(fn ($d) => "{$d->date} {$d->employee_id}")->flip()->all();
-            $people = NhanVien::get(['id', 'hired_on', 'left_on'])->keyBy('id');
-            $rows = [];
-            $skipped = 0;
+            $people = NhanVien::get(['id', 'name', 'hired_on', 'left_on'])->keyBy('id');
+            $rows = $skipped = [];
             for ($day = $first->copy(); $day <= $last; $day->addDay()) {
                 $date = $day->format('Y-m-d');
-                $wanted = array_map(fn ($days) => array_filter([$days[$day->dayOfWeekIso] ?? null]), $weekly);
-                $wanted['nurse'] = $groups ? $groups[($start + $day->day - 1) % count($groups)] : [];
-                foreach ($wanted as $role => $ids) {
+                foreach (array_intersect_key($groups, $starts) as $role => $list) {
                     if ($filled->has("{$date} {$role}")) {
                         continue;
                     }
-                    foreach ($ids as $id) {
+                    foreach ($list[($starts[$role] + $day->day - 1) % count($list)] as $id) {
                         $e = $people[$id];
                         $working = ($e->hired_on === null || $e->hired_on->format('Y-m-d') <= $date) && ($e->left_on === null || $e->left_on->format('Y-m-d') >= $date);
                         if (! $working || isset($busy["{$date} {$id}"])) {
-                            $skipped++;
+                            $skipped[] = $day->format('d/m').' '.CaTruc::ROLES[$role]." {$e->name}";
 
                             continue;
                         }
@@ -154,18 +160,8 @@ final readonly class TaoLichTrucService
         });
     }
 
-    /** Một người không nhận hai loại trực cùng đêm. */
-    private function check(array $weekly, array $groups): void
-    {
-        foreach (self::WEEKDAYS as $weekday => $label) {
-            $ids = array_filter(array_map(fn ($days) => $days[$weekday] ?? null, $weekly));
-            count($ids) === count(array_unique($ids)) || $this->fail("{$label}: một người đang được xếp hai loại trực.");
-        }
-        array_filter([...$weekly, ...$groups]) || $this->fail('Chưa chọn người trực nào.');
-    }
-
     private function fail(string $message): never
     {
-        throw ValidationException::withMessages(['weekly' => $message]);
+        throw ValidationException::withMessages(['groups' => $message]);
     }
 }
