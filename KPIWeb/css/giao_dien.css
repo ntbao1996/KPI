@@ -43,8 +43,7 @@ nav .account button:hover { background: rgb(255 255 255 / .12); }
 }
 
 /* Khung trang */
-main { width: 100%; max-width: 1180px; padding: 24px 24px 56px; }
-main:has(.wide) { max-width: none; }
+main { width: 100%; padding: 24px 24px 56px; }
 h1 { margin: 0 0 16px; font-size: 24px; line-height: 1.3; } h2 { margin: 32px 0 12px; font-size: 17px; }
 .muted { color: var(--soft); font-size: 13px; }
 .busy { position: fixed; right: 24px; bottom: 24px; z-index: 5; margin: 0; padding: 8px 16px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 13px; }
