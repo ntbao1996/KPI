@@ -1,20 +1,41 @@
 function view() {
   const mode = ['map', 'file'].includes(param('mode')) ? param('mode') : 'list';
   return page({
-    f: { q: mode === 'list' ? param('q') : '', show: param('show') }, data: null,
-    mode, m: { group: param('group'), q: mode === 'map' ? param('q') : '' }, map: null, picked: [],
+    f: { q: mode === 'list' ? param('q') : '', dept: param('dept'), show: param('show') }, data: null,
+    mode, m: { group: param('group'), q: mode === 'map' ? param('q') : '' }, map: null, picked: [], chosen: [],
     staff: null, staffPeople: {}, staffFields: [], apiId: '',
-    FIELDS: { name: 'Tên', position: 'Chức vụ', gender: 'Giới tính', birthday: 'Ngày sinh', phone: 'Điện thoại', email: 'Email', job_title: 'Chức danh', department: 'Khoa/phòng' },
+    FIELDS: { name: 'Tên', position: 'Chức vụ', gender: 'Giới tính', birthday: 'Ngày sinh', phone: 'Điện thoại', email: 'Email', job_title: 'Chức danh nghề nghiệp', department: 'Khoa phòng' },
     STATUS: { name: 'Trùng tên, xem có đúng người không', many: 'Có nhiều người cùng tên, hãy chọn', unknown: 'Không có ai cùng tên trên web' },
     HINTS: {
       suggested: 'Cùng họ tên với một nhân viên. Xem có đúng người không rồi mới xác nhận.',
       codes: 'Mã tải từ máy chấm công. Chọn nhân viên dùng mã này, hoặc thêm thành nhân viên mới nếu chưa có trong danh sách.',
       no_code: 'Những người này chưa tính công được vì chưa biết mã trên máy.',
-      external: 'Ghép với nhân viên đang có, thêm thành nhân viên mới, hoặc đánh dấu không chấm công. Người trùng tên hoặc bị khóa không được gợi ý.',
+      external: 'Ghép với nhân viên đang có, thêm thành nhân viên mới, hoặc bấm Bỏ qua nếu không chấm công. Người trùng tên hoặc bị khóa không được gợi ý.',
       linked: 'Chỗ khác nhau chỉ đổi khi bạn chọn; không có gì tự ghi đè.',
       ignored: 'Tài khoản không phải người chấm công, ví dụ tài khoản quản trị hay tài khoản dùng chung.',
     },
-    init() { this.show(this.mode); },
+    init() {
+      // Lọc ngay trên trang. Người bị lọc ra thì bỏ chọn, để không xóa nhầm người không nhìn thấy.
+      this.$watch('f', () => {
+        if (!this.data) return;
+        this.pageNo.list = 1;
+        const ids = this.rows.map((e) => e.id);
+        this.chosen = this.chosen.filter((id) => ids.includes(id));
+        remember('nhan_vien', this.f);
+      });
+      this.show(this.mode);
+    },
+    get rows() {
+      const q = fold(this.f.q.trim());
+      const missing = { no_code: 'code', no_staff_code: 'staff_code', no_schedule: 'has_schedule' }[this.f.show];
+      return this.data.employees.filter((e) => (!q || [e.name, e.code, e.staff_code].some((v) => fold(v).includes(q))) && (!this.f.dept || e.department === this.f.dept) && (!missing || !e[missing]));
+    },
+    /** Khoa phòng đang có người, kèm số người. */
+    get departments() {
+      const counts = {};
+      for (const e of this.data.employees) if (e.department) counts[e.department] = (counts[e.department] ?? 0) + 1;
+      return Object.entries(counts).sort(([a], [b]) => a.localeCompare(b, 'vi'));
+    },
     show(mode) {
       this.mode = mode;
       if (mode === 'file') {
@@ -26,9 +47,22 @@ function view() {
       return mode === 'map' ? this.loadMap(this.m.group) : this.load();
     },
     load() {
+      return this.run(() => this.fetchList());
+    },
+    async fetchList() {
+      this.data = await api('GET', '/employees');
+      this.chosen = [];
+      remember('nhan_vien', this.f);
+    },
+    deleteChosen() {
+      const people = this.data.employees.filter((e) => this.chosen.includes(e.id));
+      const scheduled = people.filter((e) => e.has_schedule).length;
+      const names = people.slice(0, 10).map((e) => `- ${e.name || '(không tên)'}${e.code ? ` (mã ${e.code})` : ''}`).join('\n') + (people.length > 10 ? `\n- và ${people.length - 10} người khác` : '');
+      if (!confirm(`Xóa hẳn ${people.length} nhân viên?\n${names}\n\n${scheduled ? `${scheduled} người có lịch làm việc, lịch cũng bị xóa. ` : ''}Lượt chấm trên máy được giữ. Không lấy lại được trên web.`)) return;
       return this.run(async () => {
-        this.data = await api('GET', '/employees' + query(this.f));
-        remember('nhan_vien', this.f);
+        const { message } = await api('POST', '/employees/delete', { ids: people.map((e) => e.id), with_schedules: scheduled > 0 });
+        await this.fetchList();
+        return message;
       });
     },
 
@@ -42,8 +76,18 @@ function view() {
         const staff = await api('POST', `/employees/${from}`, from === 'import' ? new FormData(this.$refs.staff) : { api_id: this.apiId });
         this.staffPeople = Object.fromEntries(staff.rows.filter((r) => r.status !== 'known').map((r) => [r.staff_code, String(r.employee_id ?? '')]));
         this.staffFields = [];
+        this.pageNo.staff = 1;
         this.staff = { ...staff, from, apiId: this.apiId };
       });
+    },
+    /** Người trong danh sách nạp mà web không có ai cùng tên. */
+    get staffNew() { return (this.staff?.rows ?? []).filter((r) => r.status === 'unknown'); },
+    get staffDiffers() { return (this.staff?.rows ?? []).some((r) => Object.keys(r.differences).length); },
+    get staffTotal() { return (this.staff?.rows ?? []).filter((r) => r.status === 'known').length + Object.values(this.staffPeople).filter(Boolean).length; },
+    get allNew() { return this.staffNew.every((r) => this.staffPeople[r.staff_code] === 'new'); },
+    addAllNew() {
+      const value = this.allNew ? '' : 'new';
+      for (const r of this.staffNew) this.staffPeople[r.staff_code] = value;
     },
     get staffSummary() {
       const count = (status) => this.staff.rows.filter((r) => r.status === status).length;
@@ -55,8 +99,7 @@ function view() {
     saveStaff() {
       const people = Object.fromEntries(Object.entries(this.staffPeople).filter(([, id]) => id));
       const added = Object.values(people).filter((id) => id === 'new').length;
-      const total = this.staff.rows.filter((r) => r.status === 'known').length + Object.keys(people).length;
-      if (!confirm(`Lưu ${total} người${added ? `, trong đó thêm mới ${added}` : ''}?`)) return;
+      if (!confirm(`Lưu ${this.staffTotal} người${added ? `, trong đó thêm mới ${added}` : ''}?`)) return;
       return this.run(async () => {
         const overwrite = {};
         for (const pick of this.staffFields) {
@@ -73,7 +116,7 @@ function view() {
       });
     },
 
-    loadMap(group) { return this.run(() => this.fetchMap(group)); },
+    loadMap(group) { this.pageNo.map = 1; return this.run(() => this.fetchMap(group)); },
     async fetchMap(group) {
       this.map = await api('GET', '/employee-links' + query({ group: group ?? '', q: this.m.q }));
       this.m = { group: this.map.group, q: this.map.q };

@@ -77,7 +77,7 @@ Bấm đúp `sao_luu_mysql.bat`: chọn 1 để sao lưu ngay, 2 để đặt l�
 - Đường dẫn API mới phải nằm trong một nhóm `DaDangNhap` ở `routes/api.php`; `DangNhapTest` báo lỗi nếu quên.
 - Đường dẫn trả dữ liệu theo người phải lọc bằng `app/Services/PhamViXem.php`.
 - Đơn từ: quyền duyệt từng đơn nằm ở `app/Services/DuyetDonService.php`. Tài khoản duyệt đơn phải được gắn với nhân viên, để chặn tự duyệt đơn của mình.
-- Quên mật khẩu: quản trị bấm Đặt lại mật khẩu. Quản trị quên thì bấm đúp `dat_lai_mat_khau.bat`.
+- Quên mật khẩu: quản trị bấm Cấp mật khẩu ở trang Tài khoản. Quản trị quên thì bấm đúp `dat_lai_mat_khau.bat`.
 
 ## Bảo mật
 

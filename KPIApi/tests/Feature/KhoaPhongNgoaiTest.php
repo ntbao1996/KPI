@@ -71,4 +71,34 @@ class KhoaPhongNgoaiTest extends TestCase
         $this->load('/api/employees/import', $rows, ['choices' => json_encode(['people' => ['NV3' => 'new', 'NV4' => 'new', 'NV5' => 'new']])])->assertOk();
         $this->assertSame(['NV1' => 2, 'NV2' => 1, 'NV3' => 2, 'NV4' => 1, 'NV5' => null], NhanVien::orderBy('staff_code')->pluck('department_id', 'staff_code')->all());
     }
+
+    public function test_adds_departments_from_the_other_system(): void
+    {
+        $this->departments(['P1' => 'KHOA DƯỢC', 'P2' => 'Phòng khám 1', 'P3' => 'Phòng khám 2', 'P4' => 'PHÒNG KHÁM 1', 'P5' => str_repeat('a', 121)])->assertOk();
+        $ids = DB::table('external_departments')->pluck('id', 'code');
+        $this->postJson('/api/external-departments/add', ['ids' => []])->assertUnprocessable();
+        $message = $this->postJson('/api/external-departments/add', ['ids' => $ids->values()->all()])->assertOk()->json('message');
+        $this->assertStringContainsString('Đã thêm 2 khoa phòng', $message);
+        $this->assertStringContainsString('Bỏ qua 3 khoa phòng', $message);
+        $this->assertStringContainsString('đã có khoa phòng Khoa Dược', $message);
+        $this->assertSame(4, KhoaPhong::count());
+        $this->assertSame(KhoaPhong::firstWhere('name', 'Phòng khám 2')->id, KhoaPhongNgoai::firstWhere('code', 'P3')->department_id);
+        $this->assertNull(KhoaPhongNgoai::firstWhere('code', 'P1')->department_id);
+        $this->postJson('/api/external-departments/add', ['ids' => [$ids['P3']]])->assertOk(); // đã ghép thì không thêm lần nữa
+        $this->assertSame(4, KhoaPhong::count());
+
+        // Nhân viên mới nhận đúng khoa phòng vừa thêm.
+        $this->load('/api/employees/import', [['manv' => 'NV1', 'hovaten' => 'Người A', 'makhoaphong' => 'P3', 'tenkhoaphong' => 'x']], ['choices' => json_encode(['people' => ['NV1' => 'new']])])->assertOk();
+        $this->assertSame('Phòng khám 2', NhanVien::firstWhere('staff_code', 'NV1')->department->name);
+    }
+
+    public function test_reads_departments_from_a_staff_list(): void
+    {
+        $row = fn ($staff, $code, $name) => ['manv' => $staff, 'hovaten' => "Người {$staff}", 'makhoaphong' => $code, 'tenkhoaphong' => $name];
+        $rows = [$row('1', 'P1', 'Khoa Nội'), $row('2', 'P2', 'Khoa Ngoại'), $row('3', 'P1', 'Khoa Nội')];
+        $this->load('/api/external-departments/import', $rows)->assertOk()->assertJsonPath('message', 'Đã nạp 2 khoa phòng, 2 khoa phòng mới.');
+        $this->assertStringContainsString('khác nhau', $this->load('/api/external-departments/import', [...$rows, $row('4', 'P1', 'Khoa Khác')])->assertUnprocessable()->json('message'));
+        $this->assertSame(['Khoa Ngoại', 'Khoa Nội'], KhoaPhongNgoai::orderBy('code', 'desc')->pluck('name')->all());
+        $this->assertStringNotContainsString('Người', json_encode(DB::table('external_departments')->get(), JSON_UNESCAPED_UNICODE));
+    }
 }

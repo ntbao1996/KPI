@@ -55,6 +55,8 @@ form.grid, form div.grid { display: grid; grid-template-columns: repeat(auto-fil
 form details { margin-top: 16px; }
 form summary { width: fit-content; cursor: pointer; color: var(--blue); font-size: 14px; }
 form details div.grid { margin-top: 12px; }
+form.grid > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+form.grid > div > a { margin-left: 0; }
 form.inline { display: inline-flex; gap: 6px; }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
 input, select, button { height: 36px; font: inherit; border: 1px solid #b9c5cf; border-radius: 6px; }
@@ -94,6 +96,40 @@ td input[type="checkbox"] { margin: 0; vertical-align: middle; }
 .wide thead th { position: sticky; top: 0; z-index: 1; }
 .wide th, .wide td { padding: 8px 10px; font-size: 13px; white-space: nowrap; }
 .wide td.wrap { min-width: 124px; white-space: normal; }
+
+/* Khung danh sách: thanh tìm kiếm và nút nằm liền trên bảng */
+.panel { margin: 0 0 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
+.bar input[type="search"] { width: 260px; }
+.bar select { width: 170px; }
+.bar .end { margin-left: auto; }
+.bar span.end { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel form.row { margin: 0; border-width: 1px 0 0; border-radius: 0; background: var(--blue-tint); }
+.panel .table { border-width: 1px 0 0; border-radius: 0 0 var(--radius) var(--radius); }
+.panel thead th { vertical-align: middle; }
+.panel td:first-child, .panel th:first-child { width: 44px; padding-right: 0; }
+.panel.nopick td:first-child, .panel.nopick th:first-child { width: auto; }
+.panel td a.name { color: var(--ink); font-weight: 600; text-decoration: none; }
+.panel td a.name:hover { color: var(--blue); text-decoration: underline; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12.5px; white-space: nowrap; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin: 0 0 12px; }
+.pair form.row { margin: 0; align-content: start; }
+.pair h2, form.grid h2 { width: 100%; margin: 0; font-size: 15px; }
+form.grid h2 { grid-column: 1 / -1; }
+form.grid h2:not(:first-child) { padding-top: 16px; border-top: 1px solid var(--line); }
+@media (min-width: 1100px) {
+  .panel .table { overflow: visible; }
+  .panel thead th { position: sticky; top: 0; z-index: 1; }
+}
+
+/* Phân trang */
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; color: var(--soft); font-size: 13px; }
+.panel .pager { border-top: 1px solid var(--line); }
+.panel .table:has(+ .pager) { border-radius: 0; }
+.pager label { display: inline-flex; align-items: center; gap: 8px; }
+.pager :is(select, input, button) { height: 32px; font-size: 13px; }
+.pager input { width: 72px; }
+.pager .end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 
 /* Thông báo; trong bảng thì thành nhãn nhỏ */
 .msg { margin: 0 0 12px; padding: 10px 14px; border: 1px solid transparent; border-radius: var(--radius); font-size: 14px; }

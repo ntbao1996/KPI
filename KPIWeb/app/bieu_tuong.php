@@ -9,6 +9,8 @@ return [
     'lich_lam_viec' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M14 14h2M8 17h3M14 17h2',
     'lich_truc' => 'M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z',
     'ngoai_le' => 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4',
+    'khoa_phong' => 'M5 21V4h14v17M3 21h18M12 7v4M10 9h4M9 21v-5h6v5',
+    'chuc_danh' => 'M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3',
     'may_cham_cong' => 'M6 3h12v18H6zM9 6h6v5H9zM9 15h.01M12 15h.01M15 15h.01M9 18h.01M12 18h.01M15 18h.01',
     'tai_khoan' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5',
     'ket_noi_api' => 'M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4',

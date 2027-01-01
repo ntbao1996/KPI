@@ -4,6 +4,48 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Đổi tên Đơn vị thành Chức danh**
+- Danh mục 21 nhóm trong bảng giờ làm việc nay gọi là Chức danh, địa chỉ trang `?page=chuc_danh`. Chỉ đổi tên hiển thị; bảng `work_groups`, đường dẫn `/units` và `DonViController` giữ nguyên.
+- Ô Chức danh cũ ở trang sửa nhân viên (cột `job_title`, lấy từ file nhân sự) đổi thành Chức danh nghề nghiệp để khỏi trùng tên.
+- Cột Nhóm trong file Excel bảng công đổi thành Chức danh.
+- Rà lại phần khoa phòng: 41 khoa phòng, không trùng tên, đã ghép đủ với hệ thống kia, 70 nhân viên đều có khoa phòng.
+
+**Nút có icon và chữ ngắn**
+- Mọi nút chức năng có icon kèm chữ ngắn; rê chuột hiện câu đầy đủ. Tên đổi đáng chú ý: Nạp dữ liệu, Ghép mã, Tải về, File mẫu, Cấp mật khẩu (trước là Đặt lại mật khẩu), Bỏ qua (trước là Không chấm công), Hủy.
+- Dùng lại: gắn `data-icon="ten"` vào nút, icon khai ở `KPIWeb/css/bieu_tuong_nut.css`.
+
+**Phân trang**
+- Mọi bảng danh sách hiện 20 dòng mỗi trang, chọn được 10 đến 500; trình duyệt nhớ lựa chọn và dùng chung cho mọi trang. Danh sách không quá 10 dòng thì ẩn thanh phân trang. Lịch trực tháng và lịch tuần của một người không chia trang.
+- Ô đánh dấu đầu bảng chỉ chọn trang đang xem; dòng đã chọn ở trang khác được giữ.
+- Dùng lại: `phan_trang()` ở `KPIWeb/app/phan_trang.php`, `cut()` ở `js/ham_chung.js`. `/punches` nhận `per_page`, tối đa 500.
+- Sửa lỗi cũ: bảng cảnh báo lúc chốt tháng bị trống khi có hai người trùng tên và cùng cảnh báo.
+
+**Nạp dữ liệu từ HIS và chỉnh giao diện Nhân viên, Khoa phòng**
+- Đã nạp 41 khoa phòng và 70 nhân viên từ API. Sao lưu trước khi nạp: `chamcong_2027-01-01_170147.sql.gz`. Nhân viên mới chưa có mã chấm công, lịch làm việc, đơn vị.
+- Danh sách tìm và lọc ngay khi gõ, không cần dấu. Nhân viên lọc được theo khoa phòng, có cột Lịch làm việc. Dòng bị lọc ra thì tự bỏ chọn.
+- Trang Khoa phòng tách hai tab: Danh sách, Nạp từ API, file. Form nhân viên chia ba phần: cá nhân, công việc, chấm công.
+
+**Thêm nhân viên và khoa phòng từ API**
+- Nhân viên: sau khi tải hoặc nạp file, nút "Thêm mới tất cả" chọn mọi người không trùng tên ai trên web. Vẫn phải bấm Lưu mới ghi.
+- Khoa phòng: chọn khoa phòng bên kia rồi thêm vào danh sách trên web, thêm xong ghép luôn. Trùng tên khoa phòng đang có thì bỏ qua để ghép.
+- API khoa phòng của HIS có lúc trả danh sách nhân viên (70 dòng, 11 khoa phòng), sau đó trả đúng danh mục 41 khoa phòng. Web gộp các dòng trùng cả mã lẫn tên; trùng mã mà khác thông tin thì báo lỗi.
+- Nạp khoa phòng trước, nhân viên sau, để nhân viên mới có khoa phòng. Không đổi cấu trúc CSDL.
+
+**Menu Danh mục: Khoa phòng và Đơn vị**
+- Hai trang mới thay trang "Khoa/phòng và nhóm". Đơn vị là nhóm trong bảng giờ làm việc (bảng `work_groups`). Nhân sự và quản trị thêm, sửa, xóa được; phần ghép với hệ thống khác nằm ở trang Khoa phòng.
+- Không cho trùng tên. Khoa phòng hoặc đơn vị đang có nhân viên, khoa phòng đang ghép với hệ thống khác thì không xóa được.
+- API: `/departments` mới; `/units` chỉ còn đơn vị. Không đổi cấu trúc CSDL.
+
+**Thêm, sửa nhân viên**
+- Trang Nhân viên có nút Thêm nhân viên và Sửa thông tin, cạnh nút Xóa. Thêm và sửa dùng chung một form.
+- Trùng họ tên thì hỏi lại trước khi thêm. Trùng mã nhân viên hoặc mã chấm công của người khác thì không lưu. Mã chấm công chưa biết của ai thì gắn luôn cho người vừa thêm.
+
+**Xóa một hoặc nhiều nhân viên**
+- Trang Nhân viên có ô đánh dấu từng người, ô chọn tất cả và nút xóa. Nhân sự và quản trị dùng được.
+- Lịch làm việc hằng tuần bị xóa cùng nhân viên, hộp xác nhận có nêu số người có lịch. Lượt chấm trên máy được giữ.
+- Không xóa người có đơn từ, lịch trực, ngoại lệ, công đã chốt, tài khoản đăng nhập, hoặc đang chấm ABC cho người khác. Có một người như vậy thì không xóa ai và báo tên kèm lý do.
+- Nhật ký thao tác ghi ai xóa và số id của người bị xóa. Không đổi cấu trúc CSDL.
+
 **API nội bộ hay online**
 - Mỗi API có loại địa chỉ. Online bắt buộc https; nội bộ dùng được http, có cảnh báo. Không tra được tên máy chủ thì thông báo chỉ cách sửa theo từng loại. Đã cân nhắc ô IP máy chủ, người dùng không cần nên bỏ.
 - API trả mã 200 nhưng để token trống thì hiện lời báo của API. Đã lấy được token từ HIS thật; chưa tải danh mục thật.

@@ -1,6 +1,6 @@
 <form class="row" @submit.prevent="run(() => load())">
   <label>Tháng<input type="month" x-model="month" required></label>
-  <button :disabled="busy">Xem</button>
+  <button :disabled="busy" data-icon="tim">Xem</button>
 </form>
 <template x-if="data">
   <div>
@@ -16,10 +16,10 @@
             <td><input x-model="d.note" maxlength="255" :disabled="busy" @change="saveDay(d)" :aria-label="`Ghi chú ngày ${dmy(d.date)}`"></td>
             <td x-text="DUTY[d.duty_type]"></td>
             <td>
-              <template x-for="p in d.duties" :key="p.id"><div><span x-text="p.name"></span> <button type="button" class="alt" :disabled="busy" @click="removeDuty(p.id)" :aria-label="`Xóa ca trực của ${p.name} ngày ${dmy(d.date)}`">Xóa</button></div></template>
+              <template x-for="p in d.duties" :key="p.id"><div><span x-text="p.name"></span> <button type="button" class="alt" :disabled="busy" @click="removeDuty(p.id)" :aria-label="`Xóa ca trực của ${p.name} ngày ${dmy(d.date)}`" data-icon="xoa">Xóa</button></div></template>
               <form class="inline" @submit.prevent="addDuty(d)">
                 <select x-model="d.add" required :aria-label="`Thêm người trực ngày ${dmy(d.date)}`"><option value="">Thêm người…</option><template x-for="p in data.people" :key="p.id"><option :value="p.id" x-text="p.name"></option></template></select>
-                <button :disabled="busy" x-show="d.add">Thêm</button>
+                <button :disabled="busy" x-show="d.add" data-icon="them">Thêm</button>
               </form>
             </td>
           </tr>

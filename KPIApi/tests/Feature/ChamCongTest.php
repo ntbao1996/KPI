@@ -115,6 +115,10 @@ class ChamCongTest extends TestCase
         }
         $this->getJson('/api/punches?from=2024-07-01&to=2024-07-02')->assertOk()->assertJsonPath('total', 2)->assertJsonPath('punches.0.punched_at', '2024-07-02 23:59:59');
         $this->getJson('/api/punches?from=sai&to=2024-13-99')->assertOk();
+        $this->getJson('/api/punches?from=2024-07-01&to=2024-07-02&per_page=1&page=2')->assertOk()->assertJsonPath('last_page', 2)->assertJsonPath('page', 2)->assertJsonCount(1, 'punches');
+        foreach (['0', '-5', 'sai', '999999'] as $size) {
+            $this->getJson("/api/punches?per_page={$size}")->assertOk();
+        }
         $csv = $this->get('/api/punches/export?from=2024-07-01&to=2024-07-02')->assertOk()->streamedContent();
         $this->assertStringStartsWith("\u{FEFF}Ngày", $csv);
         $this->assertStringContainsString("2024-07-02,23:59:59,1,'=1+1,,Cổng", $csv);

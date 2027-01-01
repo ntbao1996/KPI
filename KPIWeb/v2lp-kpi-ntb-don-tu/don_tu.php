@@ -1,12 +1,12 @@
 <p role="group" aria-label="Cách xem">
   <template x-for="[key, label] in views" :key="key">
-    <button type="button" :class="{ alt: view !== key }" :aria-pressed="view === key" :disabled="busy" @click="show(key)" x-text="label"></button>
+    <button type="button" :class="{ alt: view !== key }" :aria-pressed="view === key" :disabled="busy" @click="show(key)" x-text="label" :data-icon="({ mine: 'nguoi', todo: 'cho', all: 'ds' })[key]"></button>
   </template>
 </p>
 <form class="row" x-show="view !== 'todo'" @submit.prevent="reload()">
   <label>Tháng<input type="month" x-model="f.month" required></label>
   <label x-show="view === 'all'">Mã hoặc tên<input x-model="f.q" maxlength="150"></label>
-  <button :disabled="busy">Xem</button>
+  <button :disabled="busy" data-icon="tim">Xem</button>
 </form>
 <template x-if="data">
   <div>
@@ -14,21 +14,22 @@
     <div class="table"><table>
       <thead><tr><th x-show="view !== 'mine'">Nhân viên</th><th>Nội dung</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody>
-        <template x-for="r in data.rows" :key="r.id">
+        <template x-for="r in cut(data.rows, 'list')" :key="r.id">
           <tr>
             <td x-show="view !== 'mine'" x-text="r.name"></td>
             <td><span x-text="r.summary"></span><div class="warn" x-show="r.is_late">Đăng ký sau</div><div class="muted" x-show="r.entered_by" x-text="`Nhập hộ: ${r.entered_by}`"></div></td>
             <td x-text="r.reason"></td>
             <td><span x-text="r.status_text"></span><template x-for="h in r.history" :key="h"><div class="muted" x-text="h"></div></template></td>
             <td>
-              <button type="button" class="alt" :disabled="busy" @click="open(r)">Xem</button>
-              <button type="button" :disabled="busy" x-show="r.actions.includes('approve')" @click="decide(r, 'approve')">Duyệt</button>
+              <button type="button" class="alt" :disabled="busy" @click="open(r)" data-icon="xem">Xem</button>
+              <button type="button" :disabled="busy" x-show="r.actions.includes('approve')" @click="decide(r, 'approve')" data-icon="duyet">Duyệt</button>
             </td>
           </tr>
         </template>
         <tr x-show="!data.rows.length"><td :colspan="view === 'mine' ? 4 : 5" x-text="view === 'todo' ? 'Không có đơn nào chờ bạn duyệt.' : 'Không có đơn nào trong tháng này.'"></td></tr>
       </tbody>
     </table></div>
+<?php phan_trang('data.rows', 'list') ?>
   </div>
 </template>
 <section x-ref="detail">
@@ -45,7 +46,7 @@
       </tbody></table></div>
       <form class="row" x-show="detail.entry.actions.length" @submit.prevent>
         <label>Ghi chú (bắt buộc khi từ chối, hủy)<input x-model="note" maxlength="255"></label>
-        <template x-for="a in detail.entry.actions" :key="a"><button type="button" :class="{ alt: a !== 'approve' }" :disabled="busy" @click="decide(detail.entry, a, note)" x-text="ACTIONS[a]"></button></template>
+        <template x-for="a in detail.entry.actions" :key="a"><button type="button" :class="{ alt: a !== 'approve' }" :disabled="busy" @click="decide(detail.entry, a, note)" x-text="ACTIONS[a]" :data-icon="({ approve: 'duyet', reject: 'tu_choi', withdraw: 'lui', cancel: 'dong' })[a]"></button></template>
       </form>
     </div>
   </template>
@@ -65,7 +66,7 @@
       <template x-if="['overtime', 'punch'].includes(form.kind)"><label><span x-text="form.kind === 'punch' ? 'Giờ thật của lượt thiếu' : 'Từ giờ'"></span><input type="time" x-model="form.from" required></label></template>
       <template x-if="form.kind === 'overtime'"><label>Đến giờ<input type="time" x-model="form.to" required></label></template>
       <label>Lý do<input x-model="form.reason" required maxlength="255"></label>
-      <button :disabled="busy">Gửi đơn</button>
+      <button :disabled="busy" data-icon="gui">Gửi đơn</button>
     </form>
     <p class="muted" x-text="HINTS[form.kind]"></p>
   </div>

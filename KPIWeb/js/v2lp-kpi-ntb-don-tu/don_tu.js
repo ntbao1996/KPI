@@ -25,7 +25,7 @@ function view() {
         .map((s) => ({ key: `${s.type} ${s.date}`, text: `${s.label} ${dmy(s.date)}, còn ${s.earned - s.used} buổi` }));
     },
     show(view) { this.view = view; this.detail = null; return this.reload(); },
-    reload() { return this.run(() => this.load()); },
+    reload() { this.pageNo.list = 1; return this.run(() => this.load()); },
     async load() {
       this.data = await api('GET', '/requests' + query({ view: this.view, ...this.f }));
       this.f = { month: this.data.month, q: this.data.q };

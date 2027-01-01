@@ -1,14 +1,14 @@
 <p role="group" aria-label="Cách xem">
-  <button type="button" :class="{ alt: mode !== 'day' }" :aria-pressed="mode === 'day'" :disabled="busy" @click="show('day')">Theo ngày</button>
-  <button type="button" :class="{ alt: mode !== 'month' }" :aria-pressed="mode === 'month'" :disabled="busy" @click="show('month')">Theo tháng</button>
+  <button type="button" :class="{ alt: mode !== 'day' }" :aria-pressed="mode === 'day'" :disabled="busy" @click="show('day')" data-icon="ds">Theo ngày</button>
+  <button type="button" :class="{ alt: mode !== 'month' }" :aria-pressed="mode === 'month'" :disabled="busy" @click="show('month')" data-icon="lich">Theo tháng</button>
 </p>
 <div x-show="mode === 'day'">
 <form class="row" @submit.prevent="load()">
   <label>Từ ngày<input type="date" x-model="f.from"></label>
   <label>Đến ngày<input type="date" x-model="f.to"></label>
   <label>Mã hoặc tên<input x-model="f.q" maxlength="150"></label>
-  <label>Hiện<select x-model="only"><option value="">Tất cả</option><option value="1">Chỉ ngày có vấn đề</option></select></label>
-  <button :disabled="busy">Xem</button>
+  <label>Hiện<select x-model="only" @change="pageNo.day = 1"><option value="">Tất cả</option><option value="1">Chỉ ngày có vấn đề</option></select></label>
+  <button :disabled="busy" data-icon="tim">Xem</button>
 </form>
 <template x-if="data">
   <div>
@@ -23,7 +23,7 @@
     <div class="table wide"><table>
       <thead><tr><th>Ngày</th><th>Nhân viên</th><th>Giờ theo lịch</th><th>Lượt chấm</th><th>Trễ, sớm</th><th>Trực, làm thêm</th><th class="num">Giờ công</th><th>Cần xem</th></tr></thead>
       <tbody>
-        <template x-for="r in rows" :key="`${r.employee_id}-${r.date}`">
+        <template x-for="r in cut(rows, 'day')" :key="`${r.employee_id}-${r.date}`">
           <tr>
             <td x-text="`${weekday(r.date)} ${dmy(r.date)}`"></td><td><div x-text="r.name"></div><div class="muted" x-text="`Mã ${r.code}`"></div></td>
             <td><template x-for="s in parts(r)" :key="s.key"><div><span x-text="`${s.name} ${s.from}–${s.to}`"></span> <span :class="bad(s.status) ? 'error' : 'muted'" x-show="s.label" x-text="s.label"></span></div></template></td>
@@ -37,6 +37,7 @@
         <tr x-show="!rows.length"><td colspan="8">Không có dữ liệu phù hợp.</td></tr>
       </tbody>
     </table></div>
+<?php phan_trang('rows', 'day') ?>
   </div>
 </template>
 </div>
@@ -44,14 +45,14 @@
 <form class="row" @submit.prevent="loadMonth()">
   <label>Tháng<input type="month" x-model="m.month" required></label>
   <label>Mã hoặc tên<input x-model="m.q" maxlength="150"></label>
-  <button :disabled="busy">Xem</button>
+  <button :disabled="busy" data-icon="tim">Xem</button>
 </form>
 <template x-if="monthly">
   <div>
     <p class="msg ok" x-show="monthly.closing" x-text="monthly.closing && `Tháng ${my(monthly.month)} đã chốt lần ${monthly.closing.version} lúc ${monthly.closing.at.slice(11)} ${dmy(monthly.closing.at)}, người chốt: ${monthly.closing.by}. Sửa lịch hay đơn sau đó không làm đổi số liệu này.`"></p>
     <p x-show="can('hr')">
-      <button type="button" class="alt" :disabled="busy" @click="openCheck()" x-text="monthly.closing ? 'Lịch sử chốt' : 'Kiểm tra trước khi chốt'"></button>
-      <button type="button" class="alt" @click="exportExcel()" x-text="monthly.closing ? 'Xuất Excel' : 'Xuất Excel (tạm tính)'"></button>
+      <button type="button" class="alt" :disabled="busy" @click="openCheck()" x-text="monthly.closing ? 'Lịch sử' : 'Kiểm tra'" :data-icon="monthly.closing ? 'lich_su' : 'chon'" :title="monthly.closing ? 'Lịch sử chốt tháng' : 'Kiểm tra trước khi chốt tháng'"></button>
+      <button type="button" class="alt" @click="exportExcel()" data-icon="xuat" :title="monthly.closing ? 'Xuất số liệu đã chốt' : 'Số liệu tạm tính, tháng chưa chốt'">Xuất Excel</button>
     </p>
     <template x-if="check">
       <section>
@@ -61,18 +62,19 @@
           <p class="msg ok" x-show="!check.blocking.length">Không còn gì cản việc chốt tháng.</p>
           <details x-show="check.warnings.length" open>
             <summary x-text="`${check.warnings.length} người cần xem lại. Vẫn chốt được, nhưng số liệu sẽ giữ nguyên như hiện tại.`"></summary>
-            <div class="table"><table><tbody><template x-for="w in check.warnings" :key="w.name + w.text"><tr><td x-text="w.name"></td><td class="wrap" x-text="w.text"></td></tr></template></tbody></table></div>
+            <div class="table"><table><tbody><template x-for="(w, i) in cut((check?.warnings ?? []), 'check')" :key="i"><tr><td x-text="w.name"></td><td class="wrap" x-text="w.text"></td></tr></template></tbody></table></div>
+<?php phan_trang('(check?.warnings ?? [])', 'check') ?>
           </details>
           <form class="row" x-show="!check.blocking.length" @submit.prevent="closeMonth()">
             <label>Ghi chú<input x-model="note" maxlength="255"></label>
             <label>Đã xem các mục trên<input type="checkbox" x-model="sure" required></label>
-            <button :disabled="busy || !sure" x-text="`Chốt tháng ${my(check.month)}`"></button>
+            <button :disabled="busy || !sure" data-icon="khoa">Chốt tháng</button>
           </form>
         </div></template>
         <template x-if="check.closed && can('admin')">
           <form class="row" @submit.prevent="reopen()">
             <label>Lý do mở lại<input x-model="reason" required maxlength="255"></label>
-            <button class="alt" :disabled="busy">Mở lại tháng</button>
+            <button class="alt" :disabled="busy" data-icon="mo" title="Mở lại tháng đã chốt">Mở lại</button>
           </form>
         </template>
         <p class="muted" x-show="check.closed && !can('admin')">Cần sửa thì nhờ quản trị mở lại tháng.</p>
@@ -89,10 +91,10 @@
     <div class="table wide"><table>
       <thead><tr><th>Mã</th><th>Tên</th><th class="num">Mức chuẩn</th><th class="num">Tổng giờ</th><th class="num">Vượt mức</th><th class="num">Thiếu</th><th class="num">Làm thêm<br>ngoài lịch</th><th class="num">Làm thêm<br>ngày lễ</th><th>Ca trực</th><th class="num">Lỗi nhẹ</th><th class="num">Lỗi trên<br>5 phút</th><th class="num">Điểm trừ<br>gợi ý</th><th>Cần xử lý</th></tr></thead>
       <tbody>
-        <template x-for="r in monthly.rows" :key="r.employee_id">
+        <template x-for="r in cut(monthly.rows, 'month')" :key="r.employee_id">
           <tr>
             <td x-text="r.code"></td>
-            <td><button type="button" class="link" :disabled="busy" @click="open(r)" x-text="r.name"></button></td>
+            <td><button type="button" class="link" :disabled="busy" @click="open(r)" x-text="r.name" data-icon="xem" title="Xem cách tính"></button></td>
             <td class="num" x-text="h(r.standard)"></td><td class="num" x-text="h(r.total)"></td><td class="num" x-text="h(r.excess)"></td><td class="num" x-text="h(r.shortage_left)"></td>
             <td class="num" x-text="h(r.outside_left)"></td><td class="num" x-text="h(r.holiday_overtime)"></td><td x-text="duties(r)"></td>
             <td class="num" x-text="r.light"></td><td class="num" x-text="r.heavy"></td><td class="num" x-text="r.points ?? '…'"></td>
@@ -102,6 +104,7 @@
         <tr x-show="!monthly.rows.length"><td colspan="13">Không có nhân viên phù hợp.</td></tr>
       </tbody>
     </table></div>
+<?php phan_trang('monthly.rows', 'month') ?>
     <section x-ref="detail">
       <template x-if="detail">
         <div>

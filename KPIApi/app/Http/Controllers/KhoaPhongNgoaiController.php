@@ -41,9 +41,17 @@ class KhoaPhongNgoaiController extends Controller
         }
     }
 
+    public function add(Request $request): JsonResponse
+    {
+        $ids = $request->validate(['ids' => 'required|array|max:1000', 'ids.*' => 'integer|distinct'], ['ids.required' => 'Chưa chọn khoa phòng nào.'], ['ids' => 'khoa phòng', 'ids.*' => 'khoa phòng'])['ids'];
+        $result = $this->service->add($ids);
+
+        return response()->json(['message' => "Đã thêm {$result['added']} khoa phòng và ghép luôn.".($result['skipped'] ? ' Bỏ qua '.count($result['skipped']).' khoa phòng: '.implode('; ', $result['skipped']).'.' : '')]);
+    }
+
     public function update(Request $request): JsonResponse
     {
-        $links = $request->validate(['links' => 'required|array|max:1000', 'links.*' => 'nullable|integer'], [], ['links' => 'danh sách ghép', 'links.*' => 'khoa/phòng'])['links'];
+        $links = $request->validate(['links' => 'required|array|max:1000', 'links.*' => 'nullable|integer'], [], ['links' => 'danh sách ghép', 'links.*' => 'khoa phòng'])['links'];
 
         return response()->json(['message' => "Đã lưu, thay đổi {$this->service->link($links)} khoa phòng."]);
     }

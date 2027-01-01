@@ -16,7 +16,7 @@ function view() {
       this.title = mode === 'month' ? 'Bảng công theo tháng' : '';
       return mode === 'month' ? this.loadMonth() : this.load();
     },
-    loadMonth() { return this.run(() => this.fetchMonth()); },
+    loadMonth() { this.pageNo.month = 1; return this.run(() => this.fetchMonth()); },
     async fetchMonth() {
       this.monthly = await api('GET', '/timesheets/monthly' + query(this.m));
       this.m = { month: this.monthly.month, q: this.monthly.q };
@@ -53,6 +53,7 @@ function view() {
       });
     },
     load() {
+      this.pageNo.day = 1;
       return this.run(async () => {
         this.data = await api('GET', '/timesheets' + query(this.f));
         this.f = { from: this.data.from, to: this.data.to, q: this.data.q };

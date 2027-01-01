@@ -14,7 +14,7 @@ class LuotChamController extends Controller
     {
         [$from, $to, $q] = $this->filters($request);
 
-        $page = $this->query($from, $to, $q)->paginate(100);
+        $page = $this->query($from, $to, $q)->paginate(min(max($request->integer('per_page', 20), 1), 500));
 
         return response()->json([
             'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d'), 'q' => $q,

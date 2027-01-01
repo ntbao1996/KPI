@@ -2,11 +2,13 @@
 
 // Khung chung. Mỗi trang gồm v2lp-kpi-ntb/<trang>.php (giao diện) và js/v2lp-kpi-ntb/<trang>.js (xử lý).
 $ini = require __DIR__.'/app/cau_hinh.php';
+require __DIR__.'/app/phan_trang.php';
 $pages = [
     'luot_cham' => 'Dữ liệu chấm công',
     'nhan_vien' => 'Nhân viên',
     'sua_nhan_vien' => 'Sửa nhân viên',
-    'don_vi' => 'Khoa/phòng và nhóm',
+    'khoa_phong' => 'Khoa phòng',
+    'chuc_danh' => 'Chức danh',
     'lich_lam_viec' => 'Lịch làm việc',
     'lich_nhan_vien' => 'Lịch của nhân viên',
     'may_cham_cong' => 'Máy chấm công',
@@ -19,14 +21,17 @@ $pages = [
     'ket_noi_api' => 'Kết nối API',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
-$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api'];
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api', 'khoa_phong' => 'v2lp-kpi-ntb-danh-muc', 'chuc_danh' => 'v2lp-kpi-ntb-danh-muc'];
+// Hai trang giống nhau thì dùng chung một file.
+$files = ['khoa_phong' => 'danh_muc', 'chuc_danh' => 'danh_muc'];
 $menu = [
     'Chấm công' => ['bang_cong' => 'Bảng công', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
     'Nhân sự' => ['nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ'],
+    'Danh mục' => ['khoa_phong' => 'Khoa phòng', 'chuc_danh' => 'Chức danh'],
     'Hệ thống' => ['may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản', 'ket_noi_api' => 'Kết nối API'],
 ];
 // Trang con thì sáng mục cha.
-$parents = ['sua_nhan_vien' => 'nhan_vien', 'don_vi' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
+$parents = ['sua_nhan_vien' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
 // Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
 $needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin'];
 
@@ -49,6 +54,7 @@ header('Cache-Control: no-cache');
 header_remove('X-Powered-By');
 
 $folder = $folders[$page] ?? 'v2lp-kpi-ntb';
+$file = $files[$page] ?? $page;
 // Thêm giờ sửa file để trình duyệt không dùng bản cũ.
 $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
 ?>
@@ -60,8 +66,9 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <meta name="api-url" content="<?= htmlspecialchars($ini['api_url']) ?>">
   <title><?= $pages[$page] ?> - Chấm công</title>
   <link rel="stylesheet" href="<?= $asset('css/giao_dien.css') ?>">
+  <link rel="stylesheet" href="<?= $asset('css/bieu_tuong_nut.css') ?>">
   <script src="<?= $asset('js/ham_chung.js') ?>"></script>
-  <script src="<?= $asset("js/{$folder}/{$page}.js") ?>"></script>
+  <script src="<?= $asset("js/{$folder}/{$file}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
 <body x-data="session()"<?= $page === 'dang_nhap' ? ' class="guest" :class="{ guest: !account }"' : '' ?>>
@@ -82,7 +89,7 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
     <p class="msg ok" x-show="ok" x-text="ok" x-cloak role="status"></p>
     <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
     <p class="busy" x-show="busy" x-cloak role="status">Đang xử lý…</p>
-<?php require __DIR__."/{$folder}/{$page}.php"; ?>
+<?php require __DIR__."/{$folder}/{$file}.php"; ?>
   </main>
 </body>
 </html>

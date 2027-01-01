@@ -8,6 +8,7 @@ use App\Models\NhanVien;
 use App\NhanSu\DocKhoaPhong;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /** Ghép khoa phòng của hệ thống khác với khoa/phòng trên web. Chỉ gợi ý; không đổi khoa/phòng của nhân viên. */
@@ -40,6 +41,37 @@ final class KhoaPhongNgoaiService
                 'gone' => $d->getRawOriginal('seen_at') !== $lastSeen,
             ];
         })->sortBy(fn ($d) => $d['department_id'] ? 0 : ($d['suggested_id'] ? 1 : 2))->values();
+    }
+
+    /**
+     * Thêm khoa phòng bên kia vào danh sách trên web và ghép luôn. Trùng tên khoa phòng đang có thì bỏ qua để ghép.
+     *
+     * @param  list<int>  $ids
+     * @return array{added: int, skipped: list<string>}
+     */
+    public function add(array $ids): array
+    {
+        return DB::transaction(function () use ($ids) {
+            // So không dấu, không phân biệt hoa thường như MySQL.
+            $key = fn (string $name) => Str::lower(Str::ascii(Str::squish($name)));
+            $taken = KhoaPhong::pluck('name')->mapWithKeys(fn ($name) => [$key($name) => $name])->all();
+            [$added, $skipped] = [0, []];
+            foreach (KhoaPhongNgoai::whereKey($ids)->whereNull('department_id')->orderBy('name')->lockForUpdate()->get() as $row) {
+                $name = Str::squish($row->name);
+                $same = $taken[$key($name)] ?? null;
+                if ($same !== null || mb_strlen($name) > 120) {
+                    $skipped[] = "{$name}: ".($same !== null ? "đã có khoa phòng {$same}, hãy ghép thay vì thêm" : 'tên dài quá 120 ký tự');
+
+                    continue;
+                }
+                $row->department_id = KhoaPhong::create(['name' => $name])->id;
+                $row->save();
+                $taken[$key($name)] = $name;
+                $added++;
+            }
+
+            return ['added' => $added, 'skipped' => $skipped];
+        });
     }
 
     /** @param  array<int, ?int>  $links  id khoa phòng bên kia => id khoa/phòng trên web, null là bỏ ghép */

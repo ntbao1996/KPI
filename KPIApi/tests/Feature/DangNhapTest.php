@@ -85,7 +85,7 @@ class DangNhapTest extends TestCase
 
     public function test_allowed_roles_get_in(): void
     {
-        foreach (['hr' => ['punches', 'employees', 'units', 'schedules', 'calendar', 'exemptions', 'timesheets'], 'admin' => ['punches', 'devices', 'accounts']] as $role => $paths) {
+        foreach (['hr' => ['punches', 'employees', 'departments', 'units', 'schedules', 'calendar', 'exemptions', 'timesheets'], 'admin' => ['punches', 'devices', 'accounts']] as $role => $paths) {
             $this->signIn($this->account($role));
             foreach ($paths as $path) {
                 $this->getJson("/api/{$path}")->assertOk();

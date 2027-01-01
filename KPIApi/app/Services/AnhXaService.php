@@ -174,22 +174,52 @@ final class AnhXaService
         return User::unlinkedExternal()->whereNull('username')->whereNull('code')->when($ids === null, fn ($q) => $q->where('ignored', false), fn ($q) => $q->whereKey($ids))->delete();
     }
 
-    /** Xóa nhân viên thêm nhầm, chưa có dữ liệu nào. Mã và người đã ghép trở lại nhóm chưa biết của ai. */
-    public function deleteEmployee(NhanVien $employee): void
+    /**
+     * Xóa nhân viên, hoặc xóa hết hoặc không xóa ai. Mã và người đã ghép trở lại nhóm chưa biết của ai, lượt chấm giữ nguyên.
+     *
+     * @param  list<int>  $ids
+     * @param  bool  $schedules  xóa cả lịch làm việc; nếu không thì người có lịch bị từ chối
+     */
+    public function deleteEmployees(array $ids, bool $schedules): int
     {
-        $used = collect(['schedules', 'duties', 'exemptions', 'requests', 'month_results'])->contains(fn ($table) => DB::table($table)->where('employee_id', $employee->id)->exists())
-            || NhanVien::where('evaluator_id', $employee->id)->exists();
-        if ($used || $employee->account?->username !== null) {
-            $this->fail("{$employee->name} đã có ".($used ? 'lịch, đơn hoặc dữ liệu khác' : 'tài khoản đăng nhập').' nên không xóa được. Nếu đã nghỉ, điền ngày làm cuối cùng.');
-        }
-        DB::transaction(function () use ($employee) {
-            if ($account = $employee->account) {
-                $account->detach(User::DEVICE);
-                $account->detach(User::EXTERNAL);
-                $account->delete();
+        return DB::transaction(function () use ($ids, $schedules) {
+            $employees = NhanVien::whereKey($ids)->lockForUpdate()->get();
+            $employees->count() === count($ids) || $this->fail('Có nhân viên không còn trong danh sách. Tải lại trang rồi thử lại.');
+            $reasons = $this->reasonsToKeep($employees, $schedules);
+            if ($reasons) {
+                $shown = implode('; ', array_slice($reasons, 0, 10)).(count($reasons) > 10 ? '; và '.(count($reasons) - 10).' người khác' : '');
+                $this->fail("Chưa xóa ai, vì có người không xóa được: {$shown}. Bỏ chọn những người này; nếu đã nghỉ, điền ngày làm cuối cùng ở trang Sửa.");
             }
-            $employee->delete();
+            DB::table('schedules')->whereIn('employee_id', $ids)->delete();
+            NhanVien::whereKey($ids)->update(['evaluator_id' => null]); // người được xóa có thể chấm cho nhau
+            foreach ($employees as $employee) {
+                if ($account = $employee->account) {
+                    $account->detach(User::DEVICE);
+                    $account->detach(User::EXTERNAL);
+                    $account->delete();
+                }
+                $employee->delete();
+            }
+
+            return $employees->count();
         });
+    }
+
+    /** @return list<string> tên kèm lý do, chỉ những người phải giữ lại */
+    private function reasonsToKeep(Collection $employees, bool $schedules): array
+    {
+        $ids = $employees->modelKeys();
+        $tables = ['requests' => 'có đơn từ', 'month_results' => 'có công đã chốt', 'duties' => 'có lịch trực', 'exemptions' => 'có ngoại lệ'] + ($schedules ? [] : ['schedules' => 'có lịch làm việc']);
+        $used = array_map(fn ($table) => DB::table($table)->whereIn('employee_id', $ids)->distinct()->pluck('employee_id')->flip(), array_combine(array_keys($tables), array_keys($tables)));
+        $evaluating = NhanVien::whereIn('evaluator_id', $ids)->whereKeyNot($ids)->pluck('evaluator_id')->countBy();
+
+        return $employees->map(function (NhanVien $e) use ($tables, $used, $evaluating) {
+            $why = array_values(array_filter($tables, fn ($table) => $used[$table]->has($e->id), ARRAY_FILTER_USE_KEY));
+            $e->account?->username === null || $why[] = 'có tài khoản đăng nhập';
+            $evaluating->has($e->id) && $why[] = "đang chấm ABC cho {$evaluating[$e->id]} người khác";
+
+            return $why ? "{$e->name} (".implode(', ', $why).')' : null;
+        })->filter()->values()->all();
     }
 
     /** @return array<string, array{ours: ?string, theirs: string}> chỗ hai bên khác nhau; bên kia trống thì không tính */

@@ -79,7 +79,7 @@ class KetNoiApiController extends Controller
 
     private function describeDepartments(DocKhoaPhong $departments): string
     {
-        return 'Nhận được '.count($departments->departments).' khoa phòng.'.($departments->skipped ? " {$departments->skipped} dòng thiếu mã hoặc tên sẽ bị bỏ qua." : '').' Chưa lưu gì.';
+        return 'Nhận được '.count($departments->departments).' khoa phòng.'.($departments->repeated ? " Đã gộp {$departments->repeated} dòng trùng khoa phòng." : '').($departments->skipped ? " {$departments->skipped} dòng thiếu mã hoặc tên sẽ bị bỏ qua." : '').' Chưa lưu gì.';
     }
 
     private function save(Request $request, KetNoiApi $endpoint): JsonResponse

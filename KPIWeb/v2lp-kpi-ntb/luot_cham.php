@@ -2,12 +2,12 @@
   <label>Từ ngày<input type="date" x-model="f.from"></label>
   <label>Đến ngày<input type="date" x-model="f.to"></label>
   <label>Mã hoặc tên<input x-model="f.q"></label>
-  <button>Xem</button>
-  <button type="button" class="alt" @click="exportCsv()">Xuất CSV</button>
+  <button data-icon="tim">Xem</button>
+  <button type="button" class="alt" @click="exportCsv()" data-icon="xuat">Xuất CSV</button>
 </form>
 <template x-if="data">
   <div>
-    <p class="muted" x-text="`${data.total} lượt chấm công`"></p>
+    <p class="muted" x-text="`${data.total.toLocaleString('vi')} lượt chấm công`"></p>
     <div class="table"><table>
       <thead><tr><th>Ngày</th><th>Giờ</th><th>Mã</th><th>Tên</th><th>Phòng ban</th><th>Máy</th><th>Mã vào/ra</th><th>Mã xác thực</th></tr></thead>
       <tbody>
@@ -17,10 +17,6 @@
         <tr x-show="!data.punches.length"><td colspan="8">Chưa có dữ liệu trong khoảng này. Vào mục Máy chấm công để tải.</td></tr>
       </tbody>
     </table></div>
-    <p x-show="data.last_page > 1">
-      <button class="alt" :disabled="data.page <= 1" @click="load(data.page - 1)">Trang trước</button>
-      <span x-text="`Trang ${data.page}/${data.last_page}`"></span>
-      <button class="alt" :disabled="data.page >= data.last_page" @click="load(data.page + 1)">Trang sau</button>
-    </p>
+<?php phan_trang_may_chu('data.total', 'data.page', 'load(N)') ?>
   </div>
 </template>

@@ -17,6 +17,7 @@ use DomainException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,7 @@ class NhanVienController extends Controller
         $q = $request->string('q')->trim()->value();
         $show = $request->string('show')->value();
 
-        $employees = NhanVien::with(['department', 'workGroup', 'evaluator'])
+        $employees = NhanVien::with(['department', 'workGroup', 'evaluator'])->withExists('schedules')
             ->when($q !== '', fn ($b) => $b->matching($q))
             ->when($show === 'no_code', fn ($b) => $b->whereRelation('account', 'code', null))
             ->when($show === 'no_staff_code', fn ($b) => $b->whereNull('staff_code'))
@@ -47,7 +48,7 @@ class NhanVienController extends Controller
             'employees' => $employees->map(fn (NhanVien $e) => [
                 'id' => $e->id, 'staff_code' => $e->staff_code, 'code' => $e->code, 'job_title' => $e->job_title, 'name' => $e->name, 'left_on' => $e->left_on?->format('Y-m-d'),
                 'department' => $e->department?->name, 'group' => $e->workGroup?->name,
-                'daily_punches' => $e->dailyPunches(), 'evaluator' => $e->evaluator?->name,
+                'daily_punches' => $e->dailyPunches(), 'evaluator' => $e->evaluator?->name, 'has_schedule' => (bool) $e->schedules_exists,
             ]),
             'unknown_codes' => $this->unknownCodes(),
             'apis' => KetNoiApi::choices('staff'),
@@ -56,15 +57,40 @@ class NhanVienController extends Controller
 
     public function show(NhanVien $employee): JsonResponse
     {
-        return response()->json([
-            'employee' => $employee->append('code')->setVisible(['id', ...self::FIELDS]),
+        return response()->json(['employee' => $employee->append('code')->setVisible(['id', ...self::FIELDS])] + $this->options($employee));
+    }
+
+    /** Form trống và các danh sách để chọn khi thêm nhân viên. */
+    public function create(): JsonResponse
+    {
+        return response()->json(['employee' => array_fill_keys(self::FIELDS, null)] + $this->options(new NhanVien));
+    }
+
+    private function options(NhanVien $employee): array
+    {
+        return [
             'departments' => KhoaPhong::orderBy('name')->get(['id', 'name']),
             'groups' => NhomLich::orderBy('name')->get(['id', 'name']),
-            'people' => NhanVien::whereKeyNot($employee->id)->orderBy('name')->get(['id', 'name']),
-        ]);
+            'people' => NhanVien::where('id', '<>', $employee->id ?? 0)->orderBy('name')->get(['id', 'name']),
+        ];
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $employee = new NhanVien;
+        $this->save($request, $employee);
+
+        return response()->json(['id' => $employee->id, 'message' => "Đã thêm {$employee->name}. Xếp lịch làm việc để tính được công."], 201);
     }
 
     public function update(Request $request, NhanVien $employee): JsonResponse
+    {
+        $this->save($request, $employee);
+
+        return response()->json(['message' => "Đã lưu {$employee->name}."]);
+    }
+
+    private function save(Request $request, NhanVien $employee): void
     {
         $data = $request->validate([
             'name' => 'required|string|max:150',
@@ -87,13 +113,11 @@ class NhanVienController extends Controller
         ], ['staff_code.unique' => 'Mã nhân viên này đã có người dùng.', 'phone.regex' => 'Số điện thoại phải bắt đầu bằng 0 và có 10 hoặc 11 số.']);
         try {
             DB::transaction(function () use ($employee, $data) {
-                $employee->update($data + ['code' => null]);
+                $employee->fill($data + ['code' => null])->save();
             });
         } catch (DomainException $e) {
             throw ValidationException::withMessages(['code' => $e->getMessage()]);
         }
-
-        return response()->json(['message' => "Đã lưu {$employee->name}."]);
     }
 
     public function template(FileMau $template): BinaryFileResponse
@@ -141,9 +165,19 @@ class NhanVienController extends Controller
 
     public function destroy(NhanVien $employee, AnhXaService $links): JsonResponse
     {
-        $links->deleteEmployee($employee);
+        $links->deleteEmployees([$employee->id], false);
 
         return response()->json(['message' => "Đã xóa {$employee->name}."]);
+    }
+
+    /** Xóa một hoặc nhiều người chọn ở danh sách. */
+    public function destroyMany(Request $request, AnhXaService $links): JsonResponse
+    {
+        $data = $request->validate(['ids' => 'required|array|max:1000', 'ids.*' => 'integer|distinct', 'with_schedules' => 'boolean'], ['ids.required' => 'Chưa chọn nhân viên nào.'], ['ids' => 'nhân viên', 'ids.*' => 'nhân viên']);
+        $count = $links->deleteEmployees(array_map(intval(...), $data['ids']), $request->boolean('with_schedules'));
+        Log::channel('thao_tac')->info('Xóa nhân viên', ['user' => $request->user()->username, 'ids' => array_values($data['ids'])]);
+
+        return response()->json(['message' => "Đã xóa {$count} nhân viên."]);
     }
 
     /** Mã có lượt chấm nhưng chưa gắn với ai trong danh sách nhân sự. */

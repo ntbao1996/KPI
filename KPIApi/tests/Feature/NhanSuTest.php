@@ -234,10 +234,10 @@ class NhanSuTest extends TestCase
         $this->import();
         $group = NhomLich::firstWhere('name', 'BS');
         $this->getJson('/api/units')->assertOk();
-        $this->putJson('/api/units', ['groups' => [$group->id => '2']])->assertOk();
+        $this->putJson("/api/units/{$group->id}", ['name' => 'BS', 'punches_per_day' => '2'])->assertOk();
         $this->assertSame(2, $this->person(1)->dailyPunches());
-        $this->putJson('/api/units', ['groups' => [$group->id => '3']])->assertUnprocessable();
-        $this->putJson('/api/units', ['groups' => [$group->id => '']])->assertOk();
+        $this->putJson("/api/units/{$group->id}", ['name' => 'BS', 'punches_per_day' => '3'])->assertUnprocessable();
+        $this->putJson("/api/units/{$group->id}", ['name' => 'BS', 'punches_per_day' => ''])->assertOk();
         $this->assertSame(4, $this->person(1)->dailyPunches());
     }
 

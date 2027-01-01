@@ -26,7 +26,7 @@ final class TaiTuApi
 
     public function departments(KetNoiApi $api): DocKhoaPhong
     {
-        return $this->list($api, DocKhoaPhong::class, fn ($d) => count($d->departments));
+        return $this->list($api, DocKhoaPhong::class, fn ($d) => count($d->departments) + $d->repeated);
     }
 
     /** Thử lấy token, không trả token ra ngoài. */

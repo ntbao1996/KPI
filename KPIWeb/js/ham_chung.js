@@ -38,10 +38,22 @@ async function api(method, path, body) {
   return data;
 }
 
+/** Số dòng mỗi trang, trình duyệt nhớ lựa chọn gần nhất. */
+const PAGE_SIZES = [10, 20, 50, 100, 200, 500];
+const SIZE_KEY = 'so_dong';
+function keptPageSize() {
+  try {
+    const size = +localStorage.getItem(SIZE_KEY);
+    return PAGE_SIZES.includes(size) ? size : 20;
+  } catch {
+    return 20;
+  }
+}
+
 /** Ghép phần chung của mọi trang: thông báo, trạng thái đang xử lý. */
 function page(own) {
   return Object.assign(own, {
-    title: '', ok: '', errors: [], busy: false,
+    title: '', ok: '', errors: [], busy: false, PAGE_SIZES, pageSize: keptPageSize(), pageNo: {},
     async run(work) {
       if (this.busy) return;
       this.busy = true;
@@ -56,6 +68,27 @@ function page(own) {
       }
       this.busy = false;
     },
+    lastPage(total) { return Math.max(1, Math.ceil(total / this.pageSize)); },
+    /** Trang đang xem của bảng; danh sách ngắn lại thì lùi về trang cuối. */
+    pageAt(key, total) { return Math.min(this.pageNo[key] ?? 1, this.lastPage(total)); },
+    goPage(key, n) { this.pageNo[key] = n; },
+    /** Các dòng của trang đang xem. */
+    cut(list, key) {
+      const from = (this.pageAt(key, list.length) - 1) * this.pageSize;
+      return list.slice(from, from + this.pageSize);
+    },
+    /** Đổi số dòng mỗi trang cho mọi bảng. Trang tải từng phần từ máy chủ thì tự tải lại trong resized(). */
+    resize(size) {
+      this.pageSize = size;
+      this.pageNo = {};
+      try {
+        localStorage.setItem(SIZE_KEY, size);
+      } catch {}
+      this.resized?.();
+    },
+    /** Ô đánh dấu ở đầu bảng: chọn hoặc bỏ chọn các dòng của trang đang xem. */
+    allChosen: (ids, chosen) => ids.length > 0 && ids.every((id) => chosen.includes(id)),
+    choosePage: (ids, chosen, on) => (on ? [...new Set([...chosen, ...ids])] : chosen.filter((id) => !ids.includes(id))),
   });
 }
 
@@ -125,6 +158,9 @@ function remember(name, values) {
 /** "2026-12-25 07:01:02" hoặc "2026-12-25" sang 25/12/2026. */
 const dmy = (s) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '');
 const hms = (s) => (s ? s.slice(11) : '');
+
+/** Bỏ dấu và chữ hoa, để gõ "nguyen" cũng tìm ra "Nguyễn". */
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase();
 
 /** Đổi null thành chuỗi rỗng để ô nhập hiện đúng. */
 const blanks = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? '']));

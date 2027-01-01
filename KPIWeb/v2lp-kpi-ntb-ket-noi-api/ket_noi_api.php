@@ -1,26 +1,27 @@
-<p class="muted">Khai API lấy token trước, rồi khai các API lấy thông tin dùng token đó. Dữ liệu được tải ở trang Nhân viên (Nạp file nhân sự) và trang Khoa/phòng.</p>
+<p class="muted">Khai API lấy token trước, rồi khai các API lấy thông tin dùng token đó. Dữ liệu được tải ở trang Nhân viên và trang Khoa phòng, mục Nạp dữ liệu.</p>
 <template x-if="list">
   <div>
     <p class="msg warn" x-show="list.some((e) => e.url.startsWith('http://'))">Có địa chỉ dùng http:// nên mật khẩu và token đi qua mạng không được mã hóa. Nếu API có https:// thì nên dùng.</p>
     <div class="table"><table>
       <thead><tr><th>Tên API</th><th>Loại</th><th>Địa chỉ</th><th>Gọi được gần nhất</th><th></th></tr></thead>
       <tbody>
-        <template x-for="e in list" :key="e.id">
+        <template x-for="e in cut(list, 'list')" :key="e.id">
           <tr>
             <td><span x-text="e.name"></span> <span class="muted" x-show="!e.enabled">(đang tắt)</span></td>
             <td><span x-text="TYPES[e.type]"></span><div class="muted" x-show="e.type === 'data'" x-text="`${PROVIDES[e.provides]}, dùng ${nameOf(e.token_endpoint_id)}`"></div></td>
             <td class="url"><span x-text="e.url"></span><div class="muted" x-text="NETWORKS[e.network]"></div></td>
             <td><span x-text="e.last_run_at ? `${dmy(e.last_run_at)} ${hms(e.last_run_at).slice(0, 5)}` : ''"></span><div class="error" x-show="e.last_error" x-text="e.last_error"></div></td>
             <td>
-              <button :disabled="busy" @click="test(e)">Thử</button>
-              <button class="alt" :disabled="busy" @click="edit(e)">Sửa</button>
-              <button class="alt" :disabled="busy" @click="remove(e)">Xóa</button>
+              <button :disabled="busy" @click="test(e)" data-icon="thu" title="Gọi thử API">Thử</button>
+              <button class="alt" :disabled="busy" @click="edit(e)" data-icon="sua">Sửa</button>
+              <button class="alt" :disabled="busy" @click="remove(e)" data-icon="xoa">Xóa</button>
             </td>
           </tr>
         </template>
         <tr x-show="!list.length"><td colspan="5">Chưa khai API nào.</td></tr>
       </tbody>
     </table></div>
+<?php phan_trang('list', 'list') ?>
 
     <h2 x-text="form.id ? 'Sửa API' : 'Thêm API'"></h2>
     <form @submit.prevent="save()">
@@ -53,8 +54,8 @@
         </div>
       </details>
       <p>
-        <button :disabled="busy">Lưu</button>
-        <button type="button" class="alt" x-show="form.id" @click="edit(null)">Bỏ sửa</button>
+        <button :disabled="busy" data-icon="luu">Lưu</button>
+        <button type="button" class="alt" x-show="form.id" @click="edit(null)" data-icon="dong" title="Không sửa nữa">Hủy</button>
       </p>
     </form>
   </div>
