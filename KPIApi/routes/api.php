@@ -187,6 +187,8 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
 
         Route::get('/accounts', [TaiKhoanController::class, 'index']);
         Route::post('/accounts', [TaiKhoanController::class, 'store']);
+        Route::put('/accounts/default-password', [TaiKhoanController::class, 'setDefaultPassword']);
+        Route::post('/accounts/approve', [TaiKhoanController::class, 'approve']);
         Route::put('/accounts/{account}', [TaiKhoanController::class, 'update']);
         Route::post('/accounts/{account}/password', [TaiKhoanController::class, 'resetPassword']);
     });

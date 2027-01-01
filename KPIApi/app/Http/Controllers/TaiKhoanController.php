@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\NhanVien;
 use App\Models\User;
+use App\Services\CapTaiKhoanService;
 use App\Services\DanhMucQuyen;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,17 +17,40 @@ use Illuminate\Validation\ValidationException;
 /** Quản trị cấp tài khoản. Không xóa tài khoản, chỉ khóa. */
 class TaiKhoanController extends Controller
 {
+    public function __construct(private readonly CapTaiKhoanService $auto) {}
+
     public function index(): JsonResponse
     {
         return response()->json([
             'roles' => User::ROLES,
+            'has_default_password' => $this->auto->hash() !== null,
+            'proposals' => $this->auto->proposals()->values()->map(fn ($p) => $p['employee']->only(['id', 'name', 'staff_code', 'job_title']) + ['department' => $p['employee']->department?->name, 'username' => $p['username']]),
             'permissions' => array_map(fn ($g) => ['label' => $g[0], 'actions' => $g[1]], DanhMucQuyen::GROUPS),
             'templates' => array_map(DanhMucQuyen::template(...), array_combine(array_keys(User::ROLES), array_keys(User::ROLES))),
-            'accounts' => User::with('employee:id,name')->whereNotNull('username')->orderBy('username')->get()
-                ->map(fn ($u) => $u->only(['id', 'username', 'name', 'role', 'employee_id', 'is_active', 'must_change_password']) + ['employee' => $u->employee?->name, 'permissions' => $u->permissionList()]),
-            'people' => NhanVien::orderBy('name')->get(['id', 'name'])
-                ->map(fn ($e) => $e->only(['id', 'name'])),
+            'accounts' => User::with('employee:id,name,left_on')->whereNotNull('username')->orderBy('username')->get()
+                ->map(fn ($u) => $u->only(['id', 'username', 'name', 'role', 'employee_id', 'is_active', 'must_change_password']) + ['employee' => $u->employee?->name, 'left_on' => $u->employee?->hasLeft() ? $u->employee->left_on->format('Y-m-d') : null, 'permissions' => $u->permissionList(), 'expires_at' => $u->isUnclaimed() ? $u->password_expires_at->format('Y-m-d H:i:s') : null, 'expired' => $u->isUnclaimed() && $u->password_expires_at->isPast()]),
+            'people' => NhanVien::orderBy('name')->get(['id', 'name', 'left_on'])
+                ->map(fn ($e) => $e->only(['id', 'name']) + ['left' => $e->hasLeft()]),
         ]);
+    }
+
+    /** Mật khẩu chung cho tài khoản được duyệt. Chỉ lưu bản băm nên không xem lại được. */
+    public function setDefaultPassword(Request $request): JsonResponse
+    {
+        $password = $request->validate(['password' => User::PASSWORD_RULES], User::PASSWORD_MESSAGES, ['password' => 'mật khẩu chung'])['password'];
+        $changed = $this->auto->setDefault($password);
+        Log::channel('thao_tac')->info('Đặt mật khẩu chung', ['user' => $request->user()->username, 'accounts' => $changed]);
+
+        return response()->json(['message' => 'Đã đặt mật khẩu chung.'.($changed ? " {$changed} tài khoản chưa đăng nhập lần đầu cũng dùng mật khẩu này, hạn tính lại ".CapTaiKhoanService::DAYS.' ngày.' : '')]);
+    }
+
+    /** Duyệt tài khoản được đề xuất cho nhân viên chưa có. */
+    public function approve(Request $request): JsonResponse
+    {
+        $ids = $request->validate(['ids' => 'required|array|max:1000', 'ids.*' => 'integer|distinct'], ['ids.required' => 'Chưa chọn ai.'], ['ids' => 'nhân viên', 'ids.*' => 'nhân viên'])['ids'];
+        $usernames = $this->auto->approve($request->user(), $ids);
+
+        return response()->json(['message' => 'Đã tạo '.count($usernames).' tài khoản. Hạn đăng nhập lần đầu: '.CapTaiKhoanService::DAYS.' ngày.'], 201);
     }
 
     public function store(Request $request): JsonResponse
@@ -51,6 +75,10 @@ class TaiKhoanController extends Controller
         }
         $data['permissions'] = $this->permissions($data, $account);
         [$role, $before] = [$account->role, $account->permissionList()];
+        // Nhiều người biết mật khẩu chung, nên tài khoản còn dùng nó không được có thêm quyền.
+        if ($account->isUnclaimed() && ($data['role'] !== 'employee' || $data['permissions'])) {
+            throw ValidationException::withMessages(['permissions' => 'Tài khoản này còn dùng mật khẩu chung. Bấm Cấp mật khẩu trước, rồi mới thêm quyền.']);
+        }
         DB::transaction(function () use ($account, $data) {
             $account->changeEmployee($data['employee_id']);
             $account->update($data);
@@ -64,8 +92,9 @@ class TaiKhoanController extends Controller
     {
         $this->onlyLogins($account);
         abort_if($account->is($request->user()), 422, 'Dùng mục Đổi mật khẩu cho tài khoản của mình.');
+        abort_if($account->hasLeft(), 422, 'Nhân viên của tài khoản này đã nghỉ việc. Chuyển lại thành Còn làm ở trang Nhân viên trước.');
         $password = $this->temporaryPassword();
-        $account->update(['password' => $password, 'must_change_password' => true]);
+        $account->update(['password' => $password, 'must_change_password' => true, 'password_expires_at' => null]);
 
         return response()->json(['message' => "Đã đặt lại mật khẩu của {$account->username}.", 'username' => $account->username, 'temporary_password' => $password]);
     }
@@ -112,7 +141,8 @@ class TaiKhoanController extends Controller
             'permissions' => 'sometimes|array',
             'permissions.*' => ['string', 'distinct', Rule::in(DanhMucQuyen::all())],
             // Tài khoản nhân viên không gắn với ai thì không xem được gì.
-            'employee_id' => ['present', 'required_if:role,employee', 'nullable', 'integer', 'exists:employees,id', Rule::unique('users')->ignore($account)->whereNotNull('username')],
+            'employee_id' => ['present', 'required_if:role,employee', 'nullable', 'integer', 'exists:employees,id', Rule::unique('users')->ignore($account)->whereNotNull('username'),
+                fn ($attribute, $value, $fail) => $value != $account?->employee_id && NhanVien::left()->whereKey($value)->exists() && $fail('Nhân viên này đã nghỉ việc.')],
         ];
     }
 

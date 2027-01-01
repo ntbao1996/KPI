@@ -19,8 +19,8 @@ class DaDangNhap implements AuthenticatesRequests
     public function handle(Request $request, Closure $next, string $need = 'admin'): Response
     {
         $user = $request->user();
-        // Khóa tài khoản hoặc đổi mật khẩu thì phiên cũ hết hiệu lực ngay.
-        if ($user && (! $user->is_active || ! hash_equals($user->passwordMark(), (string) $request->session()->get(self::SESSION_KEY)))) {
+        // Khóa tài khoản, nhân viên nghỉ việc hoặc đổi mật khẩu thì phiên cũ hết hiệu lực ngay.
+        if ($user && (! $user->is_active || $user->hasLeft() || ! hash_equals($user->passwordMark(), (string) $request->session()->get(self::SESSION_KEY)))) {
             Auth::logout();
             $request->session()->invalidate();
             $user = null;

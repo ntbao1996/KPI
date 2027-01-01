@@ -114,12 +114,12 @@ class AnhXaController extends Controller
 
     public function add(Request $request): JsonResponse
     {
-        ['added' => $added, 'skipped' => $skipped] = $this->service->add($this->ids($request));
+        ['added' => $added, 'skipped' => $skipped, 'note' => $note] = $this->service->add($this->ids($request));
         if ($added === 0) {
             throw ValidationException::withMessages(['ids' => $skipped ?: 'Người này không còn trong danh sách.']);
         }
 
-        return response()->json(['message' => "Đã thêm {$added} nhân viên.".($skipped ? ' Chưa thêm '.count($skipped).' người: '.implode('; ', $skipped).'.' : '')], 201);
+        return response()->json(['message' => "Đã thêm {$added} nhân viên.{$note}".($skipped ? ' Chưa thêm '.count($skipped).' người: '.implode('; ', $skipped).'.' : '')], 201);
     }
 
     /** Đánh dấu tài khoản không phải người chấm công, hoặc bỏ đánh dấu. */

@@ -42,6 +42,22 @@ class NhanVien extends Model
         return ['birthday' => 'date:Y-m-d', 'hired_on' => 'date:Y-m-d', 'left_on' => 'date:Y-m-d'];
     }
 
+    /** Đã nghỉ việc: qua ngày làm cuối cùng. Trong ngày đó vẫn tính là còn làm. */
+    public function hasLeft(): bool
+    {
+        return $this->left_on !== null && $this->left_on->format('Y-m-d') < today()->format('Y-m-d');
+    }
+
+    public function scopeLeft(Builder $query): void
+    {
+        $query->where('left_on', '<', today()->format('Y-m-d'));
+    }
+
+    public function scopeWorking(Builder $query): void
+    {
+        $query->where(fn ($w) => $w->whereNull('left_on')->orWhere('left_on', '>=', today()->format('Y-m-d')));
+    }
+
     public function department(): BelongsTo
     {
         return $this->belongsTo(KhoaPhong::class);

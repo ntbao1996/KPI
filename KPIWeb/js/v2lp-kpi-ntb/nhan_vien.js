@@ -30,8 +30,9 @@ function view() {
     },
     get rows() {
       const q = fold(this.f.q.trim());
-      const missing = { no_code: 'code', no_staff_code: 'staff_code', no_schedule: 'has_schedule' }[this.f.show];
-      return this.data.employees.filter((e) => (!q || [e.name, e.code, e.staff_code].some((v) => fold(v).includes(q))) && (!this.f.dept || e.department === this.f.dept) && (!missing || !e[missing]));
+      const missing = { no_code: 'code', no_staff_code: 'staff_code', no_schedule: 'has_schedule', no_email: 'email' }[this.f.show];
+      const left = { working: false, left: true }[this.f.show];
+      return this.data.employees.filter((e) => (!q || [e.name, e.code, e.staff_code, e.email].some((v) => fold(v).includes(q))) && (!this.f.dept || e.department === this.f.dept) && (!missing || !e[missing]) && (left === undefined || e.left === left));
     },
     /** Khoa phòng đang có người, kèm số người. */
     get departments() {

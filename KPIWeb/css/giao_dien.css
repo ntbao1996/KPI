@@ -59,6 +59,9 @@ form.grid > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-ite
 form.grid > div > a { margin-left: 0; }
 form.inline { display: inline-flex; gap: 6px; }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
+/* Tên dài trong ô chọn không được đẩy ô rộng hơn cột. */
+form.grid label, form div.grid label { grid-template-columns: minmax(0, 1fr); }
+form.grid > div > p { margin: 0; }
 input, select, button { height: 36px; font: inherit; border: 1px solid #b9c5cf; border-radius: 6px; }
 input, select { max-width: 100%; padding: 0 10px; background: #fff; color: var(--ink); font-size: 14px; }
 input:hover, select:hover { border-color: #8d9daa; }
@@ -162,9 +165,25 @@ body.guest form.row :is(input, button) { width: 100%; height: 42px; }
 [x-cloak] { display: none !important; }
 
 /* Bảng tick quyền ở trang Tài khoản. */
-.rights { width: 100%; }
-.rights p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
-.rights th { width: 220px; }
-.rights td { display: flex; flex-wrap: wrap; gap: 6px 24px; }
-.rights td label { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; cursor: pointer; }
-@media (max-width: 600px) { .rights tr, .rights th, .rights td { display: block; width: auto; } .rights td label { margin: 0 20px 8px 0; } .rights th { border: 0; padding-bottom: 2px; } }
+.modal { width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; overflow: hidden; color: var(--ink); background: var(--card); border: 0; border-radius: var(--radius); box-shadow: 0 16px 48px rgba(16, 38, 58, .35); }
+.modal::backdrop { background: rgba(16, 38, 58, .5); }
+.modal form { display: flex; flex-direction: column; max-height: calc(100vh - 32px); margin: 0; }
+.modal header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.modal h2 { margin: 0; font-size: 17px; }
+.modal .body { padding: 16px; overflow-y: auto; }
+.modal footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.modal .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; margin-top: 12px; }
+.groups fieldset { display: flex; flex-wrap: wrap; align-content: start; gap: 6px 18px; min-width: 0; margin: 0; padding: 6px 12px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+.groups legend { padding: 0 4px; font-size: 13px; font-weight: 600; }
+.groups label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; cursor: pointer; }
+.groups input[type="checkbox"] { margin: 0; }
+.bar.split { border-top: 1px solid var(--line); }
+form.row > h2.wide { font-size: 15px; }
+form.row > .wide { width: 100%; margin: 0; }
+
+/* Ô mật khẩu có nút Xem / Ẩn nằm trong ô. */
+.secret { position: relative; display: block; }
+.secret input { width: 100%; padding-right: 66px; }
+.secret button.link { position: absolute; top: 0; right: 10px; height: 100%; font-size: 13px; text-decoration: none; }
+body.guest form.row .secret button.link { width: auto; height: 100%; }

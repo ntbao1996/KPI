@@ -12,7 +12,7 @@ final readonly class DuyetDonService
 {
     public function __construct(private KhoaThangService $lock) {}
 
-    /** Cấp đang chờ. Đơn chờ cấp 1 mà nhân viên không còn người chấm ABC thì chuyển cho Nhân sự. */
+    /** Cấp đang chờ. Đơn chờ cấp 1 mà nhân viên không còn người chấm ABC, hoặc người đó đã nghỉ việc, thì chuyển cho Nhân sự. */
     public function level(DonTu $entry): int
     {
         return $entry->status === 'level1' && $this->evaluatorId($entry) !== null ? 1 : 2;
@@ -74,6 +74,6 @@ final readonly class DuyetDonService
     {
         $id = $entry->employee->evaluator_id;
 
-        return $id === $entry->employee_id ? null : $id;
+        return $id === $entry->employee_id || $entry->employee->evaluator?->hasLeft() ? null : $id;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\DaDangNhap;
 use App\Models\User;
+use App\Services\CapTaiKhoanService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,11 +32,17 @@ class DangNhapController extends Controller
         // Tính lượt trước khi kiểm tra để gửi dồn nhiều yêu cầu cùng lúc cũng không vượt được giới hạn.
         RateLimiter::hit($key, self::WAIT_SECONDS);
         // MySQL coi "admín" và "admin" là một, nên tên lạ phải bị từ chối, nếu không sẽ lách được giới hạn số lần sai.
-        if (! preg_match(User::USERNAME_PATTERN, $username) || ! Auth::attempt(['username' => $username, 'password' => $data['password'], 'is_active' => true])) {
+        $signedIn = preg_match(User::USERNAME_PATTERN, $username) && Auth::attempt(['username' => $username, 'password' => $data['password'], 'is_active' => true]);
+        if (! $signedIn || Auth::user()->hasLeft()) {
+            $signedIn && Auth::logout();
             throw ValidationException::withMessages(['username' => 'Sai tên đăng nhập hoặc mật khẩu, hoặc tài khoản đã bị khóa.']);
         }
         RateLimiter::clear($key);
         $user = Auth::user();
+        if ($user->isUnclaimed() && $user->password_expires_at->isPast()) {
+            Auth::logout();
+            throw ValidationException::withMessages(['username' => 'Mật khẩu tạm đã quá hạn. Nhờ quản trị bấm Cấp mật khẩu.']);
+        }
         $request->session()->put(DaDangNhap::SESSION_KEY, $user->passwordMark());
 
         return response()->json($this->person($user));
@@ -54,7 +61,7 @@ class DangNhapController extends Controller
         return response()->json(['message' => 'Đã đăng xuất.']);
     }
 
-    public function changePassword(Request $request): JsonResponse
+    public function changePassword(Request $request, CapTaiKhoanService $accounts): JsonResponse
     {
         $user = $request->user();
         $data = $request->validate([
@@ -72,8 +79,11 @@ class DangNhapController extends Controller
         if ($data['password'] === $data['current_password']) {
             throw ValidationException::withMessages(['password' => 'Mật khẩu mới phải khác mật khẩu hiện tại.']);
         }
+        if ($accounts->isDefault($data['password'])) {
+            throw ValidationException::withMessages(['password' => 'Không dùng mật khẩu chung làm mật khẩu của mình được.']);
+        }
         RateLimiter::clear($key);
-        $user->update(['password' => $data['password'], 'must_change_password' => false]);
+        $user->update(['password' => $data['password'], 'must_change_password' => false, 'password_expires_at' => null]);
         // Phiên này đi tiếp, các phiên khác của tài khoản bị thoát.
         $request->session()->regenerate();
         $request->session()->put(DaDangNhap::SESSION_KEY, $user->passwordMark());

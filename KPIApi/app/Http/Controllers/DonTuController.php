@@ -127,7 +127,7 @@ class DonTuController extends Controller
 
     private function load($query)
     {
-        return $query->with(['employee.evaluator:id,name', 'employee.workGroup', 'employee.department', 'creator:id,name,employee_id', 'approvals.user:id,name']);
+        return $query->with(['employee.evaluator:id,name,left_on', 'employee.workGroup', 'employee.department', 'creator:id,name,employee_id', 'approvals.user:id,name']);
     }
 
     /** Có quyền nhập hộ thì gửi được đơn của người khác. */

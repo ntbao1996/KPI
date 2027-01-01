@@ -4,6 +4,36 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Sửa giao diện form nhân viên**
+- Khoa phòng tên dài làm ô chọn rộng hơn cột, đè lên ô Chức danh. Ô chọn trong form dạng lưới giờ luôn vừa cột; form Kết nối API cũng dùng chung quy tắc này.
+- Liên kết có icon (Quay lại, Thêm mới, Sửa trong danh sách nhân viên) giờ có khung như nút.
+
+**Nhân viên còn làm hay nghỉ việc, nghỉ thì khóa tài khoản**
+- Dùng cột `employees.left_on` (ngày làm cuối cùng) có sẵn, không đổi MySQL. Hết ngày đó thì tài khoản tự khóa, phiên đang mở cũng bị thoát. Chọn lại Còn làm thì tự mở, trừ khi quản trị đã khóa riêng.
+- Không tự chuyển mình thành nghỉ việc được; chỉ quản trị đổi được trạng thái của người có tài khoản quản trị. Tài khoản của người đã nghỉ thì không cấp mật khẩu được.
+- Người chấm ABC đã nghỉ thì đơn chờ cấp 1 chuyển cho Nhân sự duyệt.
+- Trang Nhân viên: hiện email, tìm theo email, lọc Còn làm, Nghỉ việc, Chưa có email. Chưa có chức năng gửi email.
+- Mỗi lần đổi trạng thái được ghi vào nhật ký thao tác. Thêm `NghiViecTest`.
+
+**Sắp lại giao diện trang Tài khoản**
+
+- Danh sách: thêm ô tìm, lọc vai trò, lọc trạng thái. Form thêm, sửa mở ngay trên bảng, không còn nằm cuối trang.
+- Chỉnh quyền mở trong hộp thoại riêng, bằng nút Quyền cạnh Sửa và Cấp mật khẩu. Form thêm, sửa không còn bảng quyền: thêm mới hoặc đổi vai trò thì quyền theo mẫu của vai trò, còn lại giữ như cũ.
+- Nút Quyền bấm được ở mọi tài khoản, trừ tài khoản quản trị (luôn đủ quyền, không có nút). Tài khoản còn dùng mật khẩu chung: lưu quyền thì cấp luôn mật khẩu tạm riêng, vì nhiều người biết mật khẩu chung.
+- Chờ duyệt: thêm ô tìm, lọc khoa phòng, tick cả trang. Người bị lọc ra thì tự bỏ chọn. Mật khẩu chung đã đặt thì ẩn form, bấm Đổi mới hiện.
+- Chỉ đổi giao diện, không đổi API và MySQL.
+
+**Nút Xem mật khẩu**
+- Mọi ô mật khẩu có nút Xem / Ẩn để xem mật khẩu đang gõ; bấm gửi form thì tự ẩn lại. Mật khẩu đã lưu vẫn không xem lại được.
+
+**Đề xuất tài khoản cho nhân viên, quản trị duyệt mới tạo**
+- Nhân viên đang làm mà chưa có tài khoản thì hiện ở trang Tài khoản, phần Chờ duyệt, kèm tên đăng nhập đề xuất. Thêm nhân viên (từng người, API, file, Ghép mã) chỉ đề xuất, không tự tạo. Quản trị chọn rồi bấm Duyệt.
+- Tên đăng nhập: họ và tên đệm viết tắt rồi đến tên, ví dụ `nvan`; trùng thì `nvan2`. Vai trò Nhân viên.
+- Dùng mật khẩu chung do quản trị đặt, chỉ lưu bản băm. Phải đổi ở lần đăng nhập đầu, không đặt lại mật khẩu chung được. Quá 7 ngày chưa đăng nhập thì hết hạn, quản trị bấm Cấp mật khẩu. Chưa đặt mật khẩu chung thì chưa duyệt được.
+- Đổi mật khẩu chung thì tài khoản chưa đăng nhập lần đầu chuyển sang mật khẩu mới, hạn tính lại.
+- Tài khoản còn dùng mật khẩu chung thì không thêm quyền được. Xóa nhân viên thì xóa luôn tài khoản chưa dùng; tài khoản đã dùng vẫn chặn xóa.
+- CSDL: bảng `settings`, cột `users.password_expires_at`. Quay lại: `php artisan migrate:rollback --step=1`. Sao lưu trước khi chạy: `chamcong_2027-01-01_180109.sql.gz`.
+
 **Tick quyền trên từng tài khoản**
 - Trang Tài khoản có bảng tick 33 quyền theo 10 phần. Vai trò là mẫu để tick sẵn; quản trị luôn đủ quyền. Tài khoản và Kết nối API chỉ quản trị dùng, không cho tick vì ai sửa được tài khoản thì tự cấp được mọi quyền.
 - Tick quyền khác thì tự có quyền Xem; bỏ Xem thì bỏ cả dòng. Ai cũng xem được bảng công và gửi đơn của mình mà không cần tick.

@@ -191,7 +191,7 @@ class AnhXaTest extends TestCase
         $this->load([$this->row('a', 'Trần Văn Đức'), $this->row('d', 'Người Mới (Leo)'), $this->row('e', 'Người Mới'), $this->row('f', 'Đã Khóa', ['khoa' => 1]), $this->row('g', 'Vũ Thị Lan')])->assertOk();
         $ids = array_map(fn ($x) => $this->id($x), ['a', 'd', 'e', 'f', 'g']);
         $message = $this->postJson('/api/employee-links/add', ['ids' => $ids])->assertCreated()->json('message');
-        $this->assertStringStartsWith('Đã thêm 2 nhân viên. Chưa thêm 3 người', $message);
+        $this->assertStringStartsWith('Đã thêm 2 nhân viên. Đã đề xuất 2 tài khoản, chờ quản trị duyệt. Chưa thêm 3 người', $message);
         $this->assertSame([['Người Mới', 'NVd'], ['Vũ Thị Lan', 'NVg']], NhanVien::whereNull('hr_id')->orderBy('id')->get()->map(fn ($e) => [$e->name, $e->staff_code])->all());
         $this->postJson('/api/employee-links/add', ['ids' => [$ids[0]]])->assertJsonValidationErrors('ids'); // cùng tên người chưa ghép
         $this->postJson('/api/employee-links/add', ['ids' => [$ids[2]]])->assertCreated(); // trùng tên thật thì thêm riêng được

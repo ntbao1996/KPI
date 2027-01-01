@@ -76,7 +76,7 @@ class NhapNhanVienTest extends TestCase
         $this->send($rows, ['people' => $people, 'overwrite' => ['NV1' => ['department']]])->assertUnprocessable(); // khoa/phòng giữ theo web
         $this->assertSame(0, NhanVien::whereNotNull('staff_code')->count());
         $this->send($rows, ['people' => $people])->assertOk()
-            ->assertJsonPath('message', 'Đã lưu: ghép 3 người, thêm mới 1, cập nhật 0. Chưa chọn 1 người, chưa lưu. Tự ghép 1 người với hệ thống khác theo mã nhân viên.');
+            ->assertJsonPath('message', 'Đã lưu: ghép 3 người, thêm mới 1, cập nhật 0. Chưa chọn 1 người, chưa lưu. Tự ghép 1 người với hệ thống khác theo mã nhân viên. Đã đề xuất tài khoản nmoi, chờ quản trị duyệt.');
 
         $duc = NhanVien::find(1);
         $this->assertSame(['NV1', 'Trần Văn Đức', 'Điều dưỡng', '0912345678', '2000-01-01', 'Khoa A', '11'], [$duc->staff_code, $duc->name, $duc->job_title, $duc->phone, $duc->birthday->format('Y-m-d'), $duc->department->name, $duc->code]);

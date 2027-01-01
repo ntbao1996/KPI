@@ -6,6 +6,7 @@ use App\Models\KhoaPhong;
 use App\Models\KhoaPhongNgoai;
 use App\Models\NhanVien;
 use App\Services\AnhXaService;
+use App\Services\CapTaiKhoanService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +22,7 @@ final class NhapFileNhanVien
     /** @var array{array<string, int>, array<string, int>}|null mã đã ghép và tên trên web => id khoa/phòng */
     private ?array $departments = null;
 
-    public function __construct(private readonly AnhXaService $links) {}
+    public function __construct(private readonly AnhXaService $links, private readonly CapTaiKhoanService $accounts) {}
 
     public function preview(DocNhanVien $source): array
     {
@@ -65,6 +66,7 @@ final class NhapFileNhanVien
             $known = $employees->whereNotNull('staff_code')->keyBy('staff_code');
             $free = $employees->whereNull('staff_code')->keyBy('id');
             $counts = ['added' => 0, 'matched' => 0, 'updated' => 0, 'same' => 0, 'left' => 0];
+            $added = [];
             foreach ($source->people as $code => $p) {
                 $choice = (string) ($choices[$code] ?? '');
                 if (! $known->has($code) && $choice === '') {
@@ -85,11 +87,12 @@ final class NhapFileNhanVien
                     ! $employee->exists => 'added', ! $known->has($code) => 'matched', $employee->isDirty() => 'updated', default => 'same'
                 }]++;
                 $employee->save();
+                $employee->wasRecentlyCreated && $added[] = $employee->id;
             }
             $linked = $this->links->linkByStaffCode();
 
             return "Đã lưu: ghép {$counts['matched']} người, thêm mới {$counts['added']}, cập nhật {$counts['updated']}."
-                .($counts['left'] ? " Chưa chọn {$counts['left']} người, chưa lưu." : '').($linked ? " Tự ghép {$linked} người với hệ thống khác theo mã nhân viên." : '');
+                .($counts['left'] ? " Chưa chọn {$counts['left']} người, chưa lưu." : '').($linked ? " Tự ghép {$linked} người với hệ thống khác theo mã nhân viên." : '').$this->accounts->note($added);
         });
     }
 

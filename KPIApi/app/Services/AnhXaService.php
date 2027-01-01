@@ -16,6 +16,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class AnhXaService
 {
+    public function __construct(private readonly CapTaiKhoanService $accounts) {}
+
     /** Lưu danh sách vừa nạp. Không đụng tới thông tin nhân viên. */
     public function import(DocNguoiNgoai $source): string
     {
@@ -115,12 +117,12 @@ final class AnhXaService
      * Thêm nhân viên mới từ các dòng chưa biết của ai và ghép luôn.
      *
      * @param  list<int>  $ids
-     * @return array{added: int, skipped: list<string>}
+     * @return array{added: int, skipped: list<string>, note: string}
      */
     public function add(array $ids): array
     {
         return DB::transaction(function () use ($ids) {
-            [$added, $skipped] = [0, []];
+            [$added, $skipped] = [[], []];
             $employees = NhanVien::get()->toBase()->groupBy(fn ($e) => NhanVien::plainName($e->name));
             foreach ($this->loose()->whereKey($ids)->orderBy('id')->get() as $row) {
                 $fields = $this->fieldsOf($row);
@@ -144,10 +146,10 @@ final class AnhXaService
                 $employee = NhanVien::create(['name' => $name, 'staff_code' => $row->external_staff_code, 'position' => $this->text($row->external_position)]);
                 $employee->account->absorb($row, $fields);
                 $employees[$key] = $same->push($employee);
-                $added++;
+                $added[] = $employee->id;
             }
 
-            return ['added' => $added, 'skipped' => $skipped];
+            return ['added' => count($added), 'skipped' => $skipped, 'note' => $this->accounts->note($added)];
         });
     }
 
@@ -215,7 +217,8 @@ final class AnhXaService
 
         return $employees->map(function (NhanVien $e) use ($tables, $used, $evaluating) {
             $why = array_values(array_filter($tables, fn ($table) => $used[$table]->has($e->id), ARRAY_FILTER_USE_KEY));
-            $e->account?->username === null || $why[] = 'có tài khoản đăng nhập';
+            // Tài khoản đã duyệt mà chưa ai dùng thì xóa cùng nhân viên.
+            $e->account?->username === null || $e->account->isUnclaimed() || $why[] = 'có tài khoản đăng nhập';
             $evaluating->has($e->id) && $why[] = "đang chấm ABC cho {$evaluating[$e->id]} người khác";
 
             return $why ? "{$e->name} (".implode(', ', $why).')' : null;

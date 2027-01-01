@@ -9,7 +9,7 @@
     <p class="msg warn" x-show="data.unknown_codes.length"><span x-text="`${data.unknown_codes.length} mã có lượt chấm nhưng chưa biết của ai.`"></span> <button type="button" class="link" x-show="can('employees.link')" :disabled="busy" @click="m = { group: '', q: '' }; show('map')" data-icon="ghep" title="Ghép mã trên máy chấm công và tài khoản hệ thống khác với nhân viên">Ghép mã</button></p>
     <div class="panel">
       <div class="bar">
-        <input type="search" x-model="f.q" placeholder="Tìm tên, mã chấm công, mã nhân viên" aria-label="Tìm nhân viên">
+        <input type="search" x-model="f.q" placeholder="Tìm tên, mã, email" aria-label="Tìm nhân viên">
         <select x-model="f.dept" aria-label="Khoa phòng"><option value="">Mọi khoa phòng</option><template x-for="[name, count] in departments" :key="name"><option :value="name" :selected="name === f.dept" x-text="`${name} (${count})`"></option></template></select>
         <select x-model="f.show" aria-label="Tình trạng"><template x-for="[key, label] in Object.entries(data.filters)" :key="key"><option :value="key" :selected="key === f.show" x-text="label"></option></template></select>
         <span class="muted" x-text="rows.length === data.employees.length ? `${rows.length} người` : `${rows.length}/${data.employees.length} người`"></span>
@@ -23,7 +23,7 @@
           <template x-for="e in cut(rows, 'list')" :key="e.id">
             <tr>
               <td><input type="checkbox" :value="e.id" x-model.number="chosen" :aria-label="`Chọn ${e.name}`"></td>
-              <td><a class="name" :href="can('employees.edit') ? `?page=sua_nhan_vien&id=${e.id}` : null" x-text="e.name || '(không tên)'"></a> <span class="muted" x-show="e.left_on" x-text="`nghỉ từ sau ${dmy(e.left_on)}`"></span><div class="muted" x-text="[e.staff_code, e.job_title].filter(Boolean).join(', ')"></div></td>
+              <td><a class="name" :href="can('employees.edit') ? `?page=sua_nhan_vien&id=${e.id}` : null" x-text="e.name || '(không tên)'"></a> <span :class="e.left ? 'tag error' : 'tag warn'" x-show="e.left_on" x-text="e.left ? 'Nghỉ việc' : `Làm đến ${dmy(e.left_on)}`" :title="`Ngày làm cuối cùng: ${dmy(e.left_on)}`"></span><div class="muted" x-text="[e.staff_code, e.job_title, e.email].filter(Boolean).join(', ')"></div></td>
               <td><span :class="{ 'tag warn': !e.code }" x-text="e.code ?? 'chưa có'"></span></td>
               <td x-text="e.department"></td><td x-text="e.group"></td>
               <td><span :class="{ 'tag warn': !e.has_schedule }" x-text="e.has_schedule ? 'đã xếp' : 'chưa có'"></span></td>

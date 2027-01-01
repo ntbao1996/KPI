@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
  * Tài khoản: thông tin đăng nhập và ánh xạ người này với máy chấm công, với hệ thống khác.
  * Dòng không có username thì không đăng nhập được. Dòng không có employee_id là mã máy hoặc người từ hệ thống khác, chưa biết là nhân viên nào.
  */
-#[Fillable(['name', 'email', 'password', 'username', 'role', 'employee_id', 'permissions', 'is_active', 'must_change_password', ...User::DEVICE, ...User::EXTERNAL])]
+#[Fillable(['name', 'email', 'password', 'username', 'role', 'employee_id', 'permissions', 'is_active', 'must_change_password', 'password_expires_at', ...User::DEVICE, ...User::EXTERNAL])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -53,6 +53,12 @@ class User extends Authenticatable
         return $this->belongsTo(NhanVien::class);
     }
 
+    /** Nhân viên của tài khoản đã nghỉ việc thì tài khoản coi như bị khóa. Hỏi lại database để có tác dụng ngay. */
+    public function hasLeft(): bool
+    {
+        return $this->employee_id !== null && NhanVien::left()->whereKey($this->employee_id)->exists();
+    }
+
     /** Mã trên máy chưa biết của ai. */
     public function scopeUnknownCodes(Builder $query): void
     {
@@ -63,6 +69,17 @@ class User extends Authenticatable
     public function scopeUnlinkedExternal(Builder $query): void
     {
         $query->whereNull('employee_id')->whereNotNull('external_id');
+    }
+
+    /** Tài khoản tạo từ đề xuất mà người dùng chưa đổi mật khẩu chung. */
+    public function scopeUnclaimed(Builder $query): void
+    {
+        $query->whereNotNull('username')->where('must_change_password', true)->whereNotNull('password_expires_at');
+    }
+
+    public function isUnclaimed(): bool
+    {
+        return $this->username !== null && $this->must_change_password && $this->password_expires_at !== null;
     }
 
     /** Cấp đăng nhập. Nhân viên đã có dòng giữ ánh xạ thì dùng luôn dòng đó. */
@@ -169,6 +186,7 @@ class User extends Authenticatable
             'permissions' => 'array',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'password_expires_at' => 'datetime',
             'external_locked' => 'boolean',
             'external_seen_at' => 'datetime',
             'ignored' => 'boolean',

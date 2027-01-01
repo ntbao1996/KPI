@@ -74,11 +74,13 @@ Bấm đúp `sao_luu_mysql.bat`: chọn 1 để sao lưu ngay, 2 để đặt l�
 ## Quyền
 
 - Quyền tick trên từng tài khoản ở trang Tài khoản. Vai trò (nhân viên, Nhân sự, quản trị) là mẫu để tick sẵn; quản trị luôn có đủ quyền. Tài khoản và Kết nối API chỉ quản trị dùng được.
+- Nhân viên nghỉ việc: chọn Nghỉ việc và ngày làm cuối cùng ở trang Nhân viên; hết ngày đó tài khoản tự khóa. Cột `employees.left_on`, không có cột trạng thái riêng.
 - Danh sách quyền và mẫu của vai trò khai ở `app/Services/DanhMucQuyen.php`; quyền đã tick nằm ở cột `users.permissions`, trống là theo vai trò. Thêm chức năng thì thêm quyền ở đó, gắn vào đường dẫn trong `routes/api.php`, và ẩn nút bằng `can('nhóm.quyền')` ở KPIWeb.
 - Người chấm ABC lấy từ ô "Người chấm ABC" của từng nhân viên, không phải vai trò riêng.
 - Đường dẫn API mới phải nằm trong một nhóm `DaDangNhap` ở `routes/api.php`; `PhanQuyenTest` báo lỗi nếu quên.
 - Đường dẫn trả dữ liệu theo người phải lọc bằng `app/Services/PhamViXem.php`.
 - Đơn từ: quyền duyệt từng đơn nằm ở `app/Services/DuyetDonService.php`. Tài khoản duyệt đơn phải được gắn với nhân viên, để chặn tự duyệt đơn của mình.
+- Nhân viên chưa có tài khoản thì được đề xuất ở trang Tài khoản, phần Chờ duyệt; quản trị duyệt mới tạo (`app/Services/CapTaiKhoanService.php`). Nguyễn Văn An là `nvan`, trùng thì `nvan2`. Dùng mật khẩu chung do quản trị đặt, chỉ lưu bản băm; 7 ngày không đăng nhập thì hết hạn.
 - Quên mật khẩu: quản trị bấm Cấp mật khẩu ở trang Tài khoản. Quản trị quên thì bấm đúp `dat_lai_mat_khau.bat`.
 
 ## Bảo mật

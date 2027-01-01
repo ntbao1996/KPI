@@ -30,7 +30,7 @@
       <label>IP hoặc tên miền<input x-model="form.host" required maxlength="255"></label>
       <label>Cổng<input type="number" x-model="form.port" required min="1" max="65535"></label>
       <label>Số máy<input type="number" x-model="form.machine_number" required min="1" max="255"></label>
-      <label>Mật khẩu kết nối<input type="password" x-model="form.comm_password" inputmode="numeric" autocomplete="off" :placeholder="form.id ? 'giữ nguyên' : 'không có'"></label>
+      <label>Mật khẩu kết nối<span class="secret" x-data="{ shown: false }" @submit.window="shown = false"><input type="password" :type="shown ? 'text' : 'password'" x-model="form.comm_password" inputmode="numeric" autocomplete="off" :placeholder="form.id ? 'giữ nguyên' : 'không có'"><button type="button" class="link" @click="shown = !shown" x-text="shown ? 'Ẩn' : 'Xem'" :data-icon="shown ? 'an' : 'xem'" :title="shown ? 'Ẩn mật khẩu' : 'Xem mật khẩu đang gõ'" data-icon="xem">Xem</button></span></label>
       <label>Tự tải định kỳ<input type="checkbox" x-model="form.enabled"></label>
       <button :disabled="busy" data-icon="luu">Lưu</button>
       <button type="button" class="alt" x-show="form.id" @click="edit(null)" data-icon="dong" title="Không sửa nữa">Hủy</button>
