@@ -3,7 +3,7 @@
   <label>Đến ngày<input type="date" x-model="f.to"></label>
   <label>Mã hoặc tên<input x-model="f.q"></label>
   <button data-icon="tim">Xem</button>
-  <button type="button" class="alt" @click="exportCsv()" data-icon="xuat">Xuất CSV</button>
+  <button type="button" class="alt" x-show="can('punches.export')" @click="exportCsv()" data-icon="xuat">Xuất CSV</button>
 </form>
 <template x-if="data">
   <div>

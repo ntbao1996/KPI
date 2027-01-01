@@ -73,8 +73,10 @@ Bấm đúp `sao_luu_mysql.bat`: chọn 1 để sao lưu ngay, 2 để đặt l�
 
 ## Quyền
 
-- Vai trò: nhân viên, Nhân sự, quản trị. Người chấm ABC lấy từ ô "Người chấm ABC" của từng nhân viên, không phải vai trò riêng.
-- Đường dẫn API mới phải nằm trong một nhóm `DaDangNhap` ở `routes/api.php`; `DangNhapTest` báo lỗi nếu quên.
+- Quyền tick trên từng tài khoản ở trang Tài khoản. Vai trò (nhân viên, Nhân sự, quản trị) là mẫu để tick sẵn; quản trị luôn có đủ quyền. Tài khoản và Kết nối API chỉ quản trị dùng được.
+- Danh sách quyền và mẫu của vai trò khai ở `app/Services/DanhMucQuyen.php`; quyền đã tick nằm ở cột `users.permissions`, trống là theo vai trò. Thêm chức năng thì thêm quyền ở đó, gắn vào đường dẫn trong `routes/api.php`, và ẩn nút bằng `can('nhóm.quyền')` ở KPIWeb.
+- Người chấm ABC lấy từ ô "Người chấm ABC" của từng nhân viên, không phải vai trò riêng.
+- Đường dẫn API mới phải nằm trong một nhóm `DaDangNhap` ở `routes/api.php`; `PhanQuyenTest` báo lỗi nếu quên.
 - Đường dẫn trả dữ liệu theo người phải lọc bằng `app/Services/PhamViXem.php`.
 - Đơn từ: quyền duyệt từng đơn nằm ở `app/Services/DuyetDonService.php`. Tài khoản duyệt đơn phải được gắn với nhân viên, để chặn tự duyệt đơn của mình.
 - Quên mật khẩu: quản trị bấm Cấp mật khẩu ở trang Tài khoản. Quản trị quên thì bấm đúp `dat_lai_mat_khau.bat`.
@@ -95,7 +97,7 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 ## Giới hạn hiện tại
 
 - `ChiMayChu` vẫn chặn mọi máy khác gọi API. Chỉ bỏ khi web đã có HTTPS, và khi đó đặt `SESSION_SECURE_COOKIE=true`.
-- Tháng chưa chốt thì sửa lịch hoặc duyệt đơn cũ vẫn làm đổi công. Nhân sự chốt ở Bảng công, phần Theo tháng; chỉ quản trị mở lại được.
+- Tháng chưa chốt thì sửa lịch hoặc duyệt đơn cũ vẫn làm đổi công. Chốt ở Bảng công, phần Theo tháng, cần quyền Chốt tháng; mở lại cần quyền Mở lại tháng đã chốt.
 - Một đơn nghỉ phép, chế độ, không lương dài tối đa 200 ngày; nghỉ tuần đăng ký từng ngày.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco chưa thử với máy thật. Driver FP_CLOCK đã đọc được lượt chấm và tên; tên trên máy không dấu.

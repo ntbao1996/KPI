@@ -10,8 +10,10 @@ function view() {
       this.$watch('q', () => { this.pageNo.list = 1; this.chosen = this.chosen.filter((id) => this.rows.some((r) => r.id === id)); });
       for (const f of ['eq', 'linked']) this.$watch(f, () => { this.pageNo.external = 1; this.picked = this.picked.filter((id) => this.externalRows.some((d) => d.id === id)); });
       this.run(async () => {
+        const linking = departments && allowed(await whoami, 'departments.link');
+        if (!linking) this.tab = 'list';
         await this.fetchRows();
-        if (departments) await this.fetchExternal();
+        if (linking) await this.fetchExternal();
       });
     },
     show(tab) {

@@ -16,8 +16,8 @@ function view() {
       exempt: 'Bảng công vẫn hiện số phút trễ, sớm nhưng không đếm lỗi.',
     },
     init() { this.run(async () => { await this.load(); await this.loadOptions(); }); },
-    /** Mục Tất cả đơn chỉ dành cho Nhân sự. */
-    get views() { return [['mine', 'Đơn của tôi'], ['todo', 'Chờ tôi duyệt'], ...(this.can('hr') ? [['all', 'Tất cả đơn']] : [])]; },
+    /** Mục Tất cả đơn cần quyền xem đơn của mọi người. */
+    get views() { return [['mine', 'Đơn của tôi'], ['todo', 'Chờ tôi duyệt'], ...(this.can('requests.view') ? [['all', 'Tất cả đơn']] : [])]; },
     /** Phép, chế độ, không lương nghỉ được nhiều ngày trong một đơn. */
     get manyDays() { return this.form.kind === 'leave' && this.form.leave_type !== 'off'; },
     get sources() {

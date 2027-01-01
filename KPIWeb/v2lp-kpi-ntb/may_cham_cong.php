@@ -11,10 +11,10 @@
             <td x-text="d.serial_number"></td>
             <td><span x-text="d.last_sync_at ? `${dmy(d.last_sync_at)} ${hms(d.last_sync_at).slice(0, 5)}` : ''"></span><div class="error" x-show="d.last_error" x-text="d.last_error"></div></td>
             <td>
-              <button :disabled="busy" @click="act(d, 'sync')" data-icon="tai" title="Tải dữ liệu từ máy">Tải</button>
-              <button class="alt" :disabled="busy" @click="act(d, 'test')" data-icon="thu" title="Thử kết nối tới máy">Thử</button>
-              <button class="alt" :disabled="busy" @click="edit(d)" data-icon="sua">Sửa</button>
-              <button class="alt" :disabled="busy" @click="remove(d)" data-icon="xoa">Xóa</button>
+              <button x-show="can('devices.sync')" :disabled="busy" @click="act(d, 'sync')" data-icon="tai" title="Tải dữ liệu từ máy">Tải</button>
+              <button class="alt" x-show="can('devices.sync')" :disabled="busy" @click="act(d, 'test')" data-icon="thu" title="Thử kết nối tới máy">Thử</button>
+              <button class="alt" x-show="can('devices.edit')" :disabled="busy" @click="edit(d)" data-icon="sua">Sửa</button>
+              <button class="alt" x-show="can('devices.delete')" :disabled="busy" @click="remove(d)" data-icon="xoa">Xóa</button>
             </td>
           </tr>
         </template>
@@ -23,8 +23,8 @@
     </table></div>
 <?php phan_trang('data.devices', 'list') ?>
 
-    <h2 x-text="form.id ? 'Sửa máy' : 'Thêm máy'"></h2>
-    <form class="row" @submit.prevent="save()">
+    <h2 x-show="can('devices.edit')" x-text="form.id ? 'Sửa máy' : 'Thêm máy'"></h2>
+    <form class="row" x-show="can('devices.edit')" @submit.prevent="save()">
       <label>Tên máy<input x-ref="name" x-model="form.name" required maxlength="100"></label>
       <label>Loại máy<select x-model="form.driver"><template x-for="[key, label] in Object.entries(data.drivers)" :key="key"><option :value="key" :selected="key === form.driver" x-text="label"></option></template></select></label>
       <label>IP hoặc tên miền<input x-model="form.host" required maxlength="255"></label>
@@ -36,7 +36,7 @@
       <button type="button" class="alt" x-show="form.id" @click="edit(null)" data-icon="dong" title="Không sửa nữa">Hủy</button>
     </form>
 
-    <template x-if="data.devices.length">
+    <template x-if="data.devices.length && can('devices.sync')">
       <div>
         <h2>Nhập file attlog.dat từ USB</h2>
         <form class="row" @submit.prevent="importFile($el)">

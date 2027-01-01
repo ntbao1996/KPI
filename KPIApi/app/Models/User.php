@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\DanhMucQuyen;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -18,14 +19,14 @@ use Illuminate\Support\Str;
  * Tài khoản: thông tin đăng nhập và ánh xạ người này với máy chấm công, với hệ thống khác.
  * Dòng không có username thì không đăng nhập được. Dòng không có employee_id là mã máy hoặc người từ hệ thống khác, chưa biết là nhân viên nào.
  */
-#[Fillable(['name', 'email', 'password', 'username', 'role', 'employee_id', 'is_active', 'must_change_password', ...User::DEVICE, ...User::EXTERNAL])]
+#[Fillable(['name', 'email', 'password', 'username', 'role', 'employee_id', 'permissions', 'is_active', 'must_change_password', ...User::DEVICE, ...User::EXTERNAL])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /** Quyền tăng dần: vai trò sau làm được mọi việc của vai trò trước. */
+    /** Vai trò là mẫu quyền (DanhMucQuyen); quản trị luôn có đủ quyền. */
     public const ROLES = ['employee' => 'Nhân viên', 'hr' => 'Nhân sự', 'admin' => 'Quản trị'];
 
     /** Cột ánh xạ với máy chấm công; cột đầu là khóa. */
@@ -127,13 +128,26 @@ class User extends Authenticatable
         return mb_substr(Str::squish(preg_replace('/\([^)]*\)/u', ' ', (string) $this->external_name)) ?: (string) $this->external_name, 0, 150);
     }
 
-    /** Vai trò có bằng hoặc cao hơn mức cần không. */
-    public function reaches(string $role): bool
+    /**
+     * Quyền đang có. Cột permissions trống thì theo mẫu của vai trò.
+     *
+     * @return list<string>
+     */
+    public function permissionList(): array
     {
-        $order = array_keys(self::ROLES);
-        [$mine, $need] = [array_search($this->role, $order, true), array_search($role, $order, true)];
+        return $this->role === 'admin' || $this->permissions === null
+            ? DanhMucQuyen::template((string) $this->role)
+            : array_values(array_intersect(DanhMucQuyen::all(), $this->permissions));
+    }
 
-        return $mine !== false && $need !== false && $mine >= $need;
+    /** $need: employee (mọi tài khoản), admin, hoặc tên quyền như "employees.edit". */
+    public function mayDo(string $need): bool
+    {
+        return match ($need) {
+            'employee' => isset(self::ROLES[$this->role]),
+            'admin' => $this->role === 'admin',
+            default => in_array($need, $this->permissionList(), true),
+        };
     }
 
     /** Dấu của mật khẩu hiện tại, giữ trong phiên để biết mật khẩu đã đổi chưa. */
@@ -152,6 +166,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'permissions' => 'array',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
             'external_locked' => 'boolean',

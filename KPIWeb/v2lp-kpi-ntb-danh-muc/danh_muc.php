@@ -1,9 +1,10 @@
 <?php
 // Dùng chung cho trang Khoa phòng và trang Chức danh.
 $one = $page === 'khoa_phong' ? 'khoa phòng' : 'chức danh';
+$need = $page === 'khoa_phong' ? 'departments' : 'units';
 ?>
 <?php if ($page === 'khoa_phong') { ?>
-<p role="group" aria-label="Cách xem">
+<p role="group" aria-label="Cách xem" x-show="can('departments.link')">
   <button type="button" :class="{ alt: tab !== 'list' }" :aria-pressed="tab === 'list'" @click="show('list')" data-icon="ds">Danh sách</button>
   <button type="button" :class="{ alt: tab !== 'external' }" :aria-pressed="tab === 'external'" @click="show('external')" x-text="external?.departments.length && addable.length ? `Nạp dữ liệu (${addable.length} chưa ghép)` : 'Nạp dữ liệu'" data-icon="nap" title="Nạp khoa phòng từ API hoặc file">Nạp từ API, file</button>
 </p>
@@ -15,9 +16,9 @@ $one = $page === 'khoa_phong' ? 'khoa phòng' : 'chức danh';
     <div class="bar">
       <input type="search" x-model="q" placeholder="Tìm tên <?= $one ?>" aria-label="Tìm <?= $one ?>">
       <span class="muted" x-text="rows.length === data.rows.length ? `${rows.length} <?= $one ?>` : `${rows.length}/${data.rows.length} <?= $one ?>`"></span>
-      <span class="end"><button type="button" :disabled="busy" @click="edit(null)" data-icon="them" title="Thêm <?= $one ?>">Thêm</button>
-      <button type="button" class="alt" :disabled="busy || chosen.length !== 1" @click="edit(data.rows.find((r) => r.id === chosen[0]))" data-icon="sua" title="Sửa dòng đang chọn">Sửa</button>
-      <button type="button" class="alt" :disabled="busy || !chosen.length" @click="remove()" x-text="chosen.length ? `Xóa (${chosen.length})` : 'Xóa'" data-icon="xoa" title="Xóa các dòng đang chọn"></button></span>
+      <span class="end"><button type="button" x-show="can('<?= $need ?>.edit')" :disabled="busy" @click="edit(null)" data-icon="them" title="Thêm <?= $one ?>">Thêm</button>
+      <button type="button" class="alt" x-show="can('<?= $need ?>.edit')" :disabled="busy || chosen.length !== 1" @click="edit(data.rows.find((r) => r.id === chosen[0]))" data-icon="sua" title="Sửa dòng đang chọn">Sửa</button>
+      <button type="button" class="alt" x-show="can('<?= $need ?>.delete')" :disabled="busy || !chosen.length" @click="remove()" x-text="chosen.length ? `Xóa (${chosen.length})` : 'Xóa'" data-icon="xoa" title="Xóa các dòng đang chọn"></button></span>
     </div>
     <template x-if="form"><form class="row" @submit.prevent="save()">
       <label>Tên <?= $one ?><input x-ref="name" x-model="form.name" required maxlength="120" size="40"></label>
@@ -33,8 +34,8 @@ $one = $page === 'khoa_phong' ? 'khoa phòng' : 'chức danh';
             <td><input type="checkbox" :value="r.id" x-model.number="chosen" :aria-label="`Chọn ${r.name}`"></td>
             <td><strong x-text="r.name"></strong></td>
             <td><span :class="{ muted: !r.punches_per_day }" x-text="r.punches_per_day ? `${r.punches_per_day} lượt` : 'không đặt'"></span></td>
-            <td><?php if ($page === 'khoa_phong') { ?><a x-show="r.employees_count" :href="`?page=nhan_vien&dept=${encodeURIComponent(r.name)}`" x-text="`${r.employees_count} người`"></a><span class="muted" x-show="!r.employees_count">0</span><?php } else { ?><span :class="{ muted: !r.employees_count }" x-text="r.employees_count"></span><?php } ?></td>
-            <td><button type="button" class="link" :disabled="busy" @click="edit(r)" data-icon="sua">Sửa</button></td>
+            <td><?php if ($page === 'khoa_phong') { ?><a x-show="r.employees_count" :href="can('employees.view') && `?page=nhan_vien&dept=${encodeURIComponent(r.name)}`" x-text="`${r.employees_count} người`"></a><span class="muted" x-show="!r.employees_count">0</span><?php } else { ?><span :class="{ muted: !r.employees_count }" x-text="r.employees_count"></span><?php } ?></td>
+            <td><button type="button" class="link" x-show="can('<?= $need ?>.edit')" :disabled="busy" @click="edit(r)" data-icon="sua">Sửa</button></td>
           </tr>
         </template>
         <tr x-show="!rows.length"><td></td><td colspan="4" x-text="data.rows.length ? 'Không có <?= $one ?> phù hợp.' : 'Chưa có <?= $one ?> nào.'"></td></tr>

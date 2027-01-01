@@ -5,6 +5,7 @@ namespace Tests;
 use App\Http\Middleware\DaDangNhap;
 use App\Models\User;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Route;
 use Monolog\Handler\TestHandler;
 
 abstract class TestCase extends BaseTestCase
@@ -26,5 +27,20 @@ abstract class TestCase extends BaseTestCase
     protected function signIn(User $user): static
     {
         return $this->actingAs($user)->withSession([DaDangNhap::SESSION_KEY => $user->passwordMark()]);
+    }
+
+    /** @return list<array{string, string, string}> phương thức, đường dẫn, quyền cần có */
+    protected function endpoints(): array
+    {
+        $list = [];
+        foreach (Route::getRoutes() as $route) {
+            if (! str_starts_with($route->uri(), 'api/') || $route->uri() === 'api/auth/login') {
+                continue;
+            }
+            $gate = collect($route->gatherMiddleware())->first(fn ($m) => is_string($m) && str_contains($m, 'DaDangNhap:')) ?? ':none';
+            $list[] = [$route->methods()[0], '/'.preg_replace('/\{\w+\}/', '999', $route->uri()), substr(strrchr($gate, ':'), 1)];
+        }
+
+        return $list;
     }
 }

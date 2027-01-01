@@ -1,21 +1,21 @@
 <p role="group" aria-label="Cách xem">
   <button type="button" :class="{ alt: mode !== 'list' }" :aria-pressed="mode === 'list'" :disabled="busy" @click="show('list')" data-icon="ds">Danh sách</button>
-  <button type="button" :class="{ alt: mode !== 'file' }" :aria-pressed="mode === 'file'" :disabled="busy" @click="show('file')" data-icon="nap" title="Nạp nhân viên từ API hoặc file">Nạp dữ liệu</button>
-  <button type="button" :class="{ alt: mode !== 'map' }" :aria-pressed="mode === 'map'" :disabled="busy" @click="show('map')" data-icon="ghep" title="Ghép mã trên máy chấm công và tài khoản hệ thống khác với nhân viên">Ghép mã</button>
+  <button type="button" x-show="can('employees.import')" :class="{ alt: mode !== 'file' }" :aria-pressed="mode === 'file'" :disabled="busy" @click="show('file')" data-icon="nap" title="Nạp nhân viên từ API hoặc file">Nạp dữ liệu</button>
+  <button type="button" x-show="can('employees.link')" :class="{ alt: mode !== 'map' }" :aria-pressed="mode === 'map'" :disabled="busy" @click="show('map')" data-icon="ghep" title="Ghép mã trên máy chấm công và tài khoản hệ thống khác với nhân viên">Ghép mã</button>
 </p>
 <div x-show="mode === 'list'">
 <template x-if="data">
   <div>
-    <p class="msg warn" x-show="data.unknown_codes.length"><span x-text="`${data.unknown_codes.length} mã có lượt chấm nhưng chưa biết của ai.`"></span> <button type="button" class="link" :disabled="busy" @click="m = { group: '', q: '' }; show('map')" data-icon="ghep" title="Ghép mã trên máy chấm công và tài khoản hệ thống khác với nhân viên">Ghép mã</button></p>
+    <p class="msg warn" x-show="data.unknown_codes.length"><span x-text="`${data.unknown_codes.length} mã có lượt chấm nhưng chưa biết của ai.`"></span> <button type="button" class="link" x-show="can('employees.link')" :disabled="busy" @click="m = { group: '', q: '' }; show('map')" data-icon="ghep" title="Ghép mã trên máy chấm công và tài khoản hệ thống khác với nhân viên">Ghép mã</button></p>
     <div class="panel">
       <div class="bar">
         <input type="search" x-model="f.q" placeholder="Tìm tên, mã chấm công, mã nhân viên" aria-label="Tìm nhân viên">
         <select x-model="f.dept" aria-label="Khoa phòng"><option value="">Mọi khoa phòng</option><template x-for="[name, count] in departments" :key="name"><option :value="name" :selected="name === f.dept" x-text="`${name} (${count})`"></option></template></select>
         <select x-model="f.show" aria-label="Tình trạng"><template x-for="[key, label] in Object.entries(data.filters)" :key="key"><option :value="key" :selected="key === f.show" x-text="label"></option></template></select>
         <span class="muted" x-text="rows.length === data.employees.length ? `${rows.length} người` : `${rows.length}/${data.employees.length} người`"></span>
-        <span class="end"><button type="button" :disabled="busy" @click="location.href = '?page=sua_nhan_vien'" data-icon="them" title="Thêm nhân viên">Thêm</button>
-        <button type="button" class="alt" :disabled="busy || chosen.length !== 1" @click="location.href = `?page=sua_nhan_vien&id=${chosen[0]}`" data-icon="sua" title="Sửa nhân viên đang chọn">Sửa</button>
-        <button type="button" class="alt" :disabled="busy || !chosen.length" @click="deleteChosen()" x-text="chosen.length ? `Xóa (${chosen.length})` : 'Xóa'" data-icon="xoa" title="Xóa các nhân viên đang chọn"></button></span>
+        <span class="end"><button type="button" x-show="can('employees.edit')" :disabled="busy" @click="location.href = '?page=sua_nhan_vien'" data-icon="them" title="Thêm nhân viên">Thêm</button>
+        <button type="button" class="alt" x-show="can('employees.edit')" :disabled="busy || chosen.length !== 1" @click="location.href = `?page=sua_nhan_vien&id=${chosen[0]}`" data-icon="sua" title="Sửa nhân viên đang chọn">Sửa</button>
+        <button type="button" class="alt" x-show="can('employees.delete')" :disabled="busy || !chosen.length" @click="deleteChosen()" x-text="chosen.length ? `Xóa (${chosen.length})` : 'Xóa'" data-icon="xoa" title="Xóa các nhân viên đang chọn"></button></span>
       </div>
       <div class="table"><table>
         <thead><tr><th><input type="checkbox" aria-label="Chọn cả trang này" title="Chọn cả trang này" x-effect="$el.checked = allChosen(cut(rows, 'list').map((e) => e.id), chosen)" @change="chosen = choosePage(cut(rows, 'list').map((e) => e.id), chosen, $el.checked)"></th><th>Nhân viên</th><th>Mã chấm công</th><th>Khoa phòng</th><th>Chức danh</th><th>Lịch làm việc</th><th>Lượt/ngày</th><th>Người chấm ABC</th><th></th></tr></thead>
@@ -23,12 +23,12 @@
           <template x-for="e in cut(rows, 'list')" :key="e.id">
             <tr>
               <td><input type="checkbox" :value="e.id" x-model.number="chosen" :aria-label="`Chọn ${e.name}`"></td>
-              <td><a class="name" :href="`?page=sua_nhan_vien&id=${e.id}`" x-text="e.name || '(không tên)'"></a> <span class="muted" x-show="e.left_on" x-text="`nghỉ từ sau ${dmy(e.left_on)}`"></span><div class="muted" x-text="[e.staff_code, e.job_title].filter(Boolean).join(', ')"></div></td>
+              <td><a class="name" :href="can('employees.edit') ? `?page=sua_nhan_vien&id=${e.id}` : null" x-text="e.name || '(không tên)'"></a> <span class="muted" x-show="e.left_on" x-text="`nghỉ từ sau ${dmy(e.left_on)}`"></span><div class="muted" x-text="[e.staff_code, e.job_title].filter(Boolean).join(', ')"></div></td>
               <td><span :class="{ 'tag warn': !e.code }" x-text="e.code ?? 'chưa có'"></span></td>
               <td x-text="e.department"></td><td x-text="e.group"></td>
               <td><span :class="{ 'tag warn': !e.has_schedule }" x-text="e.has_schedule ? 'đã xếp' : 'chưa có'"></span></td>
               <td x-text="e.daily_punches"></td><td x-text="e.evaluator"></td>
-              <td><a :href="`?page=sua_nhan_vien&id=${e.id}`" data-icon="sua">Sửa</a></td>
+              <td><a x-show="can('employees.edit')" :href="`?page=sua_nhan_vien&id=${e.id}`" data-icon="sua">Sửa</a></td>
             </tr>
           </template>
           <tr x-show="!rows.length"><td></td><td colspan="8" x-text="data.employees.length ? 'Không có nhân viên phù hợp.' : 'Chưa có nhân viên. Thêm từng người, hoặc nạp từ API hay file.'"></td></tr>
@@ -113,7 +113,7 @@
     <p x-show="picks && map.rows.length">
       <button type="button" class="alt" :disabled="busy" @click="pickAll()" x-text="allPicked ? 'Bỏ chọn' : 'Chọn hết'" :data-icon="allPicked ? 'bo_chon' : 'chon'"></button>
       <button type="button" x-show="map.group === 'suggested'" :disabled="busy || !picked.length" @click="linkPicked()" x-text="`Ghép (${picked.length})`" data-icon="ghep" title="Xác nhận ghép các dòng đang chọn"></button>
-      <button type="button" x-show="['codes', 'external'].includes(map.group)" :disabled="busy || !picked.length" @click="addPicked()" x-text="`Thêm (${picked.length})`" data-icon="them" title="Thêm người đang chọn vào danh sách nhân viên"></button>
+      <button type="button" x-show="['codes', 'external'].includes(map.group) && can('employees.edit')" :disabled="busy || !picked.length" @click="addPicked()" x-text="`Thêm (${picked.length})`" data-icon="them" title="Thêm người đang chọn vào danh sách nhân viên"></button>
       <button type="button" class="alt" x-show="map.group === 'external'" :disabled="busy || !picked.length" @click="ignorePicked(true)" data-icon="chan" title="Người này không chấm công">Bỏ qua</button>
       <button type="button" x-show="map.group === 'ignored'" :disabled="busy || !picked.length" @click="ignorePicked(false)" data-icon="lui" title="Đưa trở lại danh sách chưa ghép">Khôi phục</button>
       <button type="button" class="alt" x-show="['external', 'ignored'].includes(map.group)" :disabled="busy || !picked.length" @click="deletePicked()" x-text="`Xóa (${picked.length})`" data-icon="xoa" title="Xóa người đang chọn khỏi danh sách đã nạp"></button>
@@ -141,7 +141,7 @@
               <div class="muted" x-text="[r.employee.staff_code, r.employee.position, r.employee.department].filter(Boolean).join(', ')"></div>
             </div></template></td>
             <td x-show="map.group === 'linked'"><template x-for="[field, d] in Object.entries(r.differences)" :key="field"><div>
-              <span x-text="`${FIELDS[field]}: ${d.ours || '(trống)'} → ${d.theirs}`"></span> <button type="button" class="link" :disabled="busy" @click="apply(r, field)" data-icon="tai" title="Lấy theo hệ thống kia">Cập nhật</button>
+              <span x-text="`${FIELDS[field]}: ${d.ours || '(trống)'} → ${d.theirs}`"></span> <button type="button" class="link" x-show="can('employees.edit')" :disabled="busy" @click="apply(r, field)" data-icon="tai" title="Lấy theo hệ thống kia">Cập nhật</button>
             </div></template></td>
             <td x-show="map.group !== 'ignored'">
               <template x-if="map.group === 'suggested'"><button type="button" :disabled="busy" @click="link([[r.employee.id, r.id]])" data-icon="ghep" title="Đúng người này, ghép">Ghép</button></template>

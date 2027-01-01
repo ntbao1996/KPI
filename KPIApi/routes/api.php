@@ -51,66 +51,134 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/requests/{entry}/decide', [DonTuController::class, 'decide']);
     });
 
-    Route::middleware(DaDangNhap::class.':hr')->group(function () {
+    // Mỗi đường dẫn dưới đây cần đúng một quyền trong DanhMucQuyen.
+    $need = fn (string $permission, Closure $routes) => Route::middleware(DaDangNhap::class.":{$permission}")->group($routes);
+
+    $need('timesheets.view', function () {
         Route::get('/closings/{month}/check', [ChotThangController::class, 'check']);
+    });
+    $need('timesheets.export', function () {
         Route::get('/closings/{month}/export', [ChotThangController::class, 'export']);
+    });
+    $need('timesheets.close', function () {
         Route::post('/closings/{month}', [ChotThangController::class, 'store']);
+    });
+    $need('timesheets.reopen', function () {
+        Route::post('/closings/{month}/reopen', [ChotThangController::class, 'reopen']);
+    });
+
+    $need('punches.view', function () {
         Route::get('/punches', [LuotChamController::class, 'index']);
+    });
+    $need('punches.export', function () {
         Route::get('/punches/export', [LuotChamController::class, 'export']);
+    });
+
+    $need('employees.view', function () {
         Route::get('/employees', [NhanVienController::class, 'index']);
+    });
+    $need('employees.import', function () {
         Route::get('/employees/template', [NhanVienController::class, 'template']);
         Route::post('/employees/import', [NhanVienController::class, 'import']);
         Route::post('/employees/fetch', [NhanVienController::class, 'fetch']);
+    });
+    $need('employees.delete', function () {
         Route::post('/employees/delete', [NhanVienController::class, 'destroyMany']);
+        Route::post('/employees/{employee}/delete', [NhanVienController::class, 'destroy']);
+    });
+    $need('employees.edit', function () {
         Route::get('/employees/create', [NhanVienController::class, 'create']);
         Route::post('/employees', [NhanVienController::class, 'store']);
         Route::get('/employees/{employee}', [NhanVienController::class, 'show']);
-        Route::post('/employees/{employee}/delete', [NhanVienController::class, 'destroy']);
         Route::put('/employees/{employee}', [NhanVienController::class, 'update']);
+        // Hai việc ở trang Ghép mã nhưng thêm hoặc sửa thông tin nhân viên.
+        Route::post('/employee-links/add', [AnhXaController::class, 'add']);
+        Route::post('/employee-links/{account}/apply', [AnhXaController::class, 'apply']);
+    });
+    $need('employees.link', function () {
         Route::get('/employee-links', [AnhXaController::class, 'index']);
         Route::post('/employee-links', [AnhXaController::class, 'link']);
         Route::get('/employee-links/template', [AnhXaController::class, 'template']);
         Route::post('/employee-links/import', [AnhXaController::class, 'import']);
-        Route::post('/employee-links/add', [AnhXaController::class, 'add']);
         Route::post('/employee-links/ignore', [AnhXaController::class, 'ignore']);
         Route::post('/employee-links/people/delete', [AnhXaController::class, 'deletePeople']);
         Route::post('/employee-links/{account}/delete', [AnhXaController::class, 'unlink']);
-        Route::post('/employee-links/{account}/apply', [AnhXaController::class, 'apply']);
-        foreach (['/departments' => KhoaPhongController::class, '/units' => DonViController::class] as $path => $controller) {
-            Route::get($path, [$controller, 'index']);
-            Route::post($path, [$controller, 'store']);
-            Route::post("{$path}/delete", [$controller, 'destroyMany']);
-            Route::put("{$path}/{id}", [$controller, 'update'])->whereNumber('id');
-        }
+    });
+
+    $need('departments.view', function () {
+        Route::get('/departments', [KhoaPhongController::class, 'index']);
+    });
+    $need('departments.edit', function () {
+        Route::post('/departments', [KhoaPhongController::class, 'store']);
+        Route::put('/departments/{id}', [KhoaPhongController::class, 'update'])->whereNumber('id');
+    });
+    $need('departments.delete', function () {
+        Route::post('/departments/delete', [KhoaPhongController::class, 'destroyMany']);
+    });
+    $need('departments.link', function () {
         Route::get('/external-departments', [KhoaPhongNgoaiController::class, 'index']);
         Route::put('/external-departments', [KhoaPhongNgoaiController::class, 'update']);
         Route::post('/external-departments/add', [KhoaPhongNgoaiController::class, 'add']);
         Route::post('/external-departments/import', [KhoaPhongNgoaiController::class, 'import']);
         Route::post('/external-departments/fetch', [KhoaPhongNgoaiController::class, 'fetch']);
+    });
+    $need('units.view', function () {
+        Route::get('/units', [DonViController::class, 'index']);
+    });
+    $need('units.edit', function () {
+        Route::post('/units', [DonViController::class, 'store']);
+        Route::put('/units/{id}', [DonViController::class, 'update'])->whereNumber('id');
+    });
+    $need('units.delete', function () {
+        Route::post('/units/delete', [DonViController::class, 'destroyMany']);
+    });
+
+    $need('schedules.view', function () {
         Route::get('/schedules', [LichLamViecController::class, 'index']);
-        Route::post('/schedules', [LichLamViecController::class, 'store']);
         Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);
+    });
+    $need('schedules.edit', function () {
+        Route::post('/schedules', [LichLamViecController::class, 'store']);
         Route::put('/schedules/{period}/{employee}', [LichLamViecController::class, 'update']);
+    });
+    $need('calendar.view', function () {
         Route::get('/calendar', [LichTrucController::class, 'index']);
+    });
+    $need('calendar.edit', function () {
         Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
         Route::post('/duties', [LichTrucController::class, 'storeDuty']);
+    });
+    $need('calendar.delete', function () {
         Route::post('/duties/{duty}/delete', [LichTrucController::class, 'destroyDuty']);
+    });
+    $need('exemptions.view', function () {
         Route::get('/exemptions', [NgoaiLeController::class, 'index']);
+    });
+    $need('exemptions.edit', function () {
         Route::post('/exemptions', [NgoaiLeController::class, 'store']);
         Route::put('/exemptions/{exemption}', [NgoaiLeController::class, 'update']);
+    });
+    $need('exemptions.delete', function () {
         Route::post('/exemptions/{exemption}/delete', [NgoaiLeController::class, 'destroy']);
     });
 
-    Route::middleware(DaDangNhap::class.':admin')->group(function () {
-        Route::post('/closings/{month}/reopen', [ChotThangController::class, 'reopen']);
+    $need('devices.view', function () {
         Route::get('/devices', [MayChamCongController::class, 'index']);
+    });
+    $need('devices.edit', function () {
         Route::post('/devices', [MayChamCongController::class, 'store']);
-        Route::post('/devices/import', [MayChamCongController::class, 'import']);
         Route::put('/devices/{device}', [MayChamCongController::class, 'update']);
+    });
+    $need('devices.delete', function () {
         Route::post('/devices/{device}/delete', [MayChamCongController::class, 'destroy']);
+    });
+    $need('devices.sync', function () {
+        Route::post('/devices/import', [MayChamCongController::class, 'import']);
         Route::post('/devices/{device}/test', [MayChamCongController::class, 'test']);
         Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
+    });
 
+    Route::middleware(DaDangNhap::class.':admin')->group(function () {
         Route::get('/api-endpoints', [KetNoiApiController::class, 'index']);
         Route::post('/api-endpoints', [KetNoiApiController::class, 'store']);
         Route::put('/api-endpoints/{endpoint}', [KetNoiApiController::class, 'update']);

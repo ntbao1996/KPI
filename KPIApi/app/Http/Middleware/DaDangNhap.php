@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Phải đăng nhập và đủ quyền. Tham số: self (chỉ cần đăng nhập, kể cả khi chưa đổi mật khẩu tạm), employee, hr, admin.
+ * Phải đăng nhập và đủ quyền. Tham số: self (chỉ cần đăng nhập, kể cả khi chưa đổi mật khẩu tạm), employee, admin hoặc tên quyền trong DanhMucQuyen.
  * AuthenticatesRequests để Laravel chạy lớp này trước khi tìm dữ liệu theo id trên đường dẫn.
  */
 class DaDangNhap implements AuthenticatesRequests
@@ -32,7 +32,7 @@ class DaDangNhap implements AuthenticatesRequests
             if ($user->must_change_password) {
                 return response()->json(['message' => 'Phải đổi mật khẩu tạm trước.', 'must_change_password' => true], 403);
             }
-            abort_unless($user->reaches($need), 403, 'Bạn không có quyền dùng phần này.');
+            abort_unless($user->mayDo($need), 403, 'Bạn không có quyền dùng phần này.');
         }
 
         return $next($request);

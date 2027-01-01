@@ -83,6 +83,6 @@ class DangNhapController extends Controller
 
     private function person(User $user): array
     {
-        return $user->only(['name', 'username', 'role', 'must_change_password']);
+        return $user->only(['name', 'username', 'role', 'must_change_password']) + ['permissions' => $user->permissionList()];
     }
 }

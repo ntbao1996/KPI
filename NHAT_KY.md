@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Tick quyền trên từng tài khoản**
+- Trang Tài khoản có bảng tick 33 quyền theo 10 phần. Vai trò là mẫu để tick sẵn; quản trị luôn đủ quyền. Tài khoản và Kết nối API chỉ quản trị dùng, không cho tick vì ai sửa được tài khoản thì tự cấp được mọi quyền.
+- Tick quyền khác thì tự có quyền Xem; bỏ Xem thì bỏ cả dòng. Ai cũng xem được bảng công và gửi đơn của mình mà không cần tick.
+- CSDL: thêm cột `users.permissions` (trống là theo vai trò). Quay lại: `php artisan migrate:rollback --step=1`, mất các quyền đã tick riêng. Sao lưu trước khi chạy: `chamcong_2027-01-01_173713.sql.gz`.
+- API: mỗi đường dẫn cần đúng một quyền, khai ở `DanhMucQuyen` và `routes/api.php`. Xem chi tiết một nhân viên cần quyền Thêm, sửa. Ở trang Ghép mã, thêm nhân viên mới và cập nhật thông tin cũng cần quyền đó.
+- Đổi quyền có hiệu lực ngay và được ghi vào nhật ký thao tác: ai đổi, của ai, thêm bớt quyền nào.
+- Chưa làm: giới hạn theo khoa phòng.
+
 **Đổi tên Đơn vị thành Chức danh**
 - Danh mục 21 nhóm trong bảng giờ làm việc nay gọi là Chức danh, địa chỉ trang `?page=chuc_danh`. Chỉ đổi tên hiển thị; bảng `work_groups`, đường dẫn `/units` và `DonViController` giữ nguyên.
 - Ô Chức danh cũ ở trang sửa nhân viên (cột `job_title`, lấy từ file nhân sự) đổi thành Chức danh nghề nghiệp để khỏi trùng tên.

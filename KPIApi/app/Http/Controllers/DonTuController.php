@@ -20,20 +20,20 @@ class DonTuController extends Controller
 {
     public function __construct(private readonly DuyetDonService $flow) {}
 
-    /** mine: đơn của mình; todo: đơn chờ mình duyệt; all: mọi đơn, chỉ Nhân sự. */
+    /** mine: đơn của mình; todo: đơn chờ mình duyệt; all: mọi đơn, cần quyền xem. */
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate(['view' => 'nullable|in:mine,todo,all', 'month' => 'nullable|date_format:Y-m', 'q' => 'nullable|string|max:150'],
             [], ['view' => 'cách xem', 'month' => 'tháng', 'q' => 'mã hoặc tên']);
         $view = $data['view'] ?? 'mine';
         $user = $request->user();
-        abort_if($view === 'all' && ! $user->reaches('hr'), 403, 'Bạn không có quyền xem mọi đơn.');
+        abort_if($view === 'all' && ! $user->mayDo('requests.view'), 403, 'Bạn không có quyền xem mọi đơn.');
         $first = Carbon::createFromFormat('!Y-m', $data['month'] ?? today()->format('Y-m'));
         $q = trim($data['q'] ?? '');
 
         $entries = $this->load(DonTu::query())
             ->when($view === 'todo', fn ($b) => $b->whereIn('status', DonTu::WAITING)
-                ->unless($user->reaches('hr'), fn ($w) => $w->whereHas('employee', fn ($e) => $e->where('evaluator_id', $user->employee_id ?? 0))))
+                ->unless($user->mayDo('requests.approve'), fn ($w) => $w->whereHas('employee', fn ($e) => $e->where('evaluator_id', $user->employee_id ?? 0))))
             ->unless($view === 'todo', fn ($b) => $b->overlaps($first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d')))
             ->when($view === 'mine', fn ($b) => $b->where('employee_id', $user->employee_id ?? 0))
             ->when($view === 'all' && $q !== '', fn ($b) => $b->whereHas('employee', fn ($e) => $e->matching($q)))
@@ -54,7 +54,7 @@ class DonTuController extends Controller
     public function options(Request $request, NghiBuService $comp): JsonResponse
     {
         $data = $request->validate(['employee_id' => 'nullable|integer', 'month' => 'nullable|date_format:Y-m'], [], ['employee_id' => 'nhân viên', 'month' => 'tháng']);
-        $hr = $request->user()->reaches('hr');
+        $others = $request->user()->mayDo('requests.edit');
         $id = $data['employee_id'] ?? $request->user()->employee_id;
         $employee = $id === null ? null : $this->subject($request, (int) $id);
         $first = Carbon::createFromFormat('!Y-m', $data['month'] ?? today()->format('Y-m'));
@@ -63,7 +63,7 @@ class DonTuController extends Controller
             'employee_id' => $employee?->id, 'month' => $first->format('Y-m'),
             'kinds' => DonTu::KINDS, 'leaves' => DonTu::LEAVES,
             'sources' => $employee ? array_map(fn ($s) => $s + ['label' => DonTu::SOURCES[$s['type']]], $comp->sources($employee, $first)) : [],
-            'people' => $hr ? NhanVien::orderBy('name')->get(['id', 'name']) : [],
+            'people' => $others ? NhanVien::orderBy('name')->get(['id', 'name']) : [],
         ]);
     }
 
@@ -101,7 +101,7 @@ class DonTuController extends Controller
         $entry = $this->load(DonTu::query())->findOrFail($entry->id);
         $user = $request->user();
         $mine = [$entry->employee_id, $entry->employee->evaluator_id];
-        abort_unless($user->reaches('hr') || $user->id === $entry->created_by || ($user->employee_id !== null && in_array($user->employee_id, $mine, true)), 403, 'Bạn không được xem đơn này.');
+        abort_unless($user->mayDo('requests.view') || $user->id === $entry->created_by || ($user->employee_id !== null && in_array($user->employee_id, $mine, true)), 403, 'Bạn không được xem đơn này.');
 
         $day = null;
         if ($entry->employee->code !== null) {
@@ -130,10 +130,10 @@ class DonTuController extends Controller
         return $query->with(['employee.evaluator:id,name', 'employee.workGroup', 'employee.department', 'creator:id,name,employee_id', 'approvals.user:id,name']);
     }
 
-    /** Nhân sự nhập hộ được; người khác chỉ gửi đơn của mình. */
+    /** Có quyền nhập hộ thì gửi được đơn của người khác. */
     private function subject(Request $request, int $id): NhanVien
     {
-        abort_unless($id === $request->user()->employee_id || $request->user()->reaches('hr'), 403, 'Bạn chỉ gửi được đơn của mình.');
+        abort_unless($id === $request->user()->employee_id || $request->user()->mayDo('requests.edit'), 403, 'Bạn chỉ gửi được đơn của mình.');
 
         return NhanVien::findOrFail($id);
     }

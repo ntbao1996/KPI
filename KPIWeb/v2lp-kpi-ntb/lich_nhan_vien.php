@@ -9,14 +9,14 @@
             <th x-text="r.label"></th>
 <?php foreach (['am' => 'sáng', 'pm' => 'chiều'] as $session => $label) { ?>
             <td>
-              <input type="time" x-model="slots[r.key + '-<?= $session ?>'].from" :aria-label="`${r.label} <?= $label ?>, từ`"> –
-              <input type="time" x-model="slots[r.key + '-<?= $session ?>'].to" :aria-label="`${r.label} <?= $label ?>, đến`">
+              <input type="time" :disabled="!can('schedules.edit')" x-model="slots[r.key + '-<?= $session ?>'].from" :aria-label="`${r.label} <?= $label ?>, từ`"> –
+              <input type="time" :disabled="!can('schedules.edit')" x-model="slots[r.key + '-<?= $session ?>'].to" :aria-label="`${r.label} <?= $label ?>, đến`">
             </td>
 <?php } ?>
           </tr>
         </template>
       </tbody>
     </table></div>
-    <p><button :disabled="busy" data-icon="luu">Lưu</button> <a :href="`?page=lich_lam_viec&period=${data.period.id}`" data-icon="lui" title="Về bảng lịch">Quay lại</a></p>
+    <p><button x-show="can('schedules.edit')" :disabled="busy" data-icon="luu">Lưu</button> <a :href="`?page=lich_lam_viec&period=${data.period.id}`" data-icon="lui" title="Về bảng lịch">Quay lại</a></p>
   </form>
 </template>

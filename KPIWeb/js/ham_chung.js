@@ -114,13 +114,18 @@ function keptAccount() {
 const whoami = api('GET', '/auth/me').catch(() => null);
 whoami.then(keepAccount);
 
+/** need: employee (ai cũng được), admin, hoặc tên quyền như "employees.edit". Chỉ để ẩn hiện; API mới là nơi chặn thật. */
+function allowed(user, need) {
+  if (!user || user.must_change_password) return false;
+  return need === 'employee' || (need === 'admin' ? user.role === 'admin' : (user.permissions ?? []).includes(need));
+}
+
 /** Phần chung quanh mọi trang: menu theo quyền và đăng xuất. */
 function session() {
-  const LEVEL = { employee: 1, hr: 2, admin: 3 };
   return {
     account: keptAccount(), tip: '', mini: document.documentElement.classList.contains('mini'),
     async init() { this.account = await whoami; },
-    can(need) { return !!this.account && !this.account.must_change_password && LEVEL[this.account.role] >= LEVEL[need]; },
+    can(need) { return allowed(this.account, need); },
     toggleMenu() {
       this.mini = !this.mini;
       this.tip = '';

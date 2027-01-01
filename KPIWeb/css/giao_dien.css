@@ -160,3 +160,11 @@ body.guest form.row :is(input, button) { width: 100%; height: 42px; }
   main { padding: 16px 16px 48px; }
 }
 [x-cloak] { display: none !important; }
+
+/* Bảng tick quyền ở trang Tài khoản. */
+.rights { width: 100%; }
+.rights p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 8px; }
+.rights th { width: 220px; }
+.rights td { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+.rights td label { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; cursor: pointer; }
+@media (max-width: 600px) { .rights tr, .rights th, .rights td { display: block; width: auto; } .rights td label { margin: 0 20px 8px 0; } .rights th { border: 0; padding-bottom: 2px; } }

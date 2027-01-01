@@ -33,9 +33,9 @@ final readonly class DuyetDonService
         if (in_array($entry->status, DonTu::WAITING, true)) {
             $mayDecide = $other && ($this->level($entry) === 1
                 ? $user->employee_id === $entry->employee->evaluator_id
-                : $user->reaches('hr') && ! $entry->approvals->contains(fn ($a) => $a->user_id === $user->id && $a->decision === 'approve'));
+                : $user->mayDo('requests.approve') && ! $entry->approvals->contains(fn ($a) => $a->user_id === $user->id && $a->decision === 'approve'));
             $actions = [...($mayDecide ? ['approve', 'reject'] : []), ...($own || $user->id === $entry->created_by ? ['withdraw'] : [])];
-        } elseif ($entry->status === 'approved' && $other && $user->reaches('hr')) {
+        } elseif ($entry->status === 'approved' && $other && $user->mayDo('requests.approve')) {
             $actions = ['cancel'];
         }
 

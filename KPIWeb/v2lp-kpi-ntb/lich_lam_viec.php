@@ -23,8 +23,8 @@
       </div>
     </template>
     <p x-show="!period">Chưa có đợt lịch nào.</p>
-    <h2>Thêm đợt lịch</h2>
-    <form class="row" @submit.prevent="add()">
+    <h2 x-show="can('schedules.edit')">Thêm đợt lịch</h2>
+    <form class="row" x-show="can('schedules.edit')" @submit.prevent="add()">
       <label>Tên đợt<input x-model="form.name" required maxlength="150"></label>
       <label>Áp dụng từ<input type="date" x-model="form.starts_on" required></label>
       <label>Chép lịch từ<select x-model="form.copy_from"><option value="">Để trống</option><template x-for="p in data.periods" :key="p.id"><option :value="p.id" :selected="p.id == form.copy_from" x-text="p.name"></option></template></select></label>

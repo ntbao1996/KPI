@@ -23,7 +23,10 @@ function view() {
         this.chosen = this.chosen.filter((id) => ids.includes(id));
         remember('nhan_vien', this.f);
       });
-      this.show(this.mode);
+      // Mở thẳng phần không có quyền thì về danh sách.
+      const need = { file: 'employees.import', map: 'employees.link' }[this.mode];
+      let user;
+      this.run(async () => { user = await whoami; }).then(() => this.show(!need || allowed(user, need) ? this.mode : 'list'));
     },
     get rows() {
       const q = fold(this.f.q.trim());

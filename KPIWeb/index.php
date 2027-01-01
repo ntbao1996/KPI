@@ -32,8 +32,13 @@ $menu = [
 ];
 // Trang con thì sáng mục cha.
 $parents = ['sua_nhan_vien' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
-// Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
-$needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin'];
+// Quyền cần có để thấy mục trên menu. API mới là nơi chặn thật.
+$needs = [
+    'bang_cong' => 'employee', 'don_tu' => 'employee', 'luot_cham' => 'punches.view', 'nhan_vien' => 'employees.view', 'lich_lam_viec' => 'schedules.view', 'lich_truc' => 'calendar.view',
+    'ngoai_le' => 'exemptions.view', 'khoa_phong' => 'departments.view', 'chuc_danh' => 'units.view', 'may_cham_cong' => 'devices.view', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin',
+];
+// Tên nhóm hiện khi thấy được ít nhất một mục trong nhóm.
+$canAny = fn (array $keys) => implode(' || ', array_map(fn ($key) => "can('{$needs[$key]}')", $keys));
 
 $paths = require __DIR__.'/app/bieu_tuong.php';
 $icon = fn (string $key) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'.($paths[$key] ?? 'M6 12h12').'"/></svg>';
@@ -75,10 +80,10 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <nav aria-label="Menu chính" @mouseover="showTip($event)" @focusin="showTip($event)" @mouseout="tip = ''" @focusout="tip = ''" @scroll="tip = ''">
     <div class="brand"><strong>Chấm công</strong><button type="button" @click="toggleMenu()" :aria-expanded="String(!mini)"><span class="in"><?= $icon('thu_nho') ?></span><span class="out"><?= $icon('mo_rong') ?></span><span class="name" x-text="mini ? 'Mở rộng menu' : 'Thu nhỏ menu'">Thu nhỏ menu</span></button></div>
 <?php foreach ($menu as $group => $items) { ?>
-    <?php if ($group !== 'Chấm công') { ?><div class="group" x-show="can('<?= $needs[array_key_first($items)] ?? 'hr' ?>')" x-cloak><span class="name"><?= $group ?></span></div><?php } ?>
+    <?php if ($group !== 'Chấm công') { ?><div class="group" x-show="<?= $canAny(array_keys($items)) ?>" x-cloak><span class="name"><?= $group ?></span></div><?php } ?>
 
 <?php foreach ($items as $key => $label) { ?>
-    <a href="?page=<?= $key ?>" x-show="can('<?= $needs[$key] ?? 'hr' ?>')" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $icon($key) ?><span class="name"><?= $label ?></span></a>
+    <a href="?page=<?= $key ?>" x-show="<?= $canAny([$key]) ?>" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $icon($key) ?><span class="name"><?= $label ?></span></a>
 <?php } ?>
 <?php } ?>
     <span class="account" x-show="account" x-cloak><span class="who" x-text="account?.name"></span><a href="?page=dang_nhap"<?= $page === 'dang_nhap' ? ' aria-current="page"' : '' ?>><?= $icon('doi_mat_khau') ?><span class="name">Đổi mật khẩu</span></a><button type="button" class="alt" @click="logout()"><?= $icon('dang_xuat') ?><span class="name">Đăng xuất</span></button></span>

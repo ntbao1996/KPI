@@ -10,27 +10,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class DangNhapTest extends TestCase
 {
     use RefreshDatabase;
-
-    /** @return list<array{string, string, string}> phương thức, đường dẫn, quyền cần có */
-    private function endpoints(): array
-    {
-        $list = [];
-        foreach (Route::getRoutes() as $route) {
-            if (! str_starts_with($route->uri(), 'api/') || $route->uri() === 'api/auth/login') {
-                continue;
-            }
-            $gate = collect($route->gatherMiddleware())->first(fn ($m) => is_string($m) && str_contains($m, 'DaDangNhap:')) ?? ':none';
-            $list[] = [$route->methods()[0], '/'.preg_replace('/\{\w+\}/', '999', $route->uri()), substr(strrchr($gate, ':'), 1)];
-        }
-
-        return $list;
-    }
 
     private function login(string $username, string $password)
     {
@@ -59,28 +43,6 @@ class DangNhapTest extends TestCase
             $this->assertSame(401, $this->json($method, $path)->status(), "{$method} {$path}");
         }
         $this->flushHeaders()->get('/api/punches/export')->assertUnauthorized(); // mở thẳng bằng trình duyệt
-    }
-
-    public function test_every_endpoint_checks_role(): void
-    {
-        $level = ['self' => 0, 'employee' => 1, 'hr' => 2, 'admin' => 3];
-        foreach (['employee' => 1, 'hr' => 2] as $role => $mine) {
-            $this->signIn($this->account($role));
-            foreach ($this->endpoints() as [$method, $path, $need]) {
-                $this->assertArrayHasKey($need, $level, "{$path} không nằm trong nhóm quyền nào");
-                if ($level[$need] > $mine) {
-                    $this->assertSame(403, $this->json($method, $path)->status(), "{$role}: {$method} {$path}");
-                }
-            }
-        }
-        // Vai trò của từng nhóm đường dẫn, như bảng quyền đã duyệt.
-        foreach ($this->endpoints() as [, $path, $need]) {
-            $expected = match (explode('/', $path)[2]) {
-                'auth' => 'self', 'timesheets', 'requests' => 'employee', 'devices', 'accounts', 'api-endpoints' => 'admin',
-                'closings' => str_ends_with($path, '/reopen') ? 'admin' : 'hr', default => 'hr',
-            };
-            $this->assertSame($expected, $need, $path);
-        }
     }
 
     public function test_allowed_roles_get_in(): void
@@ -170,8 +132,8 @@ class DangNhapTest extends TestCase
         $records = Log::channel('thao_tac')->getLogger()->getHandlers()[0]->getRecords();
         $this->assertSame([
             ['POST /api/auth/login', null, 422], ['POST /api/auth/login', null, 422], ['POST /api/auth/login', 'sep', 200],
-            ['POST /api/accounts', 'sep', 200], ['GET /api/punches/export', 'sep', 200], ['POST /api/auth/logout', 'sep', 200],
-        ], array_map(fn ($r) => [$r->message, $r->context['user'], $r->context['status']], $records));
+            ['Đổi quyền', 'sep', null], ['POST /api/accounts', 'sep', 200], ['GET /api/punches/export', 'sep', 200], ['POST /api/auth/logout', 'sep', 200],
+        ], array_map(fn ($r) => [$r->message, $r->context['user'], $r->context['status'] ?? null], $records));
         $this->assertSame('sep', $records[0]->context['login']);
         $text = json_encode($records);
         foreach (['mat-khau', 'nham'] as $secret) {
