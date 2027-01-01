@@ -7,6 +7,7 @@ use App\Http\Controllers\ChotThangController;
 use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
+use App\Http\Controllers\KetNoiApiController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichTrucController;
 use App\Http\Controllers\LuotChamController;
@@ -64,6 +65,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/employee-links', [AnhXaController::class, 'link']);
         Route::get('/employee-links/template', [AnhXaController::class, 'template']);
         Route::post('/employee-links/import', [AnhXaController::class, 'import']);
+        Route::post('/employee-links/fetch', [AnhXaController::class, 'fetch']);
         Route::post('/employee-links/add', [AnhXaController::class, 'add']);
         Route::post('/employee-links/ignore', [AnhXaController::class, 'ignore']);
         Route::post('/employee-links/people/delete', [AnhXaController::class, 'deletePeople']);
@@ -93,6 +95,10 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::put('/devices/{device}', [MayChamCongController::class, 'update']);
         Route::post('/devices/{device}/test', [MayChamCongController::class, 'test']);
         Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
+
+        Route::get('/api-connection', [KetNoiApiController::class, 'show']);
+        Route::put('/api-connection', [KetNoiApiController::class, 'update']);
+        Route::post('/api-connection/test', [KetNoiApiController::class, 'test']);
 
         Route::get('/accounts', [TaiKhoanController::class, 'index']);
         Route::post('/accounts', [TaiKhoanController::class, 'store']);

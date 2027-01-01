@@ -155,7 +155,7 @@ Mỗi bước chạy được và có test đạt thì mới sang bước sau.
 ### Bổ sung: ánh xạ nhân viên với hệ thống khác
 - **Giai đoạn 1 (đã xong phần code, 01/01/2027):** nạp danh sách từ file ở trang Nhân viên, phần Ánh xạ tài khoản; trùng mã nhân viên (manv) thì tự ghép, trùng tên thì gợi ý để người dùng xác nhận. Ánh xạ nằm chung ở bảng `users`.
 - Khóa ánh xạ là `manguoidung`. `khoa` = 1 là tài khoản bị khóa. Không lưu mật khẩu, chữ ký, vân tay, thông tin liên hệ. Khác nhau thì chỉ báo, không tự ghi đè.
-- **Giai đoạn 2 (chưa làm):** nút Tải từ API: đăng nhập bằng tài khoản, mật khẩu trong `KPIApi/.env` để lấy token, rồi tải danh sách. Cần địa chỉ API và tài liệu.
+- **Giai đoạn 2 (đã xong phần code, 01/01/2027):** trang Kết nối API và nút Tải từ API. Đăng nhập bằng tài khoản, mật khẩu để lấy token, rồi tải danh sách. Mật khẩu mã hóa trong bảng `api_connections`. Còn phải thử với API thật.
 - **Giai đoạn 3 (chưa làm):** tự tải mỗi ngày; người mới, bị khóa hoặc đổi thông tin thì chỉ báo.
 - Hệ thống khác không cho biết mã trên máy chấm công; mã lấy từ máy, được gợi ý theo tên hoặc chọn tay.
 

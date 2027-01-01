@@ -79,10 +79,11 @@
   <label>File tài khoản của hệ thống khác (Excel .xlsx, JSON, CSV hoặc TXT), có cột manguoidung<input type="file" name="file" accept=".xlsx,.json,.csv,.txt,.tsv" required></label>
   <button :disabled="busy">Nạp từ file</button>
   <button type="button" class="alt" @click="template('/employee-links')">Tải file mẫu</button>
+  <button type="button" x-show="map?.has_api" :disabled="busy" @click="fetchApi()">Tải từ API</button>
 </form>
 <template x-if="map">
   <div>
-    <p class="muted" x-text="map.loaded_at ? `Nạp gần nhất ${hms(map.loaded_at)} ${dmy(map.loaded_at)}. Mật khẩu, chữ ký, vân tay và thông tin liên hệ trong file không được lưu.` : 'Chưa nạp file nào. Mã trên máy chấm công tự có khi tải máy.'"></p>
+    <p class="muted" x-text="map.loaded_at ? `Nạp gần nhất ${hms(map.loaded_at)} ${dmy(map.loaded_at)}. Mật khẩu, chữ ký, vân tay và thông tin liên hệ trong file không được lưu.` : 'Chưa nạp danh sách nào. Mã trên máy chấm công tự có khi tải máy.'"></p>
     <p role="group" aria-label="Nhóm">
       <template x-for="[key, label] in Object.entries(map.groups)" :key="key"><button type="button" :class="{ alt: map.group !== key }" :aria-pressed="map.group === key" :disabled="busy" @click="m.q = ''; loadMap(key)" x-text="`${label} (${map.counts[key]})`"></button></template>
     </p>

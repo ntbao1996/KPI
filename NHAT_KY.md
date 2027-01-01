@@ -4,6 +4,13 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Kết nối API**
+- Thêm trang Kết nối API cho quản trị: địa chỉ, tài khoản, cách lấy token, địa chỉ danh sách, nút Thử kết nối. Bảng mới `api_connections`, chỉ một kết nối.
+- Trang Nhân viên, phần Ánh xạ tài khoản có nút Tải từ API; cách ghép giống nạp từ file.
+- Mật khẩu được mã hóa và không hiện lại; đổi máy chủ thì phải nhập lại; token không lưu. API chia trang thì báo lỗi, không lưu thiếu.
+- Mới thử bằng API giả, chưa có địa chỉ API thật.
+- Lùi lại: `php artisan migrate:rollback --step=1`, chỉ mất cấu hình kết nối.
+
 **Gộp còn hai bảng: tài khoản và thông tin nhân viên**
 - `users` là bảng tài khoản: đăng nhập, mã chấm công, tên trên máy, người tương ứng ở hệ thống khác. `employees` chỉ còn thông tin nhân viên, thêm mã nhân viên, giới tính, ngày sinh, điện thoại, email, chức danh. Bỏ `external_people`, `employee_links`.
 - Nhân viên nào cũng có một dòng tài khoản giữ mã, nhưng chỉ đăng nhập được khi quản trị cấp tên và mật khẩu.

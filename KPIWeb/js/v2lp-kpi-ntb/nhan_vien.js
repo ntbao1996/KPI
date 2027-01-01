@@ -90,6 +90,14 @@ function view() {
         return message;
       });
     },
+    fetchApi() {
+      return this.run(async () => {
+        const { message, group } = await api('POST', '/employee-links/fetch');
+        this.m.q = '';
+        await this.fetchMap(group);
+        return message;
+      });
+    },
     get picks() { return ['suggested', 'codes', 'external', 'ignored'].includes(this.map.group); },
     get allPicked() { return this.picked.length === this.map.rows.length; },
     pickAll() { this.picked = this.allPicked ? [] : this.map.rows.map((r) => r.id); },

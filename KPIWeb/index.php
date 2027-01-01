@@ -16,18 +16,19 @@ $pages = [
     'dang_nhap' => 'Đăng nhập',
     'don_tu' => 'Đơn từ',
     'tai_khoan' => 'Tài khoản',
+    'ket_noi_api' => 'Kết nối API',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
-$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan'];
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api'];
 $menu = [
     'Chấm công' => ['bang_cong' => 'Bảng công', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
     'Nhân sự' => ['nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ'],
-    'Hệ thống' => ['may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản'],
+    'Hệ thống' => ['may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản', 'ket_noi_api' => 'Kết nối API'],
 ];
 // Trang con thì sáng mục cha.
 $parents = ['sua_nhan_vien' => 'nhan_vien', 'don_vi' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
 // Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
-$needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin'];
+$needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin'];
 
 $page = $_GET['page'] ?? 'bang_cong';
 if (! is_string($page) || ! isset($pages[$page])) {
