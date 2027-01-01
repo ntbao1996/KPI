@@ -7,7 +7,7 @@ use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Process;
 
 /** Gọi SDK 32-bit của hãng qua ChamCong.DeviceBridge.exe, mỗi lần một tiến trình riêng. */
-final readonly class KetNoiSdk implements KetNoiMay
+final readonly class KetNoiSdk implements KetNoiMay, TaoMaTrenMay
 {
     private const MARKER = '@@RESULT ';
 
@@ -41,7 +41,26 @@ final readonly class KetNoiSdk implements KetNoiMay
         );
     }
 
-    private function run(MayChamCong $device, string $action, int $timeout): array
+    public function canCreate(): bool
+    {
+        return $this->sdk === 'fpclock';
+    }
+
+    public function codes(MayChamCong $device, array $known): array
+    {
+        $r = $this->run($device, 'codes', config('cham_cong.read_timeout'), array_map(fn ($code) => ['Code' => $code], $known));
+
+        return array_map(fn ($u) => ['code' => $u['Code'], 'name' => $u['Name'] ?? '', 'fingers' => $u['Fingers'], 'admin' => $u['Admin'], 'status' => $u['Status']], $r['Users']);
+    }
+
+    public function addPeople(MayChamCong $device, array $people): array
+    {
+        $r = $this->run($device, 'add', config('cham_cong.read_timeout'), array_map(fn ($p) => ['Code' => $p['code'], 'Name' => $p['name']], $people));
+
+        return array_map(fn ($u) => ['code' => $u['Code'], 'name' => $u['Name'] ?? '', 'status' => $u['Status']], $r['Users']);
+    }
+
+    private function run(MayChamCong $device, string $action, int $timeout, array $people = []): array
     {
         $exe = config('cham_cong.bridge_path');
         if (! is_file($exe)) {
@@ -63,6 +82,7 @@ final readonly class KetNoiSdk implements KetNoiMay
                 'Port' => $device->port,
                 'MachineNumber' => $device->machine_number,
                 'Password' => (int) $device->comm_password,
+                'Add' => $people,
             ], JSON_THROW_ON_ERROR))->run([$exe]);
         } catch (ProcessTimedOutException) {
             throw new LoiThietBi("Máy không phản hồi sau {$timeout} giây.");

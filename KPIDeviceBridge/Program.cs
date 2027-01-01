@@ -9,14 +9,22 @@ namespace ChamCong.DeviceBridge
     public class Request
     {
         public string Sdk { get; set; }        // "zk" | "fpclock"
-        public string Action { get; set; }     // "test" | "read"
+        public string Action { get; set; }     // "test" | "read" | "codes" | "add"
         public string Host { get; set; }
         public int Port { get; set; }
         public int MachineNumber { get; set; }
         public int Password { get; set; }
+        public List<UserRow> Add { get; set; } = new List<UserRow>();   // "add": người cần thêm; "codes": mã web đang có, để hỏi mã nào còn chờ vân tay
     }
 
-    public class UserRow { public string Code { get; set; } public string Name { get; set; } }
+    public class UserRow
+    {
+        public string Code { get; set; }
+        public string Name { get; set; }
+        public int Fingers { get; set; }
+        public bool Admin { get; set; }
+        public string Status { get; set; }     // "codes": "ready" | "waiting" | "missing"; "add": "added" | "exists" | "failed"
+    }
 
     public class LogRow
     {

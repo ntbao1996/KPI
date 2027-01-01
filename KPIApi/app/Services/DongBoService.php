@@ -103,7 +103,7 @@ final readonly class DongBoService
     }
 
     /** Mỗi máy chỉ một lượt kết nối tại một thời điểm. */
-    private function exclusive(MayChamCong $device, Closure $work): mixed
+    public function exclusive(MayChamCong $device, Closure $work): mixed
     {
         $lock = Cache::lock("device:{$device->id}", config('cham_cong.read_timeout') + 120);
         if (! $lock->get()) {

@@ -4,6 +4,17 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Sắp lại giao diện tab Tạo mã**
+- Chia hai phần Chưa có mã và Trên máy; mở Trên máy thì tự đọc máy. Xem lại đủ danh sách trong hộp thoại rồi mới gửi, kết quả hiện ngay ở đó.
+- Mã chưa biết của ai có nút Ghép, mở thẳng mã đó ở tab Ghép mã. Chỉ đổi giao diện.
+
+**Tạo mã chấm công mới và gửi lên máy**
+- Trang Nhân viên có tab Tạo mã: chọn người chưa có mã, web gửi mã và tên (chữ hoa không dấu) lên máy FP_CLOCK. Máy nhận rồi web mới gắn mã cho nhân viên. Vân tay phải lấy tại máy.
+- Mã đề xuất là số lớn nhất đang có cộng một, không dùng lại số trống. Mã từ 9000 trở lên dành để thử. Mã đã có trên máy, trên web hoặc từng có lượt chấm thì không gửi.
+- Xem được danh sách mã đọc trực tiếp từ máy: dùng được, chờ lấy vân tay, chưa biết của ai, không có trên máy.
+- Lần đầu web ghi lên máy thật: mã thử 9999, tên THU WEB. Máy nhận, 59 người cũ giữ nguyên. Ghi bằng hàm `SetUserName`; mã chỉ vào danh sách của máy sau khi có vân tay. Chưa thử lấy vân tay cho 9999.
+- Quyền mới Tạo mã trên máy chấm công, mặc định chỉ quản trị có. ZKTeco chưa hỗ trợ. Không đổi MySQL. Thêm `TaoMaTest`.
+
 **Sửa giao diện form nhân viên**
 - Khoa phòng tên dài làm ô chọn rộng hơn cột, đè lên ô Chức danh. Ô chọn trong form dạng lưới giờ luôn vừa cột; form Kết nối API cũng dùng chung quy tắc này.
 - Liên kết có icon (Quay lại, Thêm mới, Sửa trong danh sách nhân viên) giờ có khung như nút.

@@ -103,4 +103,5 @@ Trong `KPIApi`, viết lớp theo `app/ThietBi/KetNoiMay.php`, đăng ký trong 
 - Một đơn nghỉ phép, chế độ, không lương dài tối đa 200 ngày; nghỉ tuần đăng ký từng ngày.
 - Dữ liệu nhân sự (`.sql`, `.csv`, Excel) không được đưa vào Git.
 - Driver ZKTeco chưa thử với máy thật. Driver FP_CLOCK đã đọc được lượt chấm và tên; tên trên máy không dấu.
+- Web chỉ ghi lên máy FP_CLOCK ở tab Tạo mã của trang Nhân viên: thêm mã và tên mới, không sửa, không xóa, không đụng vân tay. Các chức năng khác chỉ đọc.
 - Mật khẩu kết nối máy được mã hóa bằng `APP_KEY`; đổi hoặc mất khóa này thì phải nhập lại.

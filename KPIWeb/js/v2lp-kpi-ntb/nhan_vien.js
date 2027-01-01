@@ -1,9 +1,13 @@
 function view() {
-  const mode = ['map', 'file'].includes(param('mode')) ? param('mode') : 'list';
+  const mode = ['map', 'file', 'code'].includes(param('mode')) ? param('mode') : 'list';
   return page({
     f: { q: mode === 'list' ? param('q') : '', dept: param('dept'), show: param('show') }, data: null,
     mode, m: { group: param('group'), q: mode === 'map' ? param('q') : '' }, map: null, picked: [], chosen: [],
     staff: null, staffPeople: {}, staffFields: [], apiId: '',
+    maker: null, deviceId: '', c: { q: '', dept: '' }, making: [], typed: {}, codeTab: 'new', review: [], results: null, onDevice: null, d: { q: '', show: '' },
+    CODE_SHOWS: { '': 'Tất cả trên máy', ready: 'Đã ghép nhân viên', unknown: 'Chưa biết của ai', waiting: 'Chờ lấy vân tay', missing: 'Không còn trên máy' },
+    CODE_TAGS: { ready: 'Dùng được', unknown: 'Chưa biết của ai', waiting: 'Chờ lấy vân tay', missing: 'Không còn trên máy' },
+    CODE_RESULTS: { added: 'Máy đã nhận', exists: 'Mã đã có người dùng trên máy, không ghi', failed: 'Máy không nhận' },
     FIELDS: { name: 'Tên', position: 'Chức vụ', gender: 'Giới tính', birthday: 'Ngày sinh', phone: 'Điện thoại', email: 'Email', job_title: 'Chức danh nghề nghiệp', department: 'Khoa phòng' },
     STATUS: { name: 'Trùng tên, xem có đúng người không', many: 'Có nhiều người cùng tên, hãy chọn', unknown: 'Không có ai cùng tên trên web' },
     HINTS: {
@@ -24,7 +28,13 @@ function view() {
         remember('nhan_vien', this.f);
       });
       // Mở thẳng phần không có quyền thì về danh sách.
-      const need = { file: 'employees.import', map: 'employees.link' }[this.mode];
+      const need = { file: 'employees.import', map: 'employees.link', code: 'employees.device' }[this.mode];
+      this.$watch('c', () => {
+        this.pageNo.code = 1;
+        const ids = this.makeRows.map((p) => p.id);
+        this.making = this.making.filter((id) => ids.includes(id));
+      });
+      this.$watch('d', () => { this.pageNo.device = 1; });
       let user;
       this.run(async () => { user = await whoami; }).then(() => this.show(!need || allowed(user, need) ? this.mode : 'list'));
     },
@@ -48,6 +58,7 @@ function view() {
           remember('nhan_vien', { mode });
         });
       }
+      if (mode === 'code') return this.run(() => this.fetchMaker());
       return mode === 'map' ? this.loadMap(this.m.group) : this.load();
     },
     load() {
@@ -119,6 +130,66 @@ function view() {
         return message;
       });
     },
+
+    // Tạo mã mới: chọn người, gửi mã và tên lên máy, máy nhận thì mới gắn mã trên web.
+    async fetchMaker() {
+      this.maker = await api('GET', '/employees/device-codes');
+      this.making = [];
+      this.typed = {};
+      if (!this.maker.devices.some((x) => x.id == this.deviceId)) this.deviceId = String(this.maker.devices[0]?.id ?? '');
+      remember('nhan_vien', { mode: 'code' });
+    },
+    get makeRows() {
+      const q = fold(this.c.q.trim());
+      return this.maker.people.filter((p) => [p.name, p.staff_code].some((v) => fold(v).includes(q)) && (!this.c.dept || p.department === this.c.dept));
+    },
+    get makeDepartments() { return [...new Set(this.maker.people.map((p) => p.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi')); },
+    /** Mã của từng người đang chọn: mã tự gõ, còn lại lấy lần lượt từ số tiếp theo. */
+    get newCodes() {
+      const codes = {};
+      const typed = this.making.map((id) => this.typed[id]).filter(Boolean);
+      let next = this.maker.next;
+      for (const { id } of this.maker.people) {
+        if (!this.making.includes(id)) continue;
+        while (typed.includes(String(next))) next++;
+        codes[id] = this.typed[id] || String(next++);
+      }
+      return codes;
+    },
+    get deviceName() { return this.maker.devices.find((x) => x.id == this.deviceId)?.name ?? ''; },
+    /** Xem lại danh sách trong hộp thoại rồi mới gửi. */
+    reviewCodes() {
+      const codes = this.newCodes;
+      this.errors = [];
+      this.results = null;
+      this.review = this.maker.people.filter((p) => codes[p.id]).map((p) => ({ id: p.id, code: codes[p.id], name: p.name, device_name: p.device_name }));
+      this.$refs.codes.showModal();
+    },
+    sendCodes() {
+      if (this.results) return;
+      return this.run(async () => {
+        const { results } = await api('POST', `/employees/device-codes/${this.deviceId}`, { people: this.review.map((p) => ({ employee_id: p.id, code: p.code })) });
+        this.results = results;
+        this.onDevice = null;
+        await this.fetchMaker();
+      });
+    },
+    readDevice() {
+      return this.run(async () => {
+        this.onDevice = null;
+        const data = await api('GET', `/employees/device-codes/${this.deviceId}`);
+        for (const r of data.rows) r.show = r.status === 'ready' && !r.employee ? 'unknown' : r.status;
+        this.pageNo.device = 1;
+        this.onDevice = data;
+      });
+    },
+    get deviceRows() {
+      const q = fold(this.d.q.trim());
+      return (this.onDevice?.rows ?? []).filter((r) => [r.code, r.name, r.employee].some((v) => fold(v).includes(q)) && this.hasShow(r, this.d.show));
+    },
+    /** Mã web còn giữ mà máy không có thì chỉ hiện khi chọn riêng. */
+    hasShow: (r, show) => (show ? r.show === show : r.show !== 'missing'),
+    codeCount(show) { return (this.onDevice?.rows ?? []).filter((r) => this.hasShow(r, show)).length; },
 
     loadMap(group) { this.pageNo.map = 1; return this.run(() => this.fetchMap(group)); },
     async fetchMap(group) {

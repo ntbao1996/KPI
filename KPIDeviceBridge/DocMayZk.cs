@@ -8,6 +8,7 @@ namespace ChamCong.DeviceBridge
     {
         public static Response Run(Request q)
         {
+            if (q.Action != "test" && q.Action != "read") throw new DeviceException("Loại máy này chưa tạo mã từ web được.");
             var type = Type.GetTypeFromProgID("zkemkeeper.ZKEM")
                 ?? throw new DeviceException("Chưa đăng ký zkemkeeper.dll (32-bit) trên máy này.");
             dynamic zk = Activator.CreateInstance(type);

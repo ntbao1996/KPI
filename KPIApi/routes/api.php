@@ -13,6 +13,7 @@ use App\Http\Controllers\KhoaPhongNgoaiController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichTrucController;
 use App\Http\Controllers\LuotChamController;
+use App\Http\Controllers\MaChamCongController;
 use App\Http\Controllers\MayChamCongController;
 use App\Http\Controllers\NgoaiLeController;
 use App\Http\Controllers\NhanVienController;
@@ -81,6 +82,11 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/employees/template', [NhanVienController::class, 'template']);
         Route::post('/employees/import', [NhanVienController::class, 'import']);
         Route::post('/employees/fetch', [NhanVienController::class, 'fetch']);
+    });
+    $need('employees.device', function () {
+        Route::get('/employees/device-codes', [MaChamCongController::class, 'index']);
+        Route::get('/employees/device-codes/{device}', [MaChamCongController::class, 'show']);
+        Route::post('/employees/device-codes/{device}', [MaChamCongController::class, 'store']);
     });
     $need('employees.delete', function () {
         Route::post('/employees/delete', [NhanVienController::class, 'destroyMany']);

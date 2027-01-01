@@ -2,6 +2,7 @@
   <button type="button" :class="{ alt: mode !== 'list' }" :aria-pressed="mode === 'list'" :disabled="busy" @click="show('list')" data-icon="ds">Danh sách</button>
   <button type="button" x-show="can('employees.import')" :class="{ alt: mode !== 'file' }" :aria-pressed="mode === 'file'" :disabled="busy" @click="show('file')" data-icon="nap" title="Nạp nhân viên từ API hoặc file">Nạp dữ liệu</button>
   <button type="button" x-show="can('employees.link')" :class="{ alt: mode !== 'map' }" :aria-pressed="mode === 'map'" :disabled="busy" @click="show('map')" data-icon="ghep" title="Ghép mã trên máy chấm công và tài khoản hệ thống khác với nhân viên">Ghép mã</button>
+  <button type="button" x-show="can('employees.device')" :class="{ alt: mode !== 'code' }" :aria-pressed="mode === 'code'" :disabled="busy" @click="show('code')" data-icon="them" title="Tạo mã chấm công mới và gửi lên máy">Tạo mã</button>
 </p>
 <div x-show="mode === 'list'">
 <template x-if="data">
@@ -154,6 +155,83 @@
       </tbody>
     </table></div>
 <?php phan_trang('map.rows', 'map') ?>
+  </div>
+</template>
+</div>
+<div x-show="mode === 'code'" x-cloak>
+<template x-if="maker">
+  <div>
+    <p class="msg warn" x-show="!maker.devices.length">Chưa có máy nào tạo mã được. Máy phải đang bật và thuộc loại FP_CLOCK, xem ở trang Máy chấm công.</p>
+    <div class="panel" :class="{ nopick: codeTab === 'device' }">
+      <div class="bar">
+        <span role="group" aria-label="Danh sách mã">
+          <button type="button" :class="{ alt: codeTab !== 'new' }" :aria-pressed="codeTab === 'new'" @click="codeTab = 'new'" x-text="`Chưa có mã (${maker.people.length})`" data-icon="nguoi"></button>
+          <button type="button" :class="{ alt: codeTab !== 'device' }" :aria-pressed="codeTab === 'device'" :disabled="busy || !deviceId" @click="codeTab = 'device'; onDevice || readDevice()" x-text="onDevice ? `Trên máy (${codeCount('')})` : 'Trên máy'" data-icon="ds" title="Danh sách mã đọc trực tiếp từ máy"></button>
+        </span>
+        <span class="end"><select x-show="maker.devices.length > 1" x-model="deviceId" :disabled="busy" aria-label="Máy chấm công" @change="onDevice = null; codeTab = 'new'"><template x-for="x in maker.devices" :key="x.id"><option :value="x.id" :selected="x.id == deviceId" x-text="x.name"></option></template></select>
+        <button type="button" x-show="codeTab === 'new'" :disabled="busy || !making.length || !deviceId" @click="reviewCodes()" x-text="`Gửi lên máy (${making.length})`" data-icon="gui" title="Xem lại rồi gửi mã và tên của người đang chọn lên máy"></button>
+        <button type="button" class="alt" x-show="codeTab === 'device'" :disabled="busy" @click="readDevice()" data-icon="tai" title="Đọc lại danh sách từ máy, không ghi gì lên máy">Đọc lại</button></span>
+      </div>
+      <div x-show="codeTab === 'new'">
+        <div class="bar split">
+          <input type="search" x-model="c.q" placeholder="Tìm tên, mã nhân viên" aria-label="Tìm người chưa có mã">
+          <select x-model="c.dept" aria-label="Khoa phòng"><option value="">Mọi khoa phòng</option><template x-for="name in makeDepartments" :key="name"><option :value="name" x-text="name"></option></template></select>
+          <button type="button" class="alt" :disabled="busy || !makeRows.length" @click="making = making.length ? [] : makeRows.map((p) => p.id)" x-text="making.length ? 'Bỏ chọn' : `Chọn hết (${makeRows.length})`" :data-icon="making.length ? 'bo_chon' : 'chon'" title="Chọn mọi người đang lọc"></button>
+          <span class="muted" x-text="`Mã mới từ ${maker.next}. Gửi xong, nhân viên đến máy lấy vân tay đúng mã của mình.`"></span>
+        </div>
+        <p class="note warn" x-show="maker.unknown && maker.people.length"><span x-text="`${maker.unknown} mã chưa biết của ai. Ghép trước, vì người cần tạo có thể đã có mã.`"></span> <button type="button" class="link" x-show="can('employees.link')" :disabled="busy" @click="m = { group: 'codes', q: '' }; show('map')" data-icon="ghep">Ghép mã</button></p>
+        <div class="table"><table>
+          <thead><tr><th><input type="checkbox" aria-label="Chọn cả trang này" title="Chọn cả trang này" x-effect="$el.checked = allChosen(cut(makeRows, 'code').map((p) => p.id), making)" @change="making = choosePage(cut(makeRows, 'code').map((p) => p.id), making, $el.checked)"></th><th>Nhân viên</th><th>Khoa phòng</th><th>Tên trên máy</th><th>Mã mới</th></tr></thead>
+          <tbody>
+            <template x-for="p in cut(makeRows, 'code')" :key="p.id">
+              <tr :class="{ on: making.includes(p.id) }">
+                <td><input type="checkbox" :value="p.id" x-model.number="making" :aria-label="`Chọn ${p.name}`"></td>
+                <td><strong x-text="p.name"></strong><div class="muted" x-text="[p.staff_code, p.job_title].filter(Boolean).join(', ')"></div></td>
+                <td x-text="p.department"></td><td x-text="p.device_name"></td>
+                <td><input class="code" inputmode="numeric" maxlength="8" x-show="making.includes(p.id)" :disabled="busy" :aria-label="`Mã mới của ${p.name}`" title="Sửa được trước khi gửi" x-effect="$el.value = newCodes[p.id] ?? ''" @change="typed = { ...typed, [p.id]: $el.value.trim() }"><span class="muted" x-show="!making.includes(p.id)">chưa chọn</span></td>
+              </tr>
+            </template>
+            <tr x-show="!makeRows.length"><td></td><td colspan="4" x-text="maker.people.length ? 'Không có ai phù hợp.' : 'Ai đang làm cũng đã có mã.'"></td></tr>
+          </tbody>
+        </table></div>
+<?php phan_trang('makeRows', 'code') ?>
+      </div>
+      <div x-show="codeTab === 'device'">
+        <div class="bar split" x-show="onDevice">
+          <input type="search" x-model="d.q" placeholder="Tìm mã, tên" aria-label="Tìm mã trên máy">
+          <select x-model="d.show" aria-label="Tình trạng mã"><template x-for="[key, label] in Object.entries(CODE_SHOWS)" :key="key"><option :value="key" x-text="`${label} (${codeCount(key)})`"></option></template></select>
+          <span class="muted" x-text="onDevice ? `${deviceRows.length} mã, đọc lúc ${hms(onDevice.read_at)}` : ''"></span>
+        </div>
+        <p class="note muted" x-show="!onDevice" x-text="busy ? 'Đang đọc máy, mất vài giây…' : 'Chưa đọc được máy. Bấm Đọc lại để thử lần nữa.'"></p>
+        <div class="table" x-show="onDevice"><table>
+          <thead><tr><th>Mã</th><th>Tên trên máy</th><th>Nhân viên</th><th>Vân tay</th><th>Tình trạng</th><th></th></tr></thead>
+          <tbody>
+            <template x-for="r in cut(deviceRows, 'device')" :key="r.code">
+              <tr><td><strong x-text="r.code"></strong></td><td><span x-text="r.name"></span> <span class="tag warn" x-show="r.admin">Quản trị máy</span></td>
+                <td><span x-text="r.employee"></span> <span class="tag error" x-show="r.left">Nghỉ việc</span></td><td x-text="r.fingers || ''"></td>
+                <td><span class="tag" :class="{ warn: ['waiting', 'unknown'].includes(r.show), error: r.show === 'missing' }" x-text="CODE_TAGS[r.show]"></span></td>
+                <td><button type="button" class="alt" x-show="r.show === 'unknown' && can('employees.link')" :disabled="busy" @click="m = { group: 'codes', q: r.code }; show('map')" data-icon="ghep" title="Chọn nhân viên dùng mã này">Ghép</button></td></tr>
+            </template>
+            <tr x-show="!deviceRows.length"><td colspan="6">Không có mã phù hợp.</td></tr>
+          </tbody>
+        </table></div>
+<?php phan_trang('deviceRows', 'device') ?>
+      </div>
+    </div>
+    <dialog class="modal small" x-ref="codes" aria-labelledby="codes-title" @cancel="busy && $event.preventDefault()">
+      <form @submit.prevent="sendCodes()">
+        <header><h2 id="codes-title" x-text="results ? 'Kết quả gửi mã' : `Gửi ${review.length} mã lên máy ${deviceName}`"></h2><span class="muted" x-show="results" x-text="`Máy nhận ${(results ?? []).filter((r) => r.status === 'added').length}/${results?.length} mã`"></span></header>
+        <div class="body">
+          <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
+          <p class="muted" x-text="results ? 'Mã máy đã nhận thì nhân viên đến máy, mở đúng mã của mình rồi lấy vân tay.' : 'Xem kỹ trước khi gửi: web thêm được nhưng không xóa được mã trên máy.'"></p>
+          <div class="table"><table>
+            <thead><tr><th>Mã</th><th>Nhân viên</th><th>Tên trên máy</th><th x-show="results">Kết quả</th></tr></thead>
+            <tbody><template x-for="r in results ?? review" :key="`${r.code} ${r.name}`"><tr><td><strong x-text="r.code"></strong></td><td x-text="r.name"></td><td x-text="r.device_name"></td><td x-show="results"><span class="tag" :class="{ error: r.status !== 'added' }" x-text="CODE_RESULTS[r.status]"></span></td></tr></template></tbody>
+          </table></div>
+        </div>
+        <footer><span class="muted" x-show="busy">Đang gửi, đừng đóng trang…</span><button type="button" class="alt" :disabled="busy" @click="$refs.codes.close()" x-text="results ? 'Đóng' : 'Hủy'" data-icon="dong"></button><button x-show="!results" :disabled="busy" data-icon="gui">Gửi</button></footer>
+      </form>
+    </dialog>
   </div>
 </template>
 </div>

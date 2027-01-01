@@ -62,6 +62,10 @@ label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
 /* Tên dài trong ô chọn không được đẩy ô rộng hơn cột. */
 form.grid label, form div.grid label { grid-template-columns: minmax(0, 1fr); }
 form.grid > div > p { margin: 0; }
+input.code { width: 110px; }
+.bar [role="group"] { margin: 0; }
+.note { margin: 0; padding: 8px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+tr.on td { background: var(--blue-tint); }
 input, select, button { height: 36px; font: inherit; border: 1px solid #b9c5cf; border-radius: 6px; }
 input, select { max-width: 100%; padding: 0 10px; background: #fff; color: var(--ink); font-size: 14px; }
 input:hover, select:hover { border-color: #8d9daa; }
@@ -77,7 +81,7 @@ button:disabled { opacity: .5; cursor: default; }
 button.link { height: auto; padding: 0; background: none; border: 0; color: var(--blue); text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 button.link:disabled { opacity: 1; }
 /* Nhóm nút chọn cách xem */
-[role="group"] { display: inline-flex; gap: 2px; margin: 0 0 16px; padding: 3px; background: #e2e9ee; border-radius: var(--radius); }
+[role="group"] { display: inline-flex; flex-wrap: wrap; gap: 2px; margin: 0 0 16px; padding: 3px; background: #e2e9ee; border-radius: var(--radius); }
 [role="group"] button, [role="group"] button:hover { height: 32px; background: #fff; border-color: transparent; color: var(--ink); }
 [role="group"] button.alt { background: transparent; color: var(--soft); }
 [role="group"] button.alt:hover { color: var(--ink); }
@@ -166,6 +170,8 @@ body.guest form.row :is(input, button) { width: 100%; height: 42px; }
 
 /* Bảng tick quyền ở trang Tài khoản. */
 .modal { width: min(1040px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; overflow: hidden; color: var(--ink); background: var(--card); border: 0; border-radius: var(--radius); box-shadow: 0 16px 48px rgba(16, 38, 58, .35); }
+.modal.small { width: min(680px, calc(100vw - 24px)); }
+.modal .body > p { margin-top: 0; }
 .modal::backdrop { background: rgba(16, 38, 58, .5); }
 .modal form { display: flex; flex-direction: column; max-height: calc(100vh - 32px); margin: 0; }
 .modal header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }

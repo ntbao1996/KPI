@@ -10,7 +10,7 @@ final class DanhMucQuyen
         'timesheets' => ['Bảng công của mọi người', ['view' => 'Xem', 'close' => 'Chốt tháng', 'export' => 'Xuất Excel', 'reopen' => 'Mở lại tháng đã chốt']],
         'requests' => ['Đơn từ của mọi người', ['view' => 'Xem', 'edit' => 'Nhập hộ', 'approve' => 'Duyệt cấp 2, hủy đơn đã duyệt']],
         'punches' => ['Dữ liệu chấm', ['view' => 'Xem', 'export' => 'Xuất CSV']],
-        'employees' => ['Nhân viên', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa', 'import' => 'Nạp từ API, file', 'link' => 'Ghép mã']],
+        'employees' => ['Nhân viên', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa', 'import' => 'Nạp từ API, file', 'link' => 'Ghép mã', 'device' => 'Tạo mã trên máy chấm công']],
         'schedules' => ['Lịch làm việc', ['view' => 'Xem', 'edit' => 'Thêm, sửa']],
         'calendar' => ['Lịch trực, ngày lễ, ngày mổ', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa']],
         'exemptions' => ['Ngoại lệ', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa']],
@@ -41,7 +41,7 @@ final class DanhMucQuyen
     {
         return match ($role) {
             'admin' => self::all(),
-            'hr' => array_values(array_filter(self::all(), fn ($p) => $p !== 'timesheets.reopen' && ! str_starts_with($p, 'devices.'))),
+            'hr' => array_values(array_filter(self::all(), fn ($p) => ! in_array($p, ['timesheets.reopen', 'employees.device'], true) && ! str_starts_with($p, 'devices.'))),
             default => [],
         };
     }
