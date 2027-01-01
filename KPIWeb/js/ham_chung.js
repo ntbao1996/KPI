@@ -27,6 +27,7 @@ async function api(method, path, body) {
   }
   // Hết phiên hoặc còn mật khẩu tạm: sang trang đăng nhập, làm xong thì quay lại đây.
   if ((response.status === 401 || data.must_change_password) && param('page') !== 'dang_nhap' && !response.ok) {
+    keepAccount(null);
     location.replace(query({ page: 'dang_nhap', next: location.search.slice(1) }));
     return new Promise(() => {});
   }
@@ -61,14 +62,30 @@ function page(own) {
 const param = (name) => new URLSearchParams(location.search).get(name) ?? '';
 const query = (values) => '?' + new URLSearchParams(values);
 
+/** Người đăng nhập ở lần tải trang trước trong tab này, chỉ để vẽ menu ngay. Quyền thật do API kiểm tra. */
+const ACCOUNT_KEY = 'tai_khoan';
+function keepAccount(user) {
+  try {
+    user ? sessionStorage.setItem(ACCOUNT_KEY, JSON.stringify(user)) : sessionStorage.removeItem(ACCOUNT_KEY);
+  } catch {}
+}
+function keptAccount() {
+  try {
+    return JSON.parse(sessionStorage.getItem(ACCOUNT_KEY));
+  } catch {
+    return null;
+  }
+}
+
 /** Người đang đăng nhập; null nếu chưa. */
 const whoami = api('GET', '/auth/me').catch(() => null);
+whoami.then(keepAccount);
 
 /** Phần chung quanh mọi trang: menu theo quyền và đăng xuất. */
 function session() {
   const LEVEL = { employee: 1, hr: 2, admin: 3 };
   return {
-    account: null, tip: '', mini: document.documentElement.classList.contains('mini'),
+    account: keptAccount(), tip: '', mini: document.documentElement.classList.contains('mini'),
     async init() { this.account = await whoami; },
     can(need) { return !!this.account && !this.account.must_change_password && LEVEL[this.account.role] >= LEVEL[need]; },
     toggleMenu() {
@@ -93,6 +110,7 @@ function session() {
       } catch (e) {
         return alert(`Chưa đăng xuất được. ${e.errors?.[0] ?? ''}`);
       }
+      keepAccount(null);
       location.href = '?page=dang_nhap';
     },
   };

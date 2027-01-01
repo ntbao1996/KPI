@@ -9,6 +9,7 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 - API trả mã 200 nhưng để token trống thì hiện lời báo của API. Đã lấy được token từ HIS thật; chưa tải danh mục thật.
 - Thêm cột `network` vào `api_endpoints`; API đã khai thành nội bộ.
 - Nội dung trang rộng kín màn hình.
+- Menu hiện ngay khi chuyển trang: trình duyệt nhớ tên và quyền trong tab đang mở, xong vẫn hỏi lại máy chủ. Đăng xuất hoặc hết phiên thì xóa.
 - Lùi lại: `php artisan migrate:rollback --step=1`, chỉ mất loại địa chỉ.
 
 **Đặt lại mật khẩu quản trị, chỉ dùng một bản**
