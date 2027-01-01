@@ -9,6 +9,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -69,6 +70,11 @@ final class TaiTuApi
             $body = [$api->username_field => $api->username, $api->password_field => $this->password($api)];
             $login = $this->call($api, fn (PendingRequest $http) => ($api->login_format === 'form' ? $http->asForm() : $http->asJson())->post($api->url, $body), [$this->password($api)]);
             $token = data_get($login, $api->token_path);
+            // Có API trả mã 200 cả khi từ chối đăng nhập, chỉ để token trống.
+            if (in_array($token, [null, '', false, []], true) && Arr::has($login, $api->token_path)) {
+                $said = $this->said($login, [$this->password($api)]);
+                throw new LoiKetNoiApi("{$api->name}: API không cấp token".($said === '' ? '' : ", báo \"{$said}\"").'. Kiểm tra tài khoản, mật khẩu và tên trường tài khoản, mật khẩu ở mục Nâng cao.');
+            }
             if (! is_string($token) || trim($token) === '') {
                 throw new LoiKetNoiApi("{$api->name}: không thấy token ở vị trí \"{$api->token_path}\". Kết quả có: {$this->keys($login)}.");
             }
@@ -124,7 +130,7 @@ final class TaiTuApi
             /** @var Response $response */
             $response = $send(Http::timeout($api->timeout)->connectTimeout(min(10, $api->timeout))->withoutRedirecting()->acceptJson());
         } catch (ConnectionException $e) {
-            throw new LoiKetNoiApi("{$api->name}: không kết nối được. ".Str::before($e->getMessage(), ' (see '));
+            throw new LoiKetNoiApi("{$api->name}: không kết nối được. ".Str::before($e->getMessage(), ' (see ').$this->hint($api, $e->getMessage()));
         } catch (InvalidArgumentException) {
             throw new LoiKetNoiApi("{$api->name}: địa chỉ hoặc token không hợp lệ.");
         }
@@ -133,12 +139,29 @@ final class TaiTuApi
         }
         $data = json_decode($response->body(), true);
         if (! $response->successful()) {
-            $said = is_array($data) && is_string($data['message'] ?? null) ? Str::limit($data['message'], 200) : '';
-            $said = Str::contains($said, array_filter($secrets)) ? '' : $said;
+            $said = $this->said($data, $secrets);
             throw new LoiKetNoiApi("{$api->name}: API trả lỗi {$response->status()}".($said === '' ? '.' : ", \"{$said}\"."));
         }
 
         return is_array($data) ? $data : throw new LoiKetNoiApi("{$api->name}: kết quả không phải JSON. Kiểm tra lại địa chỉ.");
+    }
+
+    /** Lời báo của API, bỏ trống nếu có chứa mật khẩu hoặc token. */
+    private function said(mixed $data, array $secrets): string
+    {
+        $said = is_array($data) && is_string($data['message'] ?? null) ? trim($data['message']) : '';
+
+        return Str::contains($said, array_filter($secrets)) ? '' : Str::limit($said, 200);
+    }
+
+    /** Gợi ý cách sửa khi không tìm ra máy chủ. */
+    private function hint(KetNoiApi $api, string $error): string
+    {
+        return match (true) {
+            ! str_contains($error, 'Could not resolve host') => '',
+            $api->network === 'online' => '. Kiểm tra lại địa chỉ và kết nối Internet.',
+            default => '. Máy chạy web không tra được tên máy chủ nội bộ này; nhờ bộ phận mạng đặt DNS nội bộ cho máy.',
+        };
     }
 
     /** Tên các trường ở hai mức đầu, không kèm giá trị. */

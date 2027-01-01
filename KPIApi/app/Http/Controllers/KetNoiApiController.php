@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 /** Khai báo các API của hệ thống khác. Chỉ quản trị. */
 class KetNoiApiController extends Controller
 {
-    private const LABELS = ['name' => 'tên API', 'type' => 'loại', 'url' => 'địa chỉ', 'timeout' => 'thời gian chờ', 'enabled' => 'trạng thái',
+    private const LABELS = ['name' => 'tên API', 'type' => 'loại', 'url' => 'địa chỉ', 'network' => 'loại địa chỉ', 'timeout' => 'thời gian chờ', 'enabled' => 'trạng thái',
         'login_format' => 'kiểu gửi', 'username_field' => 'tên trường tài khoản', 'password_field' => 'tên trường mật khẩu', 'username' => 'tài khoản', 'password' => 'mật khẩu',
         'token_path' => 'vị trí token', 'token_header' => 'header gửi token', 'token_prefix' => 'chữ đứng trước token',
         'token_endpoint_id' => 'API lấy token', 'provides' => 'dữ liệu', 'method' => 'cách gọi', 'list_path' => 'vị trí danh sách'];
@@ -88,7 +88,8 @@ class KetNoiApiController extends Controller
         $path = ['string', 'max:100', 'regex:/^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$/'];
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100', Rule::unique('api_endpoints')->ignore($endpoint)],
-            'url' => ['required', 'string', 'max:500', 'url:http,https', 'not_regex:/[@#]/'],
+            'network' => 'required|in:internal,online',
+            'url' => ['required', 'string', 'max:500', $request->input('network') === 'online' ? 'url:https' : 'url:http,https', 'not_regex:/[@#]/'],
             'timeout' => 'required|integer|between:5,60', 'enabled' => 'required|boolean', 'password' => 'nullable|string|max:255',
         ] + ($endpoint->type === 'token' ? [
             'login_format' => 'required|in:json,form', 'username_field' => $field, 'password_field' => [...$field, 'different:username_field'], 'username' => 'required|string|max:150',
@@ -96,7 +97,7 @@ class KetNoiApiController extends Controller
         ] : [
             'token_endpoint_id' => ['required', 'integer', Rule::exists('api_endpoints', 'id')->where('type', 'token')],
             'provides' => 'required|in:departments,staff', 'method' => 'required|in:GET,POST', 'list_path' => ['nullable', ...$path],
-        ]), ['not_regex' => 'Ô :attribute không được chứa @ hoặc #; tài khoản và mật khẩu điền ở ô riêng.', 'regex' => 'Ô :attribute có ký tự không hợp lệ.'], self::LABELS);
+        ]), ['url.url' => $request->input('network') === 'online' ? 'Địa chỉ online phải bắt đầu bằng https://.' : 'Địa chỉ phải bắt đầu bằng http:// hoặc https://.', 'not_regex' => 'Ô :attribute không được chứa @ hoặc #; tài khoản và mật khẩu điền ở ô riêng.', 'regex' => 'Ô :attribute có ký tự không hợp lệ.'], self::LABELS);
         $password = $data['password'] ?? null;
         unset($data['password']);
         $endpoint->fill($data + ($endpoint->type === 'token' ? ['token_prefix' => null] : ['list_path' => null]));

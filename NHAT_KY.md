@@ -4,6 +4,13 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**API nội bộ hay online**
+- Mỗi API có loại địa chỉ. Online bắt buộc https; nội bộ dùng được http, có cảnh báo. Không tra được tên máy chủ thì thông báo chỉ cách sửa theo từng loại. Đã cân nhắc ô IP máy chủ, người dùng không cần nên bỏ.
+- API trả mã 200 nhưng để token trống thì hiện lời báo của API. Đã lấy được token từ HIS thật; chưa tải danh mục thật.
+- Thêm cột `network` vào `api_endpoints`; API đã khai thành nội bộ.
+- Nội dung trang rộng kín màn hình.
+- Lùi lại: `php artisan migrate:rollback --step=1`, chỉ mất loại địa chỉ.
+
 **Đặt lại mật khẩu quản trị, chỉ dùng một bản**
 - Thêm `dat_lai_mat_khau.bat` cho quản trị quên mật khẩu. Lệnh `account:create-admin` dùng kiểu gõ ẩn, người dùng chạy mà chưa tạo được tài khoản.
 - Dữ liệu trên MySQL hiện là demo nên chỉ chạy bản cổng 8080. Đã chép từ `demo.sqlite` sang: 2 máy, 2 API, 133.858 lượt chấm tải từ máy thật; bỏ 391 lượt giả.

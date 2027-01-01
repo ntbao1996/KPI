@@ -9,7 +9,7 @@
           <tr>
             <td><span x-text="e.name"></span> <span class="muted" x-show="!e.enabled">(đang tắt)</span></td>
             <td><span x-text="TYPES[e.type]"></span><div class="muted" x-show="e.type === 'data'" x-text="`${PROVIDES[e.provides]}, dùng ${nameOf(e.token_endpoint_id)}`"></div></td>
-            <td class="url" x-text="e.url"></td>
+            <td class="url"><span x-text="e.url"></span><div class="muted" x-text="NETWORKS[e.network]"></div></td>
             <td><span x-text="e.last_run_at ? `${dmy(e.last_run_at)} ${hms(e.last_run_at).slice(0, 5)}` : ''"></span><div class="error" x-show="e.last_error" x-text="e.last_error"></div></td>
             <td>
               <button :disabled="busy" @click="test(e)">Thử</button>
@@ -27,7 +27,8 @@
       <div class="grid">
         <label>Loại<select x-model="form.type" :disabled="!!form.id"><option value="token">1. Lấy token</option><option value="data">2. Lấy thông tin</option></select></label>
         <label>Tên API<input x-ref="name" x-model="form.name" required maxlength="100"></label>
-        <label>Địa chỉ<input type="url" x-model="form.url" required maxlength="500" placeholder="https://…"></label>
+        <label>Loại địa chỉ<select x-model="form.network"><option value="internal">Nội bộ (trong mạng bệnh viện)</option><option value="online">Online (qua Internet)</option></select></label>
+        <label>Địa chỉ<input type="url" x-model="form.url" required maxlength="500" :placeholder="form.network === 'online' ? 'https://…' : 'http://… hoặc https://…'" :pattern="form.network === 'online' ? 'https://.*' : 'https?://.*'" :title="form.network === 'online' ? 'Địa chỉ online phải bắt đầu bằng https://' : ''"></label>
         <template x-if="form.type === 'token'"><label>Tài khoản<input x-model="form.username" required maxlength="150" autocomplete="off" autocapitalize="none"></label></template>
         <template x-if="form.type === 'token'"><label>Mật khẩu<input type="password" x-model="form.password" maxlength="255" autocomplete="new-password" :required="!form.id" :placeholder="form.id ? 'giữ nguyên' : ''"></label></template>
         <template x-if="form.type === 'token'"><label>Vị trí token trong kết quả, ví dụ data.token<input x-model="form.token_path" required maxlength="100" autocapitalize="none"></label></template>

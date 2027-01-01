@@ -1,6 +1,6 @@
 function view() {
   const empty = (type = 'token') => ({
-    id: null, type, name: '', url: '', timeout: 30, active: '1', password: '',
+    id: null, type, name: '', network: 'internal', url: '', timeout: 30, active: '1', password: '',
     username: '', token_path: 'token', login_format: 'json', username_field: 'username', password_field: 'password', token_header: 'Authorization', token_prefix: 'Bearer',
     token_endpoint_id: '', provides: '', method: 'GET', list_path: '',
   });
@@ -10,7 +10,7 @@ function view() {
   };
   const origin = (url) => { try { return new URL(url).origin; } catch { return ''; } };
   return page({
-    list: null, form: empty(),
+    list: null, form: empty(), NETWORKS: { internal: 'Nội bộ', online: 'Online' },
     TYPES: { token: '1. Lấy token', data: '2. Lấy thông tin' }, PROVIDES: { departments: 'Khoa phòng', staff: 'Nhân viên' },
     init() {
       this.run(async () => {
@@ -37,9 +37,9 @@ function view() {
     },
     save() {
       return this.run(async () => {
-        const { id, type, name, url, timeout, active, password } = this.form;
+        const { id, type, name, network, url, timeout, active, password } = this.form;
         const own = Object.fromEntries(FIELDS[type].map((key) => [key, this.form[key]]));
-        const { message } = await api(id ? 'PUT' : 'POST', '/api-endpoints' + (id ? `/${id}` : ''), { type, name, url, timeout, enabled: active === '1', password, ...own });
+        const { message } = await api(id ? 'PUT' : 'POST', '/api-endpoints' + (id ? `/${id}` : ''), { type, name, network, url, timeout, enabled: active === '1', password, ...own });
         await this.load();
         this.edit(null);
         return message;

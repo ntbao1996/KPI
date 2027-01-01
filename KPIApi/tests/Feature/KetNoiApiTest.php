@@ -19,10 +19,10 @@ class KetNoiApiTest extends TestCase
 
     private const SECRET = 'mat-khau-api-bi-mat';
 
-    private const LOGIN = ['type' => 'token', 'name' => 'Đăng nhập', 'url' => 'https://he-thong.test/api/login', 'timeout' => 20, 'enabled' => true, 'login_format' => 'json', 'username_field' => 'tendangnhap', 'password_field' => 'matkhau',
+    private const LOGIN = ['type' => 'token', 'name' => 'Đăng nhập', 'network' => 'internal', 'url' => 'https://he-thong.test/api/login', 'timeout' => 20, 'enabled' => true, 'login_format' => 'json', 'username_field' => 'tendangnhap', 'password_field' => 'matkhau',
         'username' => 'ketnoi', 'password' => self::SECRET, 'token_path' => 'data.token', 'token_header' => 'Authorization', 'token_prefix' => 'Bearer'];
 
-    private const STAFF = ['type' => 'data', 'name' => 'Nhân viên', 'url' => 'https://he-thong.test/api/users?all=1', 'timeout' => 20, 'enabled' => true, 'token_endpoint_id' => 1, 'provides' => 'staff', 'method' => 'GET', 'list_path' => ''];
+    private const STAFF = ['type' => 'data', 'name' => 'Nhân viên', 'network' => 'internal', 'url' => 'https://he-thong.test/api/users?all=1', 'timeout' => 20, 'enabled' => true, 'token_endpoint_id' => 1, 'provides' => 'staff', 'method' => 'GET', 'list_path' => ''];
 
     private const DEPARTMENTS = ['name' => 'Khoa phòng', 'url' => 'https://he-thong.test/api/khoa', 'provides' => 'departments'] + self::STAFF;
 
@@ -99,6 +99,20 @@ class KetNoiApiTest extends TestCase
         $this->assertSame(['data', 3], [KetNoiApi::find(2)->type, KetNoiApi::count()]); // loại không đổi được
     }
 
+    public function test_internal_and_online_addresses(): void
+    {
+        $this->addAll();
+        $save = fn (array $change) => $this->putJson('/api/api-endpoints/1', $change + self::LOGIN);
+        $save(['network' => 'x'])->assertJsonValidationErrors('network');
+        $save(['network' => 'online', 'url' => 'http://he-thong.test/api/login'])->assertJsonValidationErrors(['url' => 'https://']);
+        $save(['url' => 'http://he-thong.test/api/login'])->assertOk();
+        Http::swap(new Factory);
+        Http::fake(fn () => Http::failedConnection('cURL error 6: Could not resolve host: he-thong.test (see https://curl.se)'));
+        $this->assertStringContainsString('DNS nội bộ', $this->postJson('/api/api-endpoints/1/test')->assertStatus(422)->json('message'));
+        $save(['network' => 'online'])->assertOk();
+        $this->assertStringContainsString('Internet', $this->postJson('/api/api-endpoints/1/test')->assertStatus(422)->json('message'));
+    }
+
     public function test_token_api_in_use_cannot_be_deleted(): void
     {
         $this->addAll();
@@ -157,6 +171,9 @@ class KetNoiApiTest extends TestCase
             'API trả lỗi 401, "Sai tài khoản"' => [[], ['message' => 'Sai tài khoản'], 401],
             'API trả lỗi 400.' => [[], ['message' => 'Sai: '.self::SECRET], 400],
             'không thấy token ở vị trí "data.token". Kết quả có: data.access_token, ok' => [[], ['data' => ['access_token' => 'token-bi-mat'], 'ok' => 1]],
+            'API không cấp token, báo "Sai mật khẩu". Kiểm tra' => [[], ['status' => 0, 'data' => ['token' => null], 'message' => 'Sai mật khẩu']],
+            'API không cấp token. Kiểm tra' => [[], ['data' => ['token' => ''], 'message' => 'Sai: '.self::SECRET]],
+            'không thấy token ở vị trí "data.token". Kết quả có: data.token.' => [[], ['data' => ['token' => ['x' => 1]]]],
             'chuyển sang địa chỉ khác' => [[], '', 302],
             'không phải JSON' => ['<html>', $token],
             'API trả lỗi 500.' => [['message' => 'hỏng token-bi-mat'], $token, 200, 500],
