@@ -2,14 +2,22 @@
 
 namespace Tests\Feature;
 
+use App\Models\CaTruc;
 use App\Models\ChotThang;
 use App\Models\DonTu;
 use App\Models\DotLich;
 use App\Models\LichLamViec;
 use App\Models\LichThucTe;
+use App\Models\LuotCham;
+use App\Models\MayChamCong;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
+use App\Services\BangCongThangService;
+use App\Services\ChotThangService;
+use App\Services\NghiBuService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class LichThucTeTest extends TestCase
@@ -18,94 +26,182 @@ class LichThucTeTest extends TestCase
 
     private NhanVien $person;
 
-    /** 2026-12-07 là thứ Hai. */
+    /** Tuần thử: thứ Hai 2027-01-11 đến 2027-01-17, lập vào thứ Năm tuần trước. Chủ nhật nghỉ. */
     protected function setUp(): void
     {
         parent::setUp();
-        $this->travelTo('2026-12-01 06:00:00');
+        $this->travelTo('2027-01-07 09:00:00');
         $this->person = NhanVien::create(['name' => 'Trần A', 'code' => '11']);
         $period = DotLich::create(['name' => 'Đợt 1', 'starts_on' => '2026-11-16']);
-        foreach ([[1, 'am', 'normal', 420, 660], [1, 'pm', 'normal', 780, 1020], [5, 'am', 'normal', 420, 660], [5, 'am', 'no_surgery', 405, 660]] as [$weekday, $session, $kind, $from, $to]) {
-            LichLamViec::insert(['schedule_period_id' => $period->id, 'employee_id' => $this->person->id, 'weekday' => $weekday, 'session' => $session, 'kind' => $kind, 'starts_min' => $from, 'ends_min' => $to]);
+        foreach (range(1, 6) as $weekday) {
+            foreach (['am' => [420, 660], 'pm' => [780, 1020]] as $session => [$from, $to]) {
+                LichLamViec::insert(['schedule_period_id' => $period->id, 'employee_id' => $this->person->id, 'weekday' => $weekday, 'session' => $session, 'kind' => 'normal', 'starts_min' => $from, 'ends_min' => $to]);
+            }
         }
+        NgayLich::create(['date' => '2027-01-15', 'has_surgery' => true]);
         $this->signIn($this->account('admin'));
     }
 
-    private function change(string $date, ?array $am, ?array $pm)
+    private function mark(string $date, string $mark, array $extra = [])
     {
-        $slot = fn (?array $s) => ['from' => $s[0] ?? null, 'to' => $s[1] ?? null];
-
-        return $this->putJson("/api/actual-schedules/{$this->person->id}/{$date}", ['s' => ['am' => $slot($am), 'pm' => $slot($pm)]]);
+        return $this->putJson("/api/actual-schedules/{$this->person->id}/{$date}", ['mark' => $mark] + $extra);
     }
 
-    public function test_week_inherits_fixed_schedule(): void
+    private function override(string $date, string $mark, ?string $reason = 'Đổi ca')
     {
-        NgayLich::create(['date' => '2026-12-11', 'has_surgery' => false]);
-        $this->getJson('/api/actual-schedules?date=2026-12-09')->assertOk()
-            ->assertJsonPath('week', '2026-12-07')->assertJsonPath('people.0.hours', 12.25)
-            ->assertJsonPath('people.0.days.2026-12-07', ['changed' => false, 'working' => true, 'slots' => ['am' => ['from' => '07:00', 'to' => '11:00'], 'pm' => ['from' => '13:00', 'to' => '17:00']]])
-            ->assertJsonPath('people.0.days.2026-12-11.slots.am.from', '06:45'); // thứ Sáu không mổ
+        return $this->postJson("/api/actual-schedules/{$this->person->id}/{$date}/override", ['mark' => $mark, 'reason' => $reason]);
     }
 
-    public function test_changed_day_drives_timesheet_and_can_be_reset(): void
+    private function finalize(string $monday = '2027-01-11')
     {
-        $this->change('2026-12-07', ['08:00', '11:00'], null)->assertOk();
-        $this->change('2026-12-08', ['07:00', '11:00'], null)->assertOk(); // thứ Ba vốn nghỉ
-        $this->change('2026-12-08', ['07:00', '10:00'], null)->assertOk(); // sửa lại lần nữa
-        $this->assertSame(4, LichThucTe::count());
-        $this->getJson('/api/actual-schedules?date=2026-12-07')->assertJsonPath('people.0.days.2026-12-07.changed', true)->assertJsonPath('people.0.hours', 10);
-        $this->travelTo('2026-12-20 12:00:00');
-        $rows = collect($this->getJson('/api/timesheets?from=2026-12-07&to=2026-12-08')->assertOk()->json('rows'))->keyBy('date');
-        $this->assertSame(['am'], array_keys($rows['2026-12-07']['sessions']));
-        $this->assertSame(['am'], array_keys($rows['2026-12-08']['sessions']));
-        $this->postJson("/api/actual-schedules/{$this->person->id}/2026-12-07/delete")->assertOk();
-        $rows = collect($this->getJson('/api/timesheets?from=2026-12-07&to=2026-12-08')->json('rows'))->keyBy('date');
-        $this->assertSame(['am', 'pm'], array_keys($rows['2026-12-07']['sessions']));
+        return $this->postJson("/api/actual-weeks/{$monday}/finalize");
     }
 
-    public function test_day_off_removes_the_day(): void
+    private function day(string $date): array
     {
-        $this->change('2026-12-07', null, null)->assertOk();
-        $this->travelTo('2026-12-20 12:00:00');
-        $this->getJson('/api/timesheets?from=2026-12-07&to=2026-12-07')->assertJsonCount(0, 'rows');
+        return $this->getJson("/api/actual-schedules?date={$date}")->assertOk()->json("people.0.days.{$date}");
     }
 
-    public function test_requests_follow_actual_schedule(): void
+    private function timesheet(string $from, string $to): array
     {
-        $leave = fn (string $date) => $this->postJson('/api/requests', ['kind' => 'leave', 'employee_id' => $this->person->id, 'date' => $date, 'sessions' => ['am'], 'session' => 'am', 'leave_type' => 'P', 'reason' => 'Việc nhà']);
-        $leave('2026-12-08')->assertUnprocessable();
-        $this->change('2026-12-08', ['07:00', '11:00'], null)->assertOk();
-        $leave('2026-12-08')->assertSuccessful();
+        return collect($this->getJson("/api/timesheets?from={$from}&to={$to}")->assertOk()->json('rows'))->keyBy('date')->all();
     }
 
-    public function test_bad_input_leave_and_closed_month(): void
+    private function punches(string $date, string ...$clocks): void
     {
-        $this->change('2026-12-07', ['11:00', '07:00'], null)->assertJsonValidationErrors('s');
-        $this->change('2026-12-07', ['07:00', null], null)->assertJsonValidationErrors('s');
-        $this->change('2026-12-07', ['07:00', '13:30'], ['13:00', '17:00'])->assertJsonValidationErrors('s');
-        $this->change('2026-13-07', ['07:00', '11:00'], null)->assertNotFound();
-        $this->getJson('/api/actual-schedules?date=x')->assertJsonValidationErrors('date');
-        DonTu::forceCreate(['employee_id' => $this->person->id, 'kind' => 'leave', 'date' => '2026-12-07', 'session' => 'pm', 'leave_type' => 'P', 'status' => 'approved', 'reason' => 'x', 'created_by' => auth()->id()]);
-        $this->change('2026-12-07', ['07:00', '11:00'], null)->assertJsonValidationErrors('s'); // mất buổi đang nghỉ phép
-        $this->change('2026-12-07', null, ['13:00', '17:00'])->assertOk();
-        $this->person->update(['left_on' => '2026-12-10']);
-        $this->change('2026-12-11', ['07:00', '11:00'], null)->assertJsonValidationErrors('s');
-        ChotThang::forceCreate(['month' => '2026-12', 'version' => 1, 'closed_by' => auth()->id(), 'closed_at' => now()]);
-        $this->change('2026-12-08', ['07:00', '11:00'], null)->assertJsonValidationErrors('date');
-        $this->postJson("/api/actual-schedules/{$this->person->id}/2026-12-07/delete")->assertJsonValidationErrors('date');
+        $device = MayChamCong::first() ?? MayChamCong::create(['name' => 'Cổng', 'driver' => 'demo', 'host' => 'h']);
+        LuotCham::insert(array_map(fn ($c) => ['device_id' => $device->id, 'code' => '11', 'punched_at' => "{$date} {$c}"], $clocks));
     }
 
-    public function test_rights_and_deleting_employee(): void
+    public function test_week_starts_from_fixed_schedule_and_duties(): void
     {
-        $this->change('2026-12-08', ['07:00', '11:00'], null)->assertOk();
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-12', 'role' => 'nurse']);
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-14', 'role' => 'leader']);
+        $this->getJson('/api/actual-schedules?date=2027-01-13')->assertOk()->assertJsonPath('week', '2027-01-11')->assertJsonPath('locked', false)
+            ->assertJsonPath('finalized', null)->assertJsonPath('remind', '2027-01-11')->assertJsonPath('people.0.hours', 44);
+        $this->assertSame(['full', 'nurse'], [$this->day('2027-01-12')['mark'], $this->day('2027-01-12')['duty']]);
+        $this->assertSame('am', $this->day('2027-01-13')['mark']); // hôm ra trực
+        $this->assertSame('full', $this->day('2027-01-15')['mark']); // trực lãnh đạo không có nghỉ bù
+    }
+
+    public function test_finalized_week_drives_timesheet_and_keeps_fixed_times(): void
+    {
+        $this->mark('2027-01-12', 'am')->assertOk();
+        $this->mark('2027-01-13', 'off')->assertOk();
+        $this->mark('2027-01-17', 'custom', ['s' => ['am' => ['from' => '08:00', 'to' => '10:00']]])->assertOk();
+        $this->travelTo('2027-01-20 12:00:00');
+        $this->assertSame(['am', 'pm'], array_keys($this->timesheet('2027-01-12', '2027-01-12')['2027-01-12']['sessions'])); // chưa chốt thì theo lịch cố định
+        $this->getJson('/api/timesheets?from=2027-01-12&to=2027-01-12')->assertJsonPath('open_weeks', ['2027-01-11']);
+        $this->travelTo('2027-01-07 09:00:00');
+        $this->finalize()->assertOk();
+        $this->finalize()->assertJsonValidationErrors('mark');
+        $this->assertSame(7, LichThucTe::whereNotNull('fixed')->count());
+
+        LichLamViec::query()->update(['starts_min' => 400]); // đổi lịch cố định sau khi chốt
+        $this->punches('2027-01-12', '07:10:00', '11:00:00');
+        $this->travelTo('2027-01-20 12:00:00');
+        $rows = $this->timesheet('2027-01-11', '2027-01-17');
+        $this->assertSame(['am'], array_keys($rows['2027-01-12']['sessions']));
+        $this->assertSame([10, 240], [$rows['2027-01-12']['sessions']['am']['late'], $rows['2027-01-12']['work_minutes']]);
+        $this->assertArrayNotHasKey('2027-01-13', $rows);
+        $this->assertSame('08:00', $rows['2027-01-17']['sessions']['am']['from']);
+        $this->getJson('/api/timesheets?from=2027-01-12&to=2027-01-12')->assertJsonPath('open_weeks', []);
+    }
+
+    public function test_locked_week_needs_right_and_reason(): void
+    {
+        $this->finalize()->assertOk();
+        $this->mark('2027-01-12', 'am')->assertJsonValidationErrors('mark');
+        $this->override('2027-01-12', 'am', null)->assertJsonValidationErrors('reason');
+        $this->override('2027-01-12', 'am')->assertOk();
+        $this->assertNotNull(LichThucTe::where('date', '2027-01-12')->value('fixed'));
+        $this->getJson('/api/actual-schedules?date=2027-01-12')->assertJsonPath('changes.0.before', 'Cả ngày')->assertJsonPath('changes.0.after', 'S')->assertJsonPath('changes.0.reason', 'Đổi ca');
+        $this->mark('2027-01-06', 'am')->assertJsonValidationErrors('mark'); // tuần đã bắt đầu
+        NgayLich::create(['date' => '2027-01-08', 'has_surgery' => false]);
+        $this->signIn($this->account('hr'));
+        $this->override('2027-01-12', 'full')->assertForbidden();
+        $this->finalize('2027-01-04')->assertJsonValidationErrors('mark');
+        $this->signIn($this->account('admin'));
+        $this->finalize('2027-01-04')->assertOk(); // chốt muộn
+    }
+
+    public function test_finalize_checks(): void
+    {
+        $this->finalize('2027-01-12')->assertNotFound();
+        $this->finalize('2027-01-18')->assertJsonValidationErrors('mark'); // thứ Sáu chưa đánh dấu mổ
+        $this->mark('2027-01-12', 'am')->assertOk();
+        $entry = ['employee_id' => $this->person->id, 'kind' => 'leave', 'date' => '2027-01-12', 'session' => 'pm', 'leave_type' => 'P', 'status' => 'approved', 'reason' => 'x', 'created_by' => auth()->id()];
+        DonTu::forceCreate($entry);
+        $this->assertStringContainsString('đã có đơn nghỉ', $this->finalize()->assertJsonValidationErrors('mark')->json('message'));
+        $this->assertSame(0, DB::table('actual_weeks')->count());
+        $this->mark('2027-01-12', 'full')->assertOk();
+        $this->finalize()->assertOk();
+    }
+
+    public function test_marks_must_fit_the_day(): void
+    {
+        $this->mark('2027-01-17', 'am')->assertJsonValidationErrors('mark'); // Chủ nhật không có lịch
+        $this->mark('2027-01-12', 'custom', ['s' => ['am' => ['from' => '08:00', 'to' => '10:00']]])->assertJsonValidationErrors('mark');
+        foreach ([[], ['am' => ['from' => '10:00', 'to' => '08:00']], ['am' => ['from' => '10:00']], ['am' => ['from' => '08:00', 'to' => '12:00'], 'pm' => ['from' => '11:00', 'to' => '15:00']]] as $s) {
+            $this->mark('2027-01-17', 'custom', ['s' => $s])->assertJsonValidationErrors('mark');
+        }
+        $this->mark('2027-01-12', 'la')->assertJsonValidationErrors('mark');
+        $this->mark('2027-13-12', 'am')->assertNotFound();
+        $this->person->update(['left_on' => '2027-01-13']);
+        $this->mark('2027-01-14', 'am')->assertJsonValidationErrors('mark');
+        ChotThang::forceCreate(['month' => '2027-01', 'version' => 1, 'closed_by' => auth()->id(), 'closed_at' => now()]);
+        $this->mark('2027-01-12', 'am')->assertJsonValidationErrors('date');
+        $this->finalize()->assertJsonValidationErrors('date');
+    }
+
+    public function test_holiday_rest_stays_in_its_month(): void
+    {
+        $this->mark('2027-01-12', 'holiday')->assertJsonValidationErrors('mark'); // tháng chưa có ngày lễ
+        NgayLich::create(['date' => '2027-01-01', 'is_holiday' => true]);
+        $this->mark('2027-01-12', 'am_holiday')->assertOk();
+        $this->mark('2027-01-13', 'holiday')->assertJsonValidationErrors('mark'); // còn một buổi
+        $this->mark('2027-01-13', 'am_holiday')->assertOk();
+        $this->mark('2027-01-14', 'am_holiday')->assertJsonValidationErrors('mark');
+        $this->mark('2027-02-02', 'holiday')->assertJsonValidationErrors('mark'); // khác tháng
+        $this->finalize()->assertOk();
+
+        // Đã làm ngày lễ, bù bằng lịch tuần thì không còn nhắc chọn và không xin bù lần nữa.
+        $this->punches('2027-01-01', '07:00', '11:00', '13:00', '17:00');
+        $this->travelTo('2027-01-18 12:00:00');
+        $source = collect($this->getJson("/api/requests/options?month=2027-01&employee_id={$this->person->id}")->assertOk()->json('sources'))->firstWhere('type', 'holiday');
+        $source === null || $this->assertSame([2, 2], [$source['earned'], $source['used']]);
+        $months = app(BangCongThangService::class)->months(NhanVien::all(), Carbon::parse('2027-01-01'));
+        $this->assertSame(0, $months[$this->person->id]['month']['holiday_unchosen']);
+        $sources = app(NghiBuService::class)->sources($this->person, Carbon::parse('2027-01-01'));
+        $this->assertSame([2, 2], [$sources[0]['earned'], $sources[0]['used']]);
+    }
+
+    public function test_rest_after_duty_uses_the_compensation(): void
+    {
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-12', 'role' => 'nurse']);
+        $this->finalize()->assertOk();
+        $sources = app(NghiBuService::class)->sources($this->person, Carbon::parse('2027-01-01'));
+        $this->assertSame([['type' => 'duty', 'date' => '2027-01-12', 'earned' => 1, 'used' => 1]], $sources);
+    }
+
+    public function test_leader_duty_is_only_counted(): void
+    {
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-12', 'role' => 'leader']);
+        $this->getJson('/api/calendar?month=2027-01')->assertJsonPath('totals.0.leader', 1)->assertJsonPath('totals.0.nurse', 0);
+        $this->travelTo('2027-01-20 12:00:00');
+        $this->assertNull($this->timesheet('2027-01-12', '2027-01-12')['2027-01-12']['duty']);
+    }
+
+    public function test_closing_month_needs_finalized_weeks_and_deleting_employee(): void
+    {
+        $this->travelTo('2027-02-02 12:00:00');
+        $blocking = app(ChotThangService::class)->check(Carbon::parse('2027-01-01'), collect([['name' => 'x', 'result' => null]]))['blocking'];
+        $this->assertStringContainsString('04/01, 11/01, 18/01, 25/01', implode(' ', $blocking));
+        $this->travelTo('2027-01-07 09:00:00');
+        $this->mark('2027-01-12', 'am')->assertOk();
         LichLamViec::query()->delete();
         $remove = fn (bool $with) => $this->postJson('/api/employees/delete', ['ids' => [$this->person->id], 'with_schedules' => $with]);
-        $this->assertStringContainsString('có lịch thực tế', $remove(false)->assertUnprocessable()->json('message'));
-        $this->signIn($this->account('employee', $this->person->id));
-        $this->change('2026-12-08', ['07:00', '11:00'], null)->assertForbidden();
-        $this->getJson('/api/actual-schedules')->assertForbidden();
-        $this->person->account->delete();
-        $this->signIn($this->account('admin'));
+        $this->assertStringContainsString('có lịch tuần', $remove(false)->assertUnprocessable()->json('message'));
         $remove(true)->assertOk();
         $this->assertSame(0, LichThucTe::count());
     }

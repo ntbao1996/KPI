@@ -13,6 +13,7 @@
 <template x-if="data">
   <div>
     <p class="msg warn" x-show="!data.has_schedule">Ngày bắt đầu chưa có đợt lịch nào áp dụng, nên chưa tính được công.</p>
+    <p class="msg warn" x-show="data.open_weeks.length"><span x-text="`Chưa chốt lịch tuần bắt đầu ${data.open_weeks.map(dmy).join(', ')}. Đang tạm tính theo lịch cố định.`"></span> <a x-show="can('schedules.view')" :href="`?page=lich_lam_viec&tab=actual&date=${data.open_weeks[0]}`">Mở lịch tuần</a></p>
     <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('calendar.edit')" :href="`?page=lich_truc&month=${(data.unmarked_fridays[0] ?? '').slice(0, 7)}`">Đánh dấu</a></p>
     <p class="msg ok" x-show="data.closed_months.length" x-text="`Tháng ${data.closed_months.map(my).join(', ')} đã chốt, nên hiện số liệu tại lúc chốt.`"></p>
     <details class="msg warn" x-show="data.no_code.length">

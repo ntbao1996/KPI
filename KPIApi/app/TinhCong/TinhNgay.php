@@ -10,8 +10,8 @@ use DateTimeImmutable;
  */
 final readonly class TinhNgay
 {
-    /** Nghỉ được cộng giờ như có làm. Các loại khác (KL, off, comp_holiday) không cộng. */
-    private const CREDITED = ['P', 'CD', 'comp_duty', 'comp_sunday'];
+    /** Nghỉ được cộng giờ như có làm. Các loại khác (KL, off, comp_duty, comp_holiday) không cộng. */
+    private const CREDITED = ['P', 'CD', 'comp_sunday'];
 
     private LapKeHoachNgay $planner;
 

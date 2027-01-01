@@ -197,12 +197,13 @@ final readonly class TaoDonService
         return $slots->map(fn ($s) => $day->copy()->addMinutes($s->min('starts_min')))->all();
     }
 
-    /** @return Collection<int, LichLamViec> lịch thực tế của ngày này; chưa sửa thì gồm cả lịch thứ Sáu không mổ */
+    /** @return Collection<int, LichLamViec> lịch tuần đã chốt của ngày này, chưa chốt thì lịch cố định; gồm cả lịch thứ Sáu không mổ */
     private function slots(NhanVien $employee, Carbon $day): Collection
     {
         $date = $day->format('Y-m-d');
-        if (($own = LichThucTeService::changed(collect([$employee->id]), $date, $date)[$employee->id][$date] ?? null) !== null) {
-            return collect($own)->map(fn ($s, $session) => new LichLamViec(['session' => $session, 'starts_min' => $s[0], 'ends_min' => $s[1]]))->values();
+        if ($row = LichThucTeService::finalized(collect([$employee->id]), $date, $date)[$employee->id][$date] ?? null) {
+            return collect(LichThucTeService::apply($row->mark, $row->fixed, $row->custom))
+                ->flatMap(fn ($slots) => collect($slots)->map(fn ($s, $session) => new LichLamViec(['session' => $session, 'starts_min' => $s[0], 'ends_min' => $s[1]]))->values());
         }
         $period = DotLich::whereDate('starts_on', '<=', $day)->orderByDesc('starts_on')->first();
 

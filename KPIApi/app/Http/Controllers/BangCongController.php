@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ChotThang;
 use App\Models\DotLich;
+use App\Models\TuanThucTe;
 use App\Services\BangCongService;
 use App\Services\ChotThangService;
 use App\Services\PhamViXem;
@@ -65,6 +66,7 @@ class BangCongController extends Controller
             'from' => $from->format('Y-m-d'), 'to' => $to->format('Y-m-d'), 'q' => $q, 'rows' => $rows,
             'no_code' => $noCode->pluck('name')->values(),
             'unmarked_fridays' => array_values(array_filter($service->unmarkedFridays($from, $to), $open)),
+            'open_weeks' => TuanThucTe::open($from, $to),
             'closed_months' => $closings->keys()->sort()->values(),
             'has_schedule' => DotLich::whereDate('starts_on', '<=', $from)->exists(),
         ]);

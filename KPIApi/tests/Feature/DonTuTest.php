@@ -255,10 +255,10 @@ class DonTuTest extends TestCase
         $this->send($this->staff, $this->comp('duty', '2026-11-30', '2026-12-16'))->assertJsonValidationErrors('source_date'); // dùng rồi
         $this->approved($this->comp('duty', '2026-12-14', '2026-12-15'));
 
-        // Ca 14/12 không trực: buổi nghỉ 15/12 mất giờ. Ca 30/11 đã trực: vẫn được cộng, dù chỉ xem một ngày.
+        // Ca 14/12 không trực: buổi nghỉ 15/12 mất giờ. Ca 30/11 đã trực: được nghỉ nhưng không cộng giờ.
         $this->travelTo('2026-12-20 12:00:00');
         $good = $this->day('2026-12-11');
-        $this->assertSame(['comp_duty', 240], [$good['sessions']['pm']['leave'], $good['sessions']['pm']['minutes']]);
+        $this->assertSame(['comp_duty', 0], [$good['sessions']['pm']['leave'], $good['sessions']['pm']['minutes']]);
         $bad = $this->day('2026-12-15');
         $this->assertSame(['comp_unearned', 0, ['comp_unearned']], [$bad['sessions']['pm']['leave'], $bad['work_minutes'], $bad['notes']]);
         $this->assertSame(['comp_duty' => 1, 'comp_unearned' => 1], $this->month()['leaves']);

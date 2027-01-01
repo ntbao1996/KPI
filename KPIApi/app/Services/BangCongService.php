@@ -64,11 +64,11 @@ final readonly class BangCongService
         [$first, $last] = [$start->format('Y-m-d'), $end->format('Y-m-d')];
 
         $calendar = NgayLich::whereBetween('date', [$first, $last])->get()->keyBy('date');
-        $duties = CaTruc::whereIn('employee_id', $ids)->whereBetween('date', [$first, $last])->get()->groupBy('employee_id')->map->pluck('date');
+        $duties = CaTruc::where('role', '!=', 'leader')->whereIn('employee_id', $ids)->whereBetween('date', [$first, $last])->get()->groupBy('employee_id')->map->pluck('date');
         $exemptions = NgoaiLe::whereIn('employee_id', $ids)->get()->groupBy('employee_id');
         $periods = DotLich::orderByDesc('starts_on')->get();
         $schedules = LichLamViec::whereIn('employee_id', $ids)->get()->groupBy(['employee_id', 'schedule_period_id']);
-        $changed = LichThucTeService::changed($ids, $first, $last);
+        $weekly = LichThucTeService::finalized($ids, $first, $last);
         $punches = LuotCham::whereIn('code', $employees->pluck('code'))
             ->where('punched_at', '>=', $start)->where('punched_at', '<', $end->copy()->addDay())
             ->toBase()->get(['code', 'punched_at'])->groupBy('code');
@@ -86,10 +86,12 @@ final readonly class BangCongService
                 $working = ($e->hired_on === null || $e->hired_on->format('Y-m-d') <= $date) && ($e->left_on === null || $e->left_on->format('Y-m-d') >= $date);
                 $period = $periods->first(fn ($p) => $p->starts_on->format('Y-m-d') <= $date);
                 $slots = $working && $period ? ($schedules[$e->id][$period->id] ?? collect())->where('weekday', $weekday) : collect();
-                $own = $working ? $changed[$e->id][$date] ?? null : null; // ngày đã sửa thì không theo lịch cố định
+                $slots = ['normal' => $this->slots($slots, 'normal'), 'no_surgery' => $this->slots($slots, 'no_surgery')];
+                if ($working && $row = $weekly[$e->id][$date] ?? null) {
+                    $slots = LichThucTeService::apply($row->mark, $row->fixed, $row->custom);
+                }
                 $days[$date] = [
-                    'normal' => $own ?? $this->slots($slots, 'normal'),
-                    'no_surgery' => $own ?? $this->slots($slots, 'no_surgery'),
+                    ...$slots,
                     'holiday' => $calendar[$date]->is_holiday ?? false,
                     'surgery' => $calendar[$date]->has_surgery ?? null,
                     'duty' => $working && ($duties[$e->id] ?? collect())->contains($date),

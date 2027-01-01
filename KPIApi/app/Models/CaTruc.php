@@ -10,7 +10,10 @@ class CaTruc extends Model
 {
     protected $table = 'duties';
 
-    protected $fillable = ['employee_id', 'date', 'note'];
+    /** Trực lãnh đạo là trực từ xa: không chấm, không tính giờ, không nghỉ bù, chỉ đếm số ca. */
+    public const ROLES = ['leader' => 'BS lãnh đạo', 'specialist' => 'BS chuyên môn', 'nurse' => 'Điều dưỡng', 'guard' => 'Bảo vệ'];
+
+    protected $fillable = ['employee_id', 'date', 'note', 'role'];
 
     public function employee(): BelongsTo
     {

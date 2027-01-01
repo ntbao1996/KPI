@@ -206,7 +206,7 @@ class TinhNgayTest extends TestCase
     {
         $pm = fn (string $type, array $day = []) => $this->one(['07:00', '11:00'], ['leaves' => ['pm' => $type]] + $day);
         $this->assertSame(['leave', 'P', 480], [$pm('P')['sessions']['pm']['status'], $pm('P')['sessions']['pm']['leave'], $pm('P')['work_minutes']]);
-        $this->assertSame([480, 480, 480, 240, 240, 240], array_map(fn ($t) => $pm($t)['work_minutes'], ['CD', 'comp_duty', 'comp_sunday', 'KL', 'off', 'comp_holiday']));
+        $this->assertSame([480, 240, 480, 240, 240, 240], array_map(fn ($t) => $pm($t)['work_minutes'], ['CD', 'comp_duty', 'comp_sunday', 'KL', 'off', 'comp_holiday']));
         $this->assertSame(240, $pm('P', ['holiday' => true])['work_minutes']);
         // Người chấm 2 lượt nghỉ một buổi thì chỉ phải chấm cho buổi còn lại.
         $this->assertSame(480, $this->one(['07:00', '11:00'], ['leaves' => ['pm' => 'P']], 2)['work_minutes']);

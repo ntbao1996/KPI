@@ -2,113 +2,268 @@
 
 namespace App\Services;
 
+use App\Models\CaTruc;
 use App\Models\DonTu;
 use App\Models\DotLich;
 use App\Models\LichLamViec;
 use App\Models\LichThucTe;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
+use App\Models\TuanThucTe;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** Lịch thực tế: lấy từ lịch cố định, riêng ngày đã sửa thì theo giờ đã sửa. Bảng công tính theo lịch này. */
+/**
+ * Lịch tuần: mỗi người mỗi ngày một ký hiệu, giờ lấy từ lịch cố định. Chốt tuần rồi bảng công mới tính theo;
+ * tuần chưa chốt thì tạm tính theo lịch cố định.
+ */
 final readonly class LichThucTeService
 {
+    public const MARKS = ['full' => 'Cả ngày', 'am' => 'S', 'off' => 'Nghỉ', 'holiday' => 'LỄ', 'am_holiday' => 'S, LỄ/2', 'custom' => 'Giờ khác'];
+
     private const SESSIONS = ['am' => 'sáng', 'pm' => 'chiều'];
 
     public function __construct(private KhoaThangService $lock) {}
 
-    /**
-     * Các ngày đã sửa.
-     *
-     * @return array<int, array<string, array<string, array{int, int}>>> id nhân viên => ngày => buổi => giờ; ngày nghỉ là mảng rỗng
-     */
-    public static function changed(Collection $ids, string $from, string $to): array
+    /** @return array<int, array<string, LichThucTe>> id nhân viên => ngày => dòng, chỉ các tuần đã chốt */
+    public static function finalized(Collection $ids, string $from, string $to): array
     {
-        $days = [];
-        foreach (LichThucTe::whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])->orderBy('session')->get() as $s) {
-            $days[$s->employee_id][$s->date] ??= [];
-            if ($s->starts_min !== null) {
-                $days[$s->employee_id][$s->date][$s->session] = [$s->starts_min, $s->ends_min];
-            }
+        $rows = [];
+        foreach (LichThucTe::whereIn('employee_id', $ids)->whereBetween('date', [$from, $to])->whereNotNull('fixed')->get() as $r) {
+            $rows[$r->employee_id][$r->date] = $r;
         }
 
-        return $days;
+        return $rows;
     }
 
     /**
-     * @param  Collection<int, NhanVien>  $employees
-     * @return array<int, array<string, array{slots: array<string, array{int, int}>, changed: bool, working: bool}>>
+     * Các buổi phải làm trong ngày theo ký hiệu.
+     *
+     * @param  array{normal: array, no_surgery: array}  $fixed
+     * @return array{normal: array, no_surgery: array}
      */
-    public function between(Collection $employees, Carbon $from, Carbon $to): array
+    public static function apply(string $mark, array $fixed, ?array $custom): array
     {
-        $ids = $employees->pluck('id');
-        [$first, $last] = [$from->format('Y-m-d'), $to->format('Y-m-d')];
-        $changed = self::changed($ids, $first, $last);
-        $periods = DotLich::orderByDesc('starts_on')->get();
-        $fixed = LichLamViec::whereIn('employee_id', $ids)->orderBy('session')->get()->groupBy(['employee_id', 'schedule_period_id']);
-        $surgery = NgayLich::whereBetween('date', [$first, $last])->pluck('has_surgery', 'date');
+        return match ($mark) {
+            'full' => $fixed,
+            'custom' => ['normal' => $custom ?? [], 'no_surgery' => $custom ?? []],
+            'am', 'am_holiday' => array_map(fn ($slots) => array_intersect_key($slots, ['am' => 1]), $fixed),
+            default => ['normal' => [], 'no_surgery' => []],
+        };
+    }
 
+    /** Số buổi nghỉ bù lễ mà ký hiệu này dùng. */
+    private static function holidaySessions(string $mark, array $fixed): int
+    {
+        return match ($mark) {
+            'holiday' => count($fixed['normal']),
+            'am_holiday' => 1,
+            default => 0,
+        };
+    }
+
+    /**
+     * Buổi bù lễ đã dùng trong lịch tuần, theo người. Chỉ tính tuần đã chốt.
+     *
+     * @return array<int, int>
+     */
+    public static function holidayUsed(Collection $ids, string $from, string $to): array
+    {
+        return array_filter(array_map(fn ($days) => array_sum(array_map(fn ($r) => self::holidaySessions($r->mark, $r->fixed), $days)), self::finalized($ids, $from, $to)));
+    }
+
+    /**
+     * Lịch cố định từng ngày, chỉ những ngày người đó còn làm việc.
+     *
+     * @param  Collection<int, NhanVien>  $employees
+     * @return array<int, array<string, array{normal: array, no_surgery: array}>>
+     */
+    private function fixed(Collection $employees, Carbon $from, Carbon $to): array
+    {
+        $periods = DotLich::orderByDesc('starts_on')->get();
+        $schedules = LichLamViec::whereIn('employee_id', $employees->pluck('id'))->orderBy('session')->get()->groupBy(['employee_id', 'schedule_period_id']);
         $result = [];
         foreach ($employees as $e) {
+            $result[$e->id] = [];
             for ($day = $from->copy(); $day <= $to; $day->addDay()) {
                 $date = $day->format('Y-m-d');
-                $working = ($e->hired_on === null || $e->hired_on->format('Y-m-d') <= $date) && ($e->left_on === null || $e->left_on->format('Y-m-d') >= $date);
-                $own = $changed[$e->id][$date] ?? null;
-                $slots = $own ?? [];
-                if ($own === null && $period = $periods->first(fn ($p) => $p->starts_on->format('Y-m-d') <= $date)) {
-                    $week = ($fixed[$e->id][$period->id] ?? collect())->where('weekday', $day->dayOfWeekIso);
-                    $quiet = $day->isFriday() && $surgery->get($date) === false ? $week->where('kind', 'no_surgery') : collect();
-                    $slots = ($quiet->isEmpty() ? $week->where('kind', 'normal') : $quiet)->mapWithKeys(fn ($s) => [$s->session => [$s->starts_min, $s->ends_min]])->all();
+                if (($e->hired_on !== null && $e->hired_on->format('Y-m-d') > $date) || ($e->left_on !== null && $e->left_on->format('Y-m-d') < $date)) {
+                    continue;
                 }
-                $result[$e->id][$date] = ['slots' => $working ? $slots : [], 'changed' => $working && $own !== null, 'working' => $working];
+                $period = $periods->first(fn ($p) => $p->starts_on->format('Y-m-d') <= $date);
+                $slots = $period ? ($schedules[$e->id][$period->id] ?? collect())->where('weekday', $day->dayOfWeekIso) : collect();
+                $of = fn (string $kind) => $slots->where('kind', $kind)->mapWithKeys(fn ($s) => [$s->session => [$s->starts_min, $s->ends_min]])->all();
+                $result[$e->id][$date] = ['normal' => $of('normal'), 'no_surgery' => $of('no_surgery')];
             }
         }
 
         return $result;
     }
 
-    /** @param array<string, array{from?: ?string, to?: ?string}> $input giờ từng buổi; cả hai ô trống là không làm */
-    public function save(NhanVien $employee, Carbon $day, array $input): void
+    /**
+     * Lịch một khoảng ngày để xem và sửa. Ngày chưa có ký hiệu: hôm ra trực là S, còn lại theo lịch cố định.
+     *
+     * @param  Collection<int, NhanVien>  $employees
+     * @return array<int, array<string, array>>
+     */
+    public function days(Collection $employees, Carbon $from, Carbon $to): array
+    {
+        $ids = $employees->pluck('id');
+        [$first, $last] = [$from->format('Y-m-d'), $to->format('Y-m-d')];
+        $rows = LichThucTe::whereIn('employee_id', $ids)->whereBetween('date', [$first, $last])->get()->groupBy('employee_id')->map->keyBy('date');
+        $duties = CaTruc::whereIn('employee_id', $ids)->whereBetween('date', [$from->copy()->subDay()->format('Y-m-d'), $last])->get()->groupBy('employee_id')->map->keyBy('date');
+        $leaves = DonTu::active()->whereIn('employee_id', $ids)->whereIn('kind', ['leave', 'comp'])->overlaps($first, $last)->get()->groupBy('employee_id');
+        $surgery = NgayLich::whereBetween('date', [$first, $last])->pluck('has_surgery', 'date');
+
+        $result = $this->fixed($employees, $from, $to);
+        foreach ($result as $id => $days) {
+            foreach ($days as $date => $fixed) {
+                $row = $rows[$id][$date] ?? null;
+                $fixed = $row?->fixed ?? $fixed;
+                $leave = [];
+                foreach ($leaves[$id] ?? [] as $r) {
+                    if ($r->ends_on === null ? $r->date === $date : $r->date <= $date && $r->ends_on >= $date) {
+                        $leave += $r->ends_on === null ? [$r->session => $r->leaveCode()] : array_fill_keys(['am', 'pm'], $r->leaveCode());
+                    }
+                }
+                $before = $duties[$id][Carbon::parse($date)->subDay()->format('Y-m-d')] ?? null;
+                $afterDuty = $before !== null && $before->role !== 'leader';
+                $default = $afterDuty && ! isset($leave['pm']) && count($fixed['normal']) === 2 ? 'am' : 'full';
+                $mark = $row->mark ?? $default;
+                $slots = self::apply($mark, $fixed, $row?->custom);
+                $quiet = Carbon::parse($date)->isFriday() && $surgery->get($date) === false && $slots['no_surgery'];
+                $result[$id][$date] = [
+                    'mark' => $mark, 'default' => $default, 'fixed' => $fixed, 'custom' => $row?->custom, 'slots' => $slots[$quiet ? 'no_surgery' : 'normal'],
+                    'finalized' => $row?->fixed !== null, 'duty' => $duties[$id][$date]->role ?? null, 'after_duty' => $afterDuty, 'leave' => $leave,
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /** Tuần đã chốt, hoặc đã bắt đầu, thì sửa phải có quyền riêng và lý do. */
+    public function isLocked(Carbon $day): bool
+    {
+        $monday = $day->copy()->startOfWeek(Carbon::MONDAY);
+
+        return $monday <= today() || TuanThucTe::where('starts_on', $monday->format('Y-m-d'))->exists();
+    }
+
+    /**
+     * @param  array|null  $input  giờ từng buổi khi ký hiệu là custom
+     * @param  string|null  $reason  có lý do: sửa tuần đã khóa, người gọi đã kiểm tra quyền
+     */
+    public function save(User $user, NhanVien $employee, Carbon $day, string $mark, ?array $input, ?string $reason): void
     {
         $date = $day->format('Y-m-d');
         $this->lock->assertOpen($date);
-        $current = $this->between(collect([$employee]), $day, $day)[$employee->id][$date];
-        $current['working'] || $this->fail("{$employee->name} không làm việc tại đơn vị vào ngày này.");
-        $slots = $this->slots($input);
-        foreach (array_diff_key($current['slots'], $slots) as $session => $time) {
-            // Xóa buổi đã có đơn nghỉ thì người đó mất giờ công của buổi nghỉ.
-            $this->onLeave($employee, $date, $session) && $this->fail('Buổi '.self::SESSIONS[$session].' đã có đơn nghỉ nên phải giữ trong lịch.');
-        }
-        DB::transaction(function () use ($employee, $date, $slots) {
-            $this->clear($employee, $date);
-            LichThucTe::insert(array_map(fn ($session) => ['employee_id' => $employee->id, 'date' => $date, 'session' => $session,
-                'starts_min' => $slots[$session][0] ?? null, 'ends_min' => $slots[$session][1] ?? null], array_keys(self::SESSIONS)));
+        DB::transaction(function () use ($user, $employee, $day, $date, $mark, $input, $reason) {
+            NhanVien::whereKey($employee->id)->lockForUpdate()->first();
+            if ($reason === null && $this->isLocked($day)) {
+                $this->fail('Tuần này đã chốt hoặc đã bắt đầu. Sửa phải có quyền Sửa tuần đã chốt và ghi lý do.');
+            }
+            $now = $this->days(collect([$employee]), $day, $day)[$employee->id][$date] ?? null;
+            $now === null && $this->fail("{$employee->name} không làm việc tại đơn vị vào ngày này.");
+            $custom = $mark === 'custom' ? $this->times($input ?? []) : null;
+            $this->check($employee, $date, $mark, $now);
+            $finalized = TuanThucTe::where('starts_on', $day->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d'))->exists();
+            LichThucTe::updateOrCreate(['employee_id' => $employee->id, 'date' => $date], ['mark' => $mark, 'custom' => $custom, 'fixed' => $finalized ? $now['fixed'] : null]);
+            if ($reason !== null) {
+                DB::table('actual_schedule_changes')->insert(['employee_id' => $employee->id, 'date' => $date, 'before' => $this->describe($now['mark'], $now['custom']),
+                    'after' => $this->describe($mark, $custom), 'reason' => $reason, 'user_id' => $user->id, 'created_at' => now()]);
+            }
         });
     }
 
-    /** Trả một ngày về lịch cố định. */
-    public function reset(NhanVien $employee, Carbon $day): void
+    /** @param Collection<int, NhanVien> $employees người còn làm việc trong tuần */
+    public function finalize(User $user, Carbon $monday, Collection $employees): void
     {
-        $this->lock->assertOpen($day->format('Y-m-d'));
-        $this->clear($employee, $day->format('Y-m-d'));
+        $sunday = $monday->copy()->addDays(6);
+        $this->lock->assertOpen($monday->format('Y-m-d'), $sunday->format('Y-m-d'));
+        if ($monday <= today() && ! $user->mayDo('schedules.override')) {
+            $this->fail('Tuần này đã bắt đầu. Chốt muộn phải có quyền Sửa tuần đã chốt.');
+        }
+        $friday = $monday->copy()->addDays(4)->format('Y-m-d');
+        if (NgayLich::where('date', $friday)->value('has_surgery') === null) {
+            $this->fail('Thứ Sáu '.Carbon::parse($friday)->format('d/m').' chưa đánh dấu có mổ hay không mổ. Đánh dấu ở trang Lịch trực rồi chốt lại.');
+        }
+        DB::transaction(function () use ($user, $monday, $sunday, $employees) {
+            if (TuanThucTe::where('starts_on', $monday->format('Y-m-d'))->lockForUpdate()->exists()) {
+                $this->fail('Tuần này đã chốt rồi.');
+            }
+            $names = $employees->keyBy('id');
+            $errors = $rows = [];
+            foreach ($this->days($employees, $monday, $sunday) as $id => $days) {
+                foreach ($days as $date => $d) {
+                    try {
+                        $this->check($names[$id], $date, $d['mark'], $d);
+                    } catch (ValidationException $e) {
+                        $errors[] = "{$names[$id]->name}, ".Carbon::parse($date)->format('d/m').': '.$e->errors()['mark'][0];
+                    }
+                    $rows[] = ['employee_id' => $id, 'date' => $date, 'mark' => $d['mark'], 'custom' => $d['custom'] === null ? null : json_encode($d['custom']), 'fixed' => json_encode($d['fixed'])];
+                }
+            }
+            if ($errors) {
+                throw ValidationException::withMessages(['mark' => [...array_slice($errors, 0, 10), ...(count($errors) > 10 ? ['Và '.(count($errors) - 10).' chỗ khác.'] : [])]]);
+            }
+            TuanThucTe::create(['starts_on' => $monday->format('Y-m-d'), 'finalized_by' => $user->id, 'finalized_at' => now()]);
+            foreach (array_chunk($rows, 200) as $chunk) {
+                LichThucTe::upsert($chunk, ['employee_id', 'date'], ['mark', 'custom', 'fixed']);
+            }
+        });
     }
 
-    private function clear(NhanVien $employee, string $date): void
+    /** Ký hiệu có hợp với lịch cố định, đơn nghỉ và số buổi bù lễ không. */
+    private function check(NhanVien $employee, string $date, string $mark, array $day): void
     {
-        LichThucTe::where('employee_id', $employee->id)->where('date', $date)->delete();
+        $fixed = $day['fixed']['normal'];
+        if ($mark === 'custom') {
+            $fixed && $this->fail('Ngày này đã có lịch cố định, không nhập giờ khác.');
+
+            return;
+        }
+        if ($mark === 'full') {
+            return;
+        }
+        $fixed || $this->fail('Ngày này không có lịch cố định nên không cần ghi nghỉ.');
+        if (in_array($mark, ['am', 'am_holiday'], true) && count($fixed) < 2) {
+            $this->fail('Ngày này không đủ hai buổi để ghi '.self::MARKS[$mark].'.');
+        }
+        foreach (array_diff_key($fixed, self::apply($mark, $day['fixed'], null)['normal']) as $session => $time) {
+            isset($day['leave'][$session]) && $this->fail('Buổi '.self::SESSIONS[$session].' đã có đơn nghỉ nên để Cả ngày, web tự tính theo đơn.');
+        }
+        if ($wanted = self::holidaySessions($mark, $day['fixed'])) {
+            $this->checkHoliday($employee, $date, $wanted);
+        }
     }
 
-    private function onLeave(NhanVien $employee, string $date, string $session): bool
+    /** Mỗi ngày lễ được nghỉ bù nhiều nhất hai buổi, trong đúng tháng của ngày lễ. */
+    private function checkHoliday(NhanVien $employee, string $date, int $wanted): void
     {
-        return DonTu::active()->where('employee_id', $employee->id)->whereIn('kind', ['leave', 'comp'])->overlaps($date, $date)
-            ->where(fn ($w) => $w->where('session', $session)->orWhereNotNull('ends_on'))->exists();
+        $month = Carbon::parse($date)->startOfMonth();
+        [$from, $to] = [$month->format('Y-m-d'), $month->copy()->endOfMonth()->format('Y-m-d')];
+        $holidays = NgayLich::whereBetween('date', [$from, $to])->where('is_holiday', true)->count();
+        $holidays || $this->fail('Tháng '.$month->format('m/Y').' không có ngày lễ. Nghỉ bù lễ chỉ dùng trong tháng của ngày lễ.');
+        $used = DonTu::active()->where('employee_id', $employee->id)->where('kind', 'comp')->where('source_type', 'holiday')->whereBetween('source_date', [$from, $to])->count();
+        $marked = LichThucTe::where('employee_id', $employee->id)->whereBetween('date', [$from, $to])->where('date', '!=', $date)->whereIn('mark', ['holiday', 'am_holiday'])->get();
+        $fixed = $marked->contains(fn ($r) => $r->fixed === null) ? $this->fixed(collect([$employee]), $month, $month->copy()->endOfMonth()->startOfDay())[$employee->id] : [];
+        $used += $marked->sum(fn ($r) => self::holidaySessions($r->mark, $r->fixed ?? $fixed[$r->date] ?? ['normal' => []]));
+        if ($used + $wanted > 2 * $holidays) {
+            $this->fail("Tháng này có {$holidays} ngày lễ, được bù ".(2 * $holidays)." buổi; đã dùng {$used} buổi.");
+        }
+    }
+
+    public function describe(string $mark, ?array $custom): string
+    {
+        return $mark === 'custom' ? implode(', ', array_map(fn ($s) => LichLamViec::clock($s[0]).'–'.LichLamViec::clock($s[1]), $custom ?? [])) : self::MARKS[$mark];
     }
 
     /** @return array<string, array{int, int}> */
-    private function slots(array $input): array
+    private function times(array $input): array
     {
         $slots = [];
         foreach (self::SESSIONS as $session => $name) {
@@ -124,12 +279,13 @@ final readonly class LichThucTeService
             $slot[0] >= ($slots['am'][1] ?? 0) || $this->fail('Buổi chiều chồng lên buổi sáng.');
             $slots[$session] = $slot;
         }
+        $slots || $this->fail('Nhập giờ ít nhất một buổi.');
 
         return $slots;
     }
 
     private function fail(string $message): never
     {
-        throw ValidationException::withMessages(['s' => $message]);
+        throw ValidationException::withMessages(['mark' => $message]);
     }
 }

@@ -149,7 +149,10 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/schedules', [LichLamViecController::class, 'store']);
         Route::put('/schedules/{period}/{employee}', [LichLamViecController::class, 'update']);
         Route::put('/actual-schedules/{employee}/{date}', [LichThucTeController::class, 'update']);
-        Route::post('/actual-schedules/{employee}/{date}/delete', [LichThucTeController::class, 'reset']);
+        Route::post('/actual-weeks/{date}/finalize', [LichThucTeController::class, 'finalize']);
+    });
+    $need('schedules.override', function () {
+        Route::post('/actual-schedules/{employee}/{date}/override', [LichThucTeController::class, 'override']);
     });
     $need('calendar.view', function () {
         Route::get('/calendar', [LichTrucController::class, 'index']);
@@ -157,6 +160,9 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     $need('calendar.edit', function () {
         Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
         Route::post('/duties', [LichTrucController::class, 'storeDuty']);
+        Route::get('/duties/plan', [LichTrucController::class, 'plan']);
+        Route::put('/duties/groups', [LichTrucController::class, 'updateGroups']);
+        Route::post('/duties/month', [LichTrucController::class, 'createMonth']);
     });
     $need('calendar.delete', function () {
         Route::post('/duties/{duty}/delete', [LichTrucController::class, 'destroyDuty']);

@@ -31,6 +31,10 @@ final readonly class NghiBuService
         $used = DonTu::active()->where('employee_id', $employee->id)->where('kind', 'comp')->whereBetween('source_date', $range)
             ->get()->countBy(fn ($r) => "{$r->source_type} {$r->source_date}");
 
+        // Nghỉ đã xếp trong lịch tuần cũng là đã dùng: chiều hôm ra trực, và các buổi ghi LỄ.
+        $weekly = LichThucTeService::finalized(collect([$employee->id]), ...$range)[$employee->id] ?? [];
+        $holidayUsed = LichThucTeService::holidayUsed(collect([$employee->id]), $first->format('Y-m-d'), $range[1])[$employee->id] ?? 0;
+
         $sources = [];
         foreach ($days as $date => $row) {
             $day = Carbon::parse($date);
@@ -46,7 +50,14 @@ final readonly class NghiBuService
             foreach ($types as $type) {
                 $earned = BangCongService::earned($row, $type);
                 if ($earned > 0) {
-                    $sources[] = ['type' => $type, 'date' => $date, 'earned' => $earned, 'used' => $used["{$type} {$date}"] ?? 0];
+                    $taken = 0;
+                    if ($type === 'duty' && $rest = $weekly[$exit->format('Y-m-d')] ?? null) {
+                        $taken = in_array($rest->mark, ['am', 'off'], true) ? 1 : 0;
+                    } elseif ($type === 'holiday') {
+                        $taken = min($holidayUsed, $earned);
+                        $holidayUsed -= $taken;
+                    }
+                    $sources[] = ['type' => $type, 'date' => $date, 'earned' => $earned, 'used' => min($earned, ($used["{$type} {$date}"] ?? 0) + $taken)];
                 }
             }
         }

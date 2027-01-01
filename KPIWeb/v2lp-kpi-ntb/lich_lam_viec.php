@@ -1,24 +1,30 @@
 <p role="group" aria-label="Loại lịch">
-  <button type="button" :class="{ alt: tab !== 'actual' }" :aria-pressed="tab === 'actual'" :disabled="busy" @click="show('actual')" data-icon="lich" title="Lịch từng tuần, dùng để tính công">Thực tế</button>
-  <button type="button" :class="{ alt: tab !== 'fixed' }" :aria-pressed="tab === 'fixed'" :disabled="busy" @click="show('fixed')" data-icon="nguoi" title="Lịch tuần lặp lại của từng người">Cố định</button>
+  <button type="button" :class="{ alt: tab !== 'actual' }" :aria-pressed="tab === 'actual'" :disabled="busy" @click="show('actual')" data-icon="lich" title="Lịch từng tuần: ai làm, nghỉ, trực ngày nào">Thực tế</button>
+  <button type="button" :class="{ alt: tab !== 'fixed' }" :aria-pressed="tab === 'fixed'" :disabled="busy" @click="show('fixed')" data-icon="nguoi" title="Giờ làm lặp lại hằng tuần của từng người, dùng để tính trễ, sớm">Cố định</button>
 </p>
 <template x-if="tab === 'actual' && week">
   <div>
+    <p class="msg warn" x-show="week.remind && week.remind !== week.week"><span x-text="`Chưa chốt lịch tuần sau, bắt đầu ${dmy(week.remind)}.`"></span> <button type="button" class="link" :disabled="busy" @click="openWeek(week.remind)" data-icon="lich">Mở tuần sau</button></p>
     <div class="panel nopick">
       <div class="bar">
         <button type="button" class="alt" :disabled="busy" @click="openWeek(week.previous)" data-icon="truoc" title="Tuần trước">Trước</button>
         <input type="date" :value="week.week" :disabled="busy" @change="$el.value && openWeek($el.value)" aria-label="Xem tuần có ngày">
         <button type="button" class="alt" :disabled="busy" @click="openWeek(week.next)" data-icon="sau" title="Tuần sau">Sau</button>
         <b x-text="`${dmy(week.week)} – ${dmy(week.days[6].date)}`"></b>
-        <span class="end"><input type="search" x-model="q" maxlength="150" placeholder="Tìm tên, chức danh" aria-label="Tìm tên, chức danh"><label><input type="checkbox" x-model="onlyChanged"> Chỉ người có sửa</label></span>
+        <span class="tag" :class="week.finalized ? 'ok' : 'warn'" x-text="week.finalized ? 'Đã chốt' : 'Chưa chốt'" :title="week.finalized ? `${week.finalized.by} chốt lúc ${hms(week.finalized.at)} ${dmy(week.finalized.at)}` : 'Bảng công đang tạm tính theo lịch cố định'"></span>
+        <span class="end">
+          <input type="search" x-model="q" maxlength="150" placeholder="Tìm tên, chức danh" aria-label="Tìm tên, chức danh">
+          <select x-model="department" aria-label="Khoa phòng"><option value="">Mọi khoa phòng</option><template x-for="d in departments" :key="d"><option :value="d" x-text="d"></option></template></select>
+          <button type="button" x-show="!week.finalized && can('schedules.edit') && (!week.started || can('schedules.override'))" :disabled="busy" @click="finalize()" data-icon="khoa" title="Chốt lịch tuần này để tính công">Chốt tuần</button>
+        </span>
       </div>
       <div class="table wide"><table class="week">
-        <thead><tr><th>Tên</th><template x-for="d in week.days" :key="d.date"><th><span x-text="`${WEEKDAYS[d.weekday]} ${dmy(d.date).slice(0, 5)}`"></span><small x-text="d.is_holiday ? 'Ngày lễ' : d.weekday !== 5 ? '' : d.has_surgery === null ? 'Chưa đánh dấu mổ' : d.has_surgery ? 'Có mổ' : 'Không mổ'"></small></th></template><th>Giờ</th></tr></thead>
+        <thead><tr><th>Tên</th><template x-for="d in week.days" :key="d.date"><th><span x-text="`${WEEKDAYS[d.weekday]} ${dmy(d.date).slice(0, 5)}`"></span><small x-text="d.note"></small></th></template><th>Giờ</th></tr></thead>
         <tbody>
           <template x-for="e in cut(shown, 'week')" :key="e.id">
             <tr>
               <td><b x-text="e.name"></b><small x-text="e.group"></small></td>
-              <template x-for="c in e.cells" :key="c.date"><td><button type="button" class="slot" :class="{ changed: c.changed }" :disabled="!c.working || !can('schedules.edit')" @click="edit(e, c)" :title="c.title"><span x-text="c.am"></span><span x-text="c.pm"></span></button></td></template>
+              <template x-for="c in e.cells" :key="c.date"><td><button type="button" class="slot" :class="c.look" :disabled="!c.working || !can(week.locked ? 'schedules.override' : 'schedules.edit')" @click="edit(e, c)" :title="c.title"><span x-text="c.text"></span><small x-show="c.sub" x-text="c.sub"></small></button></td></template>
               <td class="num" x-text="e.hours"></td>
             </tr>
           </template>
@@ -27,20 +33,34 @@
       </table></div>
     </div>
 <?php phan_trang('shown', 'week') ?>
-    <p class="muted"><span class="slot changed key">Đã sửa</span> là ngày khác lịch cố định. Bảng công tính theo lịch này. Nghỉ phép, nghỉ bù thì làm đơn, không xóa buổi ở đây.</p>
+    <p class="muted">S: chỉ làm sáng. LỄ: nghỉ bù ngày lễ, trong tháng của ngày lễ. Giờ lấy từ lịch cố định, trỏ vào ô để xem. Ca trực sửa ở <a href="?page=lich_truc" x-show="can('calendar.view')">Lịch trực</a><span x-show="!can('calendar.view')">Lịch trực</span>; nghỉ phép thì làm đơn.</p>
+    <template x-if="week.changes.length">
+      <div>
+        <h2>Đã sửa sau khi khóa tuần</h2>
+        <div class="table"><table>
+          <thead><tr><th>Lúc</th><th>Người sửa</th><th>Nhân viên</th><th>Ngày</th><th>Trước</th><th>Sau</th><th>Lý do</th></tr></thead>
+          <tbody><template x-for="c in cut(week.changes, 'changes')" :key="c.id"><tr><td x-text="`${hms(c.created_at).slice(0, 5)} ${dmy(c.created_at)}`"></td><td x-text="c.user"></td><td x-text="c.employee"></td><td x-text="dmy(c.date)"></td><td x-text="c.before"></td><td x-text="c.after"></td><td x-text="c.reason"></td></tr></template></tbody>
+        </table></div>
+<?php phan_trang('week.changes', 'changes') ?>
+      </div>
+    </template>
     <dialog class="modal small" x-ref="day" aria-labelledby="day-title">
       <form @submit.prevent="saveDay()">
-        <header><h2 id="day-title" x-text="form2.name"></h2><span class="muted" x-text="form2.label"></span></header>
+        <header><h2 id="day-title" x-text="pick.name"></h2><span class="muted" x-text="pick.label"></span></header>
         <div class="body">
           <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
+          <p class="choices">
+            <template x-for="[key, label, hint] in options" :key="key"><label><input type="radio" name="mark" :value="key" x-model="pick.mark"><span><b x-text="label"></b><small x-text="hint"></small></span></label></template>
+          </p>
+          <template x-if="pick.mark === 'custom'"><div>
 <?php foreach (['am' => 'Sáng', 'pm' => 'Chiều'] as $session => $label) { ?>
-          <p class="tools"><b class="session"><?= $label ?></b><input type="time" x-model="form2.s.<?= $session ?>.from" aria-label="<?= $label ?>, từ"> – <input type="time" x-model="form2.s.<?= $session ?>.to" aria-label="<?= $label ?>, đến">
-            <button type="button" class="alt" @click="form2.s.<?= $session ?> = { from: '', to: '' }" data-icon="dong" title="Không làm buổi <?= mb_strtolower($label) ?>">Nghỉ</button></p>
+            <p class="tools"><b class="session"><?= $label ?></b><input type="time" x-model="pick.s.<?= $session ?>.from" aria-label="<?= $label ?>, từ"> – <input type="time" x-model="pick.s.<?= $session ?>.to" aria-label="<?= $label ?>, đến"></p>
 <?php } ?>
-          <p class="muted">Để trống cả hai ô nếu không làm buổi đó.</p>
+          </div></template>
+          <label x-show="week.locked">Lý do sửa<input x-model="pick.reason" maxlength="255" :required="week.locked"></label>
+          <p class="muted" x-show="week.locked">Tuần này đã chốt hoặc đã bắt đầu, nên lần sửa này được lưu lại cùng lý do.</p>
         </div>
         <footer>
-          <button type="button" class="alt" x-show="form2.changed" :disabled="busy" @click="resetDay()" data-icon="lui" title="Bỏ phần đã sửa, trở về lịch cố định">Về cố định</button>
           <button type="button" class="alt" @click="$refs.day.close()" data-icon="dong">Hủy</button>
           <button :disabled="busy" data-icon="luu">Lưu</button>
         </footer>

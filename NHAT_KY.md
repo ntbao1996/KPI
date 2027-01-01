@@ -4,6 +4,20 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Nhóm trực điều dưỡng, tạo lịch nối tiếp tháng trước**
+- Trang Lịch trực có nút Nhóm trực: lưu các nhóm điều dưỡng xoay vòng, mỗi người một nhóm. Tạo lịch tháng chỉ cần chọn nhóm trực ngày 1.
+- Nút Nối tiếp tháng trước tạo cả tháng một lần: bác sĩ, bảo vệ theo thứ như tháng trước, điều dưỡng tiếp nhóm kế sau.
+- Thêm bảng `duty_group_members`. Rollback: `php artisan migrate:rollback --step=1`, chỉ mất các nhóm đã lưu.
+
+**Lịch tuần theo ký hiệu, chốt tuần, loại trực**
+- Tab Thực tế đổi từ sửa giờ sang chọn ký hiệu như bảng lịch tuần đang dùng: Cả ngày, S (chỉ làm sáng), Nghỉ, LỄ, LỄ/2. Giờ lấy từ lịch cố định. Ngày không có lịch cố định thì nhập giờ riêng.
+- Ca trực lấy từ trang Lịch trực, hôm ra trực tự điền S. Nghỉ phép, nghỉ dài ngày lấy từ đơn.
+- Chốt tuần thì bảng công mới tính theo lịch tuần, và lưu kèm lịch cố định lúc chốt. Chưa chốt thì tạm tính theo lịch cố định. Từ tuần 04/01/2027, còn tuần chưa chốt thì chưa chốt được tháng (`weekly_from` trong `config/cham_cong.php`).
+- Tuần đã chốt hoặc đã bắt đầu: sửa phải có quyền `schedules.override` và ghi lý do, lưu ở `actual_schedule_changes`. Mặc định chỉ quản trị có quyền này.
+- Quy tắc đổi: nghỉ bù sau ca trực không còn được cộng giờ, kể cả nghỉ bằng đơn. LỄ chỉ bù trong tháng của ngày lễ, mỗi ngày lễ hai buổi.
+- Lịch trực có bốn loại: BS lãnh đạo (trực từ xa, chỉ đếm số ca), BS chuyên môn, điều dưỡng, bảo vệ. Có bảng số ca trong tháng. Nút Tạo lịch tháng xếp cả tháng: bác sĩ và bảo vệ theo thứ, điều dưỡng theo vòng; mẫu điền sẵn từ bốn tuần trước nên tháng sau nối tiếp được. Mặc định chỉ điền chỗ trống; xếp lại từ đầu thì chỉ xóa ca từ hôm nay trở đi và cần quyền xóa lịch trực.
+- Migration `2027_01_08_000000` tạo lại `actual_schedules`, thêm `actual_weeks`, `actual_schedule_changes`, cột `duties.role`. Rollback: `php artisan migrate:rollback --step=1`, chỉ chạy được khi `actual_schedules` còn trống.
+
 **Lịch thực tế và lịch cố định**
 - Trang Lịch làm việc có hai tab. Cố định là lịch tuần theo đợt như trước. Thực tế lấy từ lịch cố định, bấm vào ngày để sửa giờ hoặc cho nghỉ buổi, có nút trả về lịch cố định.
 - Bảng công và đơn từ nay tính theo lịch thực tế. Ngày đã sửa giữ nguyên khi đổi lịch cố định; tháng đã chốt thì không sửa được.

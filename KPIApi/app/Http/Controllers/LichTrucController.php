@@ -6,6 +6,7 @@ use App\Models\CaTruc;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
 use App\Services\KhoaThangService;
+use App\Services\TaoLichTrucService;
 use App\TinhCong\XepLoaiTruc;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,13 +34,14 @@ class LichTrucController extends Controller
                 'date' => $date, 'weekday' => $day->dayOfWeekIso,
                 'is_holiday' => $marks->is_holiday ?? false, 'has_surgery' => $marks->has_surgery ?? null, 'note' => $marks->note ?? null,
                 'duty_type' => XepLoaiTruc::classify($day, $marks->is_holiday ?? false, $marks->has_surgery ?? false),
-                'duties' => ($duties[$date] ?? collect())->map(fn ($d) => ['id' => $d->id, 'name' => $d->employee->name])->values(),
+                'duties' => ($duties[$date] ?? collect())->map(fn ($d) => ['id' => $d->id, 'name' => $d->employee->name, 'role' => $d->role])->values(),
             ];
         }
 
         return response()->json([
-            'month' => $first->format('Y-m'), 'days' => $days,
-            'people' => NhanVien::orderBy('name')->get(['id', 'name']),
+            'month' => $first->format('Y-m'), 'days' => $days, 'roles' => CaTruc::ROLES,
+            'totals' => $duties->flatten()->groupBy('employee_id')->map(fn ($list) => ['name' => $list[0]->employee->name] + array_map(fn ($role) => $list->where('role', $role)->count(), array_combine(array_keys(CaTruc::ROLES), array_keys(CaTruc::ROLES))))->sortBy('name')->values(),
+            'people' => NhanVien::whereNull('left_on')->orWhereDate('left_on', '>=', $range[0])->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -59,12 +61,45 @@ class LichTrucController extends Controller
     {
         $data = $request->validate([
             'date' => 'required|date_format:Y-m-d',
+            'role' => ['sometimes', Rule::in(array_keys(CaTruc::ROLES))],
             'employee_id' => ['required', 'exists:employees,id', Rule::unique('duties')->where('date', $request->string('date')->value())],
-        ], ['employee_id.unique' => 'Người này đã có ca trực ngày đó.'], ['date' => 'ngày trực', 'employee_id' => 'người trực']);
+        ], ['employee_id.unique' => 'Người này đã có ca trực ngày đó.'], ['date' => 'ngày trực', 'employee_id' => 'người trực', 'role' => 'loại trực']);
         $this->lock->assertOpen($data['date']);
         $duty = CaTruc::create($data);
 
         return response()->json(['message' => "Đã thêm ca trực của {$duty->employee->name}."], 201);
+    }
+
+    /** Mẫu điền sẵn cho nút Tạo lịch tháng. */
+    public function plan(Request $request, TaoLichTrucService $service): JsonResponse
+    {
+        $data = $request->validate(['month' => 'required|date_format:Y-m'], [], ['month' => 'tháng']);
+
+        return response()->json($service->suggest(Carbon::createFromFormat('!Y-m', $data['month'])));
+    }
+
+    public function createMonth(Request $request, TaoLichTrucService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'month' => 'required|date_format:Y-m', 'replace' => 'boolean',
+            'continue' => 'boolean', 'weekly' => 'exclude_if:continue,true|present|array:'.implode(',', TaoLichTrucService::WEEKLY), 'weekly.*' => 'array:1,2,3,4,5,6,7', 'weekly.*.*' => 'nullable|integer|exists:employees,id',
+            'start' => 'nullable|integer|min:0',
+        ], [], ['month' => 'tháng', 'weekly.*.*' => 'người trực', 'start' => 'nhóm trực ngày 1']);
+        $replace = $request->boolean('replace');
+        abort_if($replace && ! $request->user()->mayDo('calendar.delete'), 403, 'Xếp lại từ đầu phải có quyền xóa lịch trực.');
+        $first = Carbon::createFromFormat('!Y-m', $data['month']);
+        $done = $request->boolean('continue') ? $service->continue($first, $replace) : $service->create($first, $data['weekly'], $data['start'] ?? null, $replace);
+
+        return response()->json(['message' => "Đã tạo {$done['added']} ca trực tháng {$first->format('m/Y')}.".($done['skipped'] ? " Bỏ qua {$done['skipped']} ca vì người đó đã có ca cùng đêm, chưa vào làm hoặc đã nghỉ." : '')]);
+    }
+
+    /** Thay toàn bộ nhóm trực điều dưỡng. */
+    public function updateGroups(Request $request, TaoLichTrucService $service): JsonResponse
+    {
+        $data = $request->validate(['groups' => 'present|array|max:31', 'groups.*' => 'array|max:10', 'groups.*.*' => 'nullable|integer|exists:employees,id'], [], ['groups' => 'nhóm trực', 'groups.*.*' => 'điều dưỡng']);
+        $count = $service->saveGroups($data['groups']);
+
+        return response()->json(['message' => "Đã lưu {$count} nhóm trực điều dưỡng."]);
     }
 
     public function destroyDuty(CaTruc $duty): JsonResponse

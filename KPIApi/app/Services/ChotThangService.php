@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ChotThang;
 use App\Models\DonTu;
+use App\Models\TuanThucTe;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -47,11 +48,13 @@ final readonly class ChotThangService
         $open = $people->pluck('result.open')->flatten()->filter()->countBy();
         $waiting = DonTu::whereIn('status', DonTu::WAITING)->overlaps($first->format('Y-m-d'), $last->format('Y-m-d'))->count();
         $fridays = $this->daily->unmarkedFridays($first, $last);
+        $weeks = TuanThucTe::open($first, $last);
         $blocking = [
             ...($last >= today() || $open->has('unfinished') ? ['Tháng chưa hết, hoặc còn ca trực cuối tháng chưa kết thúc.'] : []),
             ...($open->has('no_schedule') ? ["{$open['no_schedule']} người có ngày chưa có đợt lịch áp dụng."] : []),
             ...($waiting ? ["Còn {$waiting} đơn chờ duyệt."] : []),
             ...($fridays ? ['Thứ Sáu chưa đánh dấu mổ hay không mổ: '.implode(', ', array_map(fn ($d) => Carbon::parse($d)->format('d/m'), $fridays)).'.'] : []),
+            ...($weeks ? ['Chưa chốt lịch các tuần bắt đầu ngày '.implode(', ', array_map(fn ($d) => Carbon::parse($d)->format('d/m'), $weeks)).'.'] : []),
             ...($people->whereNotNull('result')->isEmpty() ? ['Không có nhân viên nào tính được công.'] : []),
         ];
 

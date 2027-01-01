@@ -35,13 +35,24 @@ final readonly class BangCongThangService
         $pending = DonTu::whereIn('status', DonTu::WAITING)->whereIn('employee_id', $ids)->overlaps($from, $to)
             ->selectRaw('employee_id, count(*) as total')->groupBy('employee_id')->pluck('total', 'employee_id');
 
+        $compensated = LichThucTeService::holidayUsed($ids, $from, $to);
+
         $result = [];
         foreach ($this->daily->days($employees, $first, $last) as $id => $days) {
             $e = $employees->firstWhere('id', $id);
             [$hired, $left] = [$e->hired_on?->format('Y-m-d'), $e->left_on?->format('Y-m-d')];
             $open = $this->openReasons($days, max($from, $hired ?? $from), min($to, $left ?? $to), $scheduledFrom);
-            $month = $calculator->run($days, $calculator->standard($from, $to, $holidays, $hired, $left), $holidays,
-                ($choices[$id] ?? collect())->mapWithKeys(fn ($r) => $r->kind === 'holiday' ? [$r->date => 'overtime'] : [$r->source_date => 'comp'])->all(), conclude: ! $open);
+            $chosen = ($choices[$id] ?? collect())->mapWithKeys(fn ($r) => $r->kind === 'holiday' ? [$r->date => 'overtime'] : [$r->source_date => 'comp'])->all();
+            // Ngày lễ có làm mà lịch tuần đã xếp buổi LỄ thì là đã chọn nghỉ bù.
+            $rest = $compensated[$id] ?? 0;
+            foreach ($holidays as $date) {
+                $worked = count(array_filter($days[$date]['sessions'] ?? [], fn ($s) => $s['status'] === 'ok'));
+                if ($rest > 0 && $worked && ! isset($chosen[$date])) {
+                    $chosen[$date] = 'comp';
+                    $rest -= $worked;
+                }
+            }
+            $month = $calculator->run($days, $calculator->standard($from, $to, $holidays, $hired, $left), $holidays, $chosen, conclude: ! $open);
             $result[$id] = ['month' => $month + ['open' => $open, 'requests_pending' => (int) ($pending[$id] ?? 0)], 'days' => $days];
         }
 

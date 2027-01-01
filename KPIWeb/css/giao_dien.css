@@ -194,13 +194,28 @@ form.row > .wide { width: 100%; margin: 0; }
 .secret button.link { position: absolute; top: 0; right: 10px; height: 100%; font-size: 13px; text-decoration: none; }
 body.guest form.row .secret button.link { width: auto; height: 100%; }
 
-/* Lịch thực tế: mỗi ô là một ngày của một người */
+/* Lịch tuần: mỗi ô là một ngày của một người */
 .week small { display: block; color: var(--soft); font-weight: 400; }
-.slot { display: inline-grid; justify-items: center; height: auto; padding: 4px 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--ink); font-size: 13px; font-weight: 400; line-height: 1.45; }
-td button.slot { height: auto; padding: 4px 8px; }
-button.slot:hover:not(:disabled) { background: var(--blue-tint); border-color: var(--blue); }
-.slot.changed, button.slot.changed:hover:not(:disabled) { background: #fff3d6; border-color: #e0b04a; }
-.slot.key { padding: 0 8px; }
+td button.slot { display: inline-grid; min-width: 76px; height: auto; min-height: 32px; padding: 4px 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--ink); font-weight: 400; line-height: 1.4; }
+td button.slot:hover:not(:disabled) { border-color: var(--blue); }
+td button.slot.half { background: #fff3d6; }
+td button.slot.rest { background: #fde4e1; color: #9b2c20; font-weight: 600; }
+td button.slot.leave { background: #e4ecf7; }
+td button.slot.duty small { color: var(--blue); font-weight: 600; }
+td button.slot:disabled { opacity: 1; cursor: default; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.choices label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.choices label:has(:checked) { background: var(--blue-tint); border-color: var(--blue); }
+.choices input { flex: none; width: 16px; height: 16px; margin: 0; }
+.choices b, .choices small { display: block; }
+.choices small { color: var(--soft); }
 .modal .tools .session { width: 52px; }
-.modal .body > p.tools { margin-bottom: 10px; }
-.bar .end label:has([type="checkbox"]) { display: flex; align-items: center; gap: 6px; }
+.modal .body > * + label { margin-top: 12px; }
+.modal .body > div > p.tools { margin-bottom: 10px; }
+.duty-role { color: var(--soft); font-size: 12.5px; }
+.plan select { width: 100%; min-width: 150px; }
+.plan td:first-child { white-space: nowrap; }
+.modal h3 { margin: 16px 0 8px; font-size: 15px; }
+.modal .msg + h3, .modal h3:first-of-type { margin-top: 0; }
+label.check { display: flex; align-items: center; gap: 8px; }
+.modal .table + p { margin-top: 12px; }
