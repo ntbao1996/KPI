@@ -4,6 +4,10 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Đặt lại mật khẩu quản trị, chỉ dùng một bản**
+- Thêm `dat_lai_mat_khau.bat` cho quản trị quên mật khẩu. Lệnh `account:create-admin` dùng kiểu gõ ẩn, người dùng chạy mà chưa tạo được tài khoản.
+- Dữ liệu trên MySQL hiện là demo nên chỉ chạy bản cổng 8080. Đã chép từ `demo.sqlite` sang: 2 máy, 2 API, 133.858 lượt chấm tải từ máy thật; bỏ 391 lượt giả.
+
 **Danh sách API, xóa máy chấm công, menu thu nhỏ**
 - Trang Kết nối API thành danh sách, mỗi API một dòng có tên, chia 2 loại: lấy token và lấy thông tin. Bảng `api_endpoints` thay `api_connections`; kết nối đã khai được tách thành các dòng tương ứng. Chỉ quản trị dùng trang này.
 - Có nhiều API cùng dữ liệu thì chọn theo tên khi tải. Gửi token sang máy chủ khác nơi cấp thì phải nhập đúng mật khẩu của API lấy token.
