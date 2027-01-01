@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\CaTruc;
 use App\Models\ChotThang;
 use App\Models\NhanVien;
+use App\Models\NhomLich;
 use App\Models\NhomTruc;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -22,7 +23,9 @@ class TaoLichTrucTest extends TestCase
         parent::setUp();
         $this->travelTo('2026-12-28 09:00:00');
         foreach (range(1, 10) as $i) {
-            NhanVien::create(['name' => "Người {$i}"]);
+            NhanVien::create(['name' => "Người {$i}", 'job_title' => match (true) {
+                $i < 4 => 'Bác sĩ', $i < 7 => 'Điều dưỡng trung cấp', $i < 10 => 'Y sĩ', default => 'Bảo vệ',
+            }]);
         }
         $this->signIn($this->account('hr'));
         $this->saveGroups('nurse', [[4, 5], [6, 7], [8, null], [null, null]])->assertOk()->assertJsonPath('message', 'Đã lưu 3 nhóm trực Điều dưỡng.');
@@ -123,6 +126,9 @@ class TaoLichTrucTest extends TestCase
     {
         $this->saveGroups('nurse', [[4, 4]])->assertJsonValidationErrors('groups');
         $this->saveGroups('nurse', [[4], [], [5]])->assertJsonValidationErrors('groups');
+        $this->assertSame(['Mỗi người chỉ thuộc một nhóm trực điều dưỡng. Đang ở nhiều nhóm: Người 5.'], $this->saveGroups('nurse', [[4, 5], [5, 6]])->assertUnprocessable()->json('errors.groups'));
+        $this->assertStringContainsString('Chưa đúng: Người 2, Người 10.', $this->saveGroups('nurse', [[4, 2], [10]])->assertUnprocessable()->json('errors.groups.0'));
+        $this->assertSame([4, 5, 6, 7, 8, 9], collect($this->getJson('/api/calendar')->json('people'))->where('nurse', true)->pluck('id')->sort()->values()->all());
         $this->saveGroups('la', [[4]])->assertJsonValidationErrors('role');
         $this->saveGroups('nurse', [[999]])->assertUnprocessable();
         $this->saveGroups('leader', self::LEADERS)->assertOk();
@@ -132,6 +138,31 @@ class TaoLichTrucTest extends TestCase
         $this->assertSame([[], [2], [], [], [], [], []], $this->getJson('/api/duties/plan?month=2027-01')->json('roles.leader.draft'));
         $this->signIn($this->account('employee', null, ['permissions' => ['calendar.view']]));
         $this->saveGroups('nurse', [[4]])->assertForbidden();
+    }
+
+    public function test_people_who_left_are_not_accepted(): void
+    {
+        NhanVien::find(3)->update(['left_on' => '2026-12-28']);
+        NhanVien::find(8)->update(['left_on' => '2026-11-30']);
+        $this->assertSame(['Nhóm trực không nhận người nghỉ việc. Bỏ ra khỏi nhóm: Người 3.'], $this->saveGroups('leader', [[1], [3]])->assertUnprocessable()->json('errors.groups'));
+        $this->saveGroups('nurse', [[4, 5], [8]])->assertJsonValidationErrors('groups');
+        // Người đã nghỉ còn trong nhóm vẫn được gửi về kèm ngày nghỉ, để trang chỉ rõ chỗ cần bỏ.
+        $people = collect($this->getJson('/api/calendar?month=2027-01')->json('people'))->keyBy('id');
+        $this->assertSame(['2026-11-30', null, false], [$people[8]['left'], $people[4]['left'], $people->has(3)]);
+        $this->saveGroups('nurse', [[4, 5], [6]])->assertOk();
+        $this->assertFalse(collect($this->getJson('/api/calendar?month=2027-01')->json('people'))->contains('id', 8));
+    }
+
+    public function test_who_counts_as_nurse(): void
+    {
+        $of = fn (?string $title, ?string $group = null) => NhomTruc::isNurse((new NhanVien(['job_title' => $title]))->setRelation('workGroup', $group ? new NhomLich(['name' => $group]) : null));
+        foreach (['Điều dưỡng', 'điều dưỡng cao đẳng', 'Y sĩ', 'Y sỹ đa khoa'] as $title) {
+            $this->assertTrue($of($title), $title);
+        }
+        foreach (['Bác sĩ', 'Thạc sĩ', 'Dược sĩ', 'Hộ lý', null] as $title) {
+            $this->assertFalse($of($title), (string) $title);
+        }
+        $this->assertTrue($of(null, 'Điều dưỡng'));
     }
 
     public function test_bad_input(): void

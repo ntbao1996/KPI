@@ -13,6 +13,12 @@ class NhomTruc extends Model
 
     protected $guarded = ['id'];
 
+    /** Chỉ điều dưỡng (mọi bậc) và y sĩ được vào nhóm trực điều dưỡng. Xét chức danh nghề nghiệp, chưa có thì xét chức danh trên web. */
+    public static function isNurse(NhanVien $employee): bool
+    {
+        return preg_match('/điều dưỡng|^\s*y s[iĩỹ]/iu', $employee->job_title ?? $employee->workGroup?->name ?? '') === 1;
+    }
+
     /** @return array<string, list<list<int>>> loại trực => người của từng nhóm, theo thứ tự trong vòng */
     public static function groups(): array
     {

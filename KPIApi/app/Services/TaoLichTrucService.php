@@ -83,6 +83,16 @@ final readonly class TaoLichTrucService
             $group || $this->fail('Nhóm '.($i + 1).' chưa có người. Chọn người hoặc bỏ nhóm này.');
             count($group) === count(array_unique($group)) || $this->fail('Nhóm '.($i + 1).' có một người ghi hai lần.');
         }
+        $left = NhanVien::whereNotNull('left_on')->findMany(array_merge([], ...$groups));
+        $left->isEmpty() || $this->fail('Nhóm trực không nhận người nghỉ việc. Bỏ ra khỏi nhóm: '.$left->implode('name', ', ').'.');
+        if ($role === 'nurse' && $groups) {
+            $ids = array_merge(...$groups);
+            $people = NhanVien::with('workGroup:id,name')->findMany($ids);
+            $twice = $people->whereIn('id', array_keys(array_filter(array_count_values($ids), fn ($n) => $n > 1)));
+            $twice->isEmpty() || $this->fail('Mỗi người chỉ thuộc một nhóm trực điều dưỡng. Đang ở nhiều nhóm: '.$twice->implode('name', ', ').'.');
+            $others = $people->reject(fn ($e) => NhomTruc::isNurse($e));
+            $others->isEmpty() || $this->fail('Nhóm trực điều dưỡng chỉ nhận người có chức danh điều dưỡng hoặc y sĩ. Chưa đúng: '.$others->implode('name', ', ').'.');
+        }
         DB::transaction(function () use ($role, $groups) {
             NhomTruc::where('role', $role)->delete();
             foreach ($groups as $i => $group) {

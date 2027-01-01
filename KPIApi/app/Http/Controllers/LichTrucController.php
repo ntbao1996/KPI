@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\LichTruc\TenGon;
 use App\Models\CaTruc;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
+use App\Models\NhomTruc;
 use App\Services\KhoaThangService;
 use App\Services\LichMoService;
 use App\Services\TaoLichTrucService;
@@ -28,6 +30,7 @@ class LichTrucController extends Controller
         $calendar = NgayLich::whereBetween('date', $range)->get()->keyBy('date');
         $duties = CaTruc::with('employee:id,name')->whereBetween('date', $range)->orderBy('id')->get()->groupBy('date');
 
+        $short = TenGon::of(NhanVien::get(['id', 'name']));
         $days = [];
         for ($day = $first->copy(); $day->month === $first->month; $day->addDay()) {
             $date = $day->format('Y-m-d');
@@ -36,14 +39,15 @@ class LichTrucController extends Controller
                 'date' => $date, 'weekday' => $day->dayOfWeekIso,
                 'is_holiday' => $marks->is_holiday ?? false, 'has_surgery' => $marks->has_surgery ?? null, 'note' => $marks->note ?? null,
                 'duty_type' => XepLoaiTruc::classify($day, $marks->is_holiday ?? false, $marks->has_surgery ?? false),
-                'duties' => ($duties[$date] ?? collect())->map(fn ($d) => ['id' => $d->id, 'name' => $d->employee->name, 'role' => $d->role])->values(),
+                'duties' => ($duties[$date] ?? collect())->map(fn ($d) => ['id' => $d->id, 'name' => $d->employee->name, 'short' => TenGon::forRole($short[$d->employee_id], $d->role), 'role' => $d->role])->values(),
             ];
         }
 
         return response()->json([
             'month' => $first->format('Y-m'), 'days' => $days, 'roles' => CaTruc::ROLES, 'surgery_weekdays' => $surgery->weekdays(),
             'totals' => $duties->flatten()->groupBy('employee_id')->map(fn ($list) => ['name' => $list[0]->employee->name] + array_map(fn ($role) => $list->where('role', $role)->count(), array_combine(array_keys(CaTruc::ROLES), array_keys(CaTruc::ROLES))))->sortBy('name')->values(),
-            'people' => NhanVien::whereNull('left_on')->orWhereDate('left_on', '>=', $range[0])->orderBy('name')->get(['id', 'name']),
+            'people' => NhanVien::whereNull('left_on')->orWhereDate('left_on', '>=', $range[0])->orWhereIn('id', NhomTruc::select('employee_id'))->with('workGroup:id,name')->orderBy('name')->get(['id', 'name', 'job_title', 'work_group_id', 'left_on'])
+                ->map(fn ($e) => ['id' => $e->id, 'name' => $e->name, 'nurse' => NhomTruc::isNurse($e), 'left' => $e->left_on?->format('Y-m-d')]),
         ]);
     }
 

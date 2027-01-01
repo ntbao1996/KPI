@@ -21,7 +21,7 @@ final class GhiExcelService
     /**
      * Ô là số thì ghi dạng số, DateTimeImmutable thì ghi dạng ngày, còn lại là chữ. Chữ không bao giờ thành công thức.
      *
-     * @param  list<array{name: string, titles: list<string>, columns: array<string, int>, rows: list<list<mixed>>}>  $sheets  columns: tên cột => độ rộng
+     * @param  list<array{name: string, titles: list<string>, columns: array<string, int>, rows: list<list<mixed>>}|array{name: string, xml: string}>  $sheets  columns: tên cột => độ rộng; xml: trang tự dựng
      * @return string đường dẫn file tạm
      */
     public function write(array $sheets): string
@@ -38,7 +38,7 @@ final class GhiExcelService
         $types = $list = $links = '';
         foreach ($sheets as $i => $sheet) {
             $n = $i + 1;
-            $zip->addFromString("xl/worksheets/sheet{$n}.xml", "{$xml}<worksheet xmlns=\"{$main}\">".$this->sheet($sheet).'</worksheet>');
+            $zip->addFromString("xl/worksheets/sheet{$n}.xml", "{$xml}<worksheet xmlns=\"{$main}\">".($sheet['xml'] ?? $this->sheet($sheet)).'</worksheet>');
             $types .= "<Override PartName=\"/xl/worksheets/sheet{$n}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>";
             $list .= '<sheet name="'.$this->escape($sheet['name'])."\" sheetId=\"{$n}\" r:id=\"rId{$n}\"/>";
             $links .= "<Relationship Id=\"rId{$n}\" Type=\"{$office}/worksheet\" Target=\"worksheets/sheet{$n}.xml\"/>";
@@ -103,13 +103,13 @@ final class GhiExcelService
         return (int) (new DateTimeImmutable('1899-12-30'))->diff(new DateTimeImmutable($date->format('Y-m-d')))->days;
     }
 
-    private function column(int $index): string
+    public function column(int $index): string
     {
         return ($index >= 26 ? chr(64 + intdiv($index, 26)) : '').chr(65 + $index % 26);
     }
 
     /** Bỏ các ký tự điều khiển mà XML không nhận. */
-    private function escape(string $text): string
+    public function escape(string $text): string
     {
         return htmlspecialchars(preg_replace('/[^\P{Cc}\t\n]/u', '', $text) ?? '', ENT_XML1 | ENT_QUOTES);
     }
@@ -118,16 +118,26 @@ final class GhiExcelService
     {
         $line = '<left style="thin"><color rgb="FFC9D3DB"/></left><right style="thin"><color rgb="FFC9D3DB"/></right><top style="thin"><color rgb="FFC9D3DB"/></top><bottom style="thin"><color rgb="FFC9D3DB"/></bottom><diagonal/>';
 
+        $black = str_replace('FFC9D3DB', 'FF000000', $line);
+        $center = '<alignment horizontal="center" vertical="center" wrapText="1"/></xf>';
+
         return "<styleSheet xmlns=\"{$namespace}\"><numFmts count=\"1\"><numFmt numFmtId=\"164\" formatCode=\"dd/mm/yyyy\"/></numFmts>"
-            .'<fonts count="3"><font><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font></fonts>'
-            .'<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F1F7"/></patternFill></fill></fills>'
-            ."<borders count=\"2\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{$line}</border></borders>"
-            .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">'
+            .'<fonts count="5"><font><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font>'
+            .'<font><b/><sz val="18"/><color rgb="FFFF0000"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><color rgb="FFFF0000"/><name val="Times New Roman"/></font></fonts>'
+            .'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8F1F7"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/></patternFill></fill></fills>'
+            ."<borders count=\"3\"><border><left/><right/><top/><bottom/><diagonal/></border><border>{$line}</border><border>{$black}</border></borders>"
+            .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10">'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>'
             .'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             .'<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
             .'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+            // Các kiểu của lịch trực, dùng trong FileLichTruc: đậm, thường, ngày mổ, ngày lễ, tên bảng.
+            .'<xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">'.$center
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyBorder="1" applyAlignment="1">'.$center
+            .'<xf numFmtId="0" fontId="0" fillId="3" borderId="2" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1">'.$center
+            .'<xf numFmtId="0" fontId="4" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">'.$center
+            .'<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">'.$center
             .'</cellXfs></styleSheet>';
     }
 }

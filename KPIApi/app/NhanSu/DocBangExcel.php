@@ -43,6 +43,47 @@ final class DocBangExcel
         }
     }
 
+    /** @return list<array<int, array<int, string>>> mỗi trang tính: số dòng => số cột, tính từ 0 => chữ trong ô */
+    public static function grids(string $content): array
+    {
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        try {
+            file_put_contents($path, $content);
+            $file = new self($path);
+            try {
+                $file->strings = $file->sharedStrings();
+
+                return array_map($file->grid(...), $file->sheets());
+            } finally {
+                $file->zip->close();
+            }
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    private function grid(string $path): array
+    {
+        [$rows, $at, $next] = [[], -1, 0];
+        $xml = $this->open($path) ?? throw new RuntimeException('File Excel thiếu trang tính.');
+        while ($xml->read()) {
+            if ($xml->nodeType !== XMLReader::ELEMENT) {
+                continue;
+            }
+            if ($xml->localName === 'row') {
+                $at = ((int) $xml->getAttribute('r') ?: $at + 2) - 1;
+                $next = 0;
+            } elseif ($xml->localName === 'c') {
+                $column = $this->columnIndex((string) $xml->getAttribute('r')) ?? $next;
+                $next = $column + 1;
+                $value = trim($this->cell($xml));
+                $value !== '' && $rows[$at][$column] = $value;
+            }
+        }
+
+        return $rows;
+    }
+
     private function rows(string $column, array $fields): array
     {
         $this->strings = $this->sharedStrings();

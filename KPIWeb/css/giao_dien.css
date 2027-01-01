@@ -222,3 +222,58 @@ label.check { display: flex; align-items: center; gap: 8px; }
 .start { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0 0 10px; }
 .start select { width: 100%; }
 .weekdays { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-bottom: 14px; }
+
+/* Lịch trực: thanh công cụ, bảng tháng, in và nạp file */
+.duty-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0 0 16px; padding: 12px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.duty-bar [role="group"] { margin: 0; }
+.duty-bar .month, .duty-bar .files, .duty-bar .make, .duty-bar .make > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.duty-bar .month input { width: 150px; }
+.duty-bar .files { margin-left: auto; }
+.duty-bar .make { width: 100%; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--line); }
+.sheet h2 { margin: 4px 0 12px; text-align: center; font-size: 18px; }
+.sheet .table { margin-bottom: 16px; }
+.sheet table { width: 100%; table-layout: fixed; min-width: 1060px; }
+.sheet :is(th, td) { padding: 6px 2px; text-align: center; vertical-align: middle; border: 1px solid var(--line); font-size: 12.5px; overflow-wrap: anywhere; white-space: normal; }
+.sheet tbody tr:last-child > * { border-bottom: 1px solid var(--line); }
+.sheet tr > th:first-child { position: sticky; left: 0; z-index: 1; width: 84px; background: var(--blue-tint); }
+.sheet td div { padding: 1px 0; }
+.sheet th button, .sheet th button:is(:hover, :disabled) { width: 100%; height: auto; padding: 0; background: none; border: 0; color: inherit; font: inherit; opacity: 1; }
+.sheet.editable th button { color: var(--blue); } .sheet.editable th button:hover { text-decoration: underline; }
+.sheet.editable tbody td { cursor: pointer; } .sheet.editable tbody td:hover { background: var(--blue-tint); }
+.sheet th.today, .sheet.editable th.today button { background: var(--blue); color: #fff; }
+.sheet .surgery { background: #fff2a8; } .sheet .holiday, .days .holiday { color: var(--bad); font-weight: 600; }
+.sheet .empty, .days td.empty { background: var(--bad-tint); }
+.legend > span, .legend .empty { padding: 2px 6px; border-radius: 4px; } .legend .holiday { margin-left: 10px; } .legend .screen { margin-left: 4px; }
+.days td { padding-block: 6px; } .days tr.today > td:first-child { box-shadow: inset 3px 0 0 var(--blue); }
+.days select { width: 112px; } .days input:not([type="checkbox"]) { width: 130px; }
+.days td div.muted { font-size: 12px; }
+.totals { margin-top: 24px; }
+.marks { margin-bottom: 18px; display: grid; grid-template-columns: auto 130px minmax(0, 1fr); align-items: end; gap: 12px 16px; }
+.marks label.check { height: 36px; } .modal .marks label + label { margin-top: 0; }
+.marks input:not([type="checkbox"]), .marks select, .add select { width: 100%; }
+.duty-list { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
+.duty-list > div { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 8px 12px; }
+.duty-list > div + div { border-top: 1px solid var(--line); }
+.duty-list dt { font-weight: 600; } .duty-list dd { display: grid; gap: 6px; margin: 0; }
+.duty-list dd > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.add { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 14px; }
+@media (max-width: 600px) { .marks, .add { grid-template-columns: 1fr; } .duty-list > div { grid-template-columns: 96px minmax(0, 1fr); } .duty-bar .files { margin-left: 0; } .days { min-width: 980px; } }
+.pick { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 12px; }
+.photo { max-height: 240px; margin-bottom: 12px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.photo img { display: block; max-width: none; }
+.read + .read { margin-top: 6px; }
+.read label { display: grid; gap: 4px; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; }
+.read select { width: 100%; }
+.modal .body > div > label.check { margin: 10px 0; }
+@page lich-truc { size: A4 landscape; margin: 8mm; }
+@media print {
+  body:has(.sheet) { page: lich-truc; display: block; min-height: 0; background: #fff; }
+  body:has(.sheet) :is(nav, h1, form, .msg, .busy, .duty-bar, .totals, .screen, .tip) { display: none !important; }
+  body:has(.sheet) main { padding: 0; }
+  .sheet .empty { background: none; } .sheet th.today, .sheet.editable th button, .sheet.editable th.today button { background: none; color: inherit; }
+  .sheet tr > th:first-child { position: static; }
+  .sheet { color: #000; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sheet table { min-width: 0; } .sheet .table { overflow: visible; border: 0; border-radius: 0; break-inside: avoid; }
+  .sheet :is(th, td) { padding: 5px 1px; border-color: #000; color: inherit; font-size: 10px; } .sheet tr > th:first-child { width: 74px; }
+  .sheet tbody tr:last-child > * { border-bottom-color: #000; } .sheet td.holiday { color: #c00; }
+}

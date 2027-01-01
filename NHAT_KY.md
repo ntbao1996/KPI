@@ -4,6 +4,33 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Lịch trực: người nghỉ việc không còn trong danh sách chọn**
+
+- Nhóm trực: ẩn mọi người đã ghi ngày làm cuối cùng, API cũng chặn. Ai nghỉ khi đang ở trong nhóm thì hiện kèm chữ "nghỉ việc" để bỏ ra.
+- Thêm người trực từng ngày và nạp từ file: chỉ hiện người có ngày làm cuối cùng sau đêm trực đó.
+
+**Nhóm trực điều dưỡng: đúng chức danh, mỗi người một nhóm**
+
+- Chỉ nhận người có chức danh điều dưỡng (mọi bậc) hoặc y sĩ. Người đã vào một nhóm thì không còn hiện ở nhóm khác.
+- API cũng chặn và báo tên người sai. Bác sĩ, bảo vệ vẫn được ở nhiều nhóm vì trực theo thứ.
+
+**Làm gọn trang Lịch trực**
+
+- Mở trang là thấy Bảng tháng. Bấm vào một ngày để sửa ngày lễ, mổ, ghi chú và người trực trong một hộp thoại, có nút Hôm trước, Hôm sau.
+- Có nút lùi, tới tháng; đổi tháng là tải luôn, bỏ nút Xem. Nhóm trực và Lịch mổ tách thành phần Thiết lập; nút Tạo lịch tháng đổi tên thành Chọn nhóm.
+- Dòng nhắc số đêm chưa có người trực và số ngày chưa ghi mổ; ô còn trống tô đỏ nhạt.
+- Từng ngày: mỗi loại trực một cột. Bảng số ca trực thêm cột Tổng.
+- Sửa lỗi in dư một trang trắng.
+
+**Lịch trực: nạp từ Excel hoặc ảnh, bảng tháng, in, xuất Excel**
+
+- Nút Nạp lịch nhận file .xlsx hoặc ảnh PNG, JPG. Web đọc và dò tên, chỗ không chắc tô vàng để chọn lại, bấm Nạp mới lưu.
+- Ảnh được đọc trên máy chủ bằng bộ đọc chữ có sẵn của Windows, không gửi ra ngoài, không cài thêm gói. Ảnh phải thẳng và rõ đường kẻ.
+- Dò tên theo tên ngắn, chữ lót viết tắt hoặc họ tên; trùng tên thì ưu tiên người trong nhóm trực của loại đó.
+- Mặc định giữ ô đã có người trực; muốn thay thì phải có quyền xóa lịch trực.
+- Bảng tháng ngày nằm ngang như mẫu của bệnh viện, in A4 ngang một trang. File xuất ra nạp lại được. File mẫu có kèm trang tên nhân viên.
+- Không đổi cấu trúc MySQL. Code ở `app/LichTruc`.
+
 **Lịch mổ trong tuần, tự đánh dấu khi tạo lịch**
 
 - Trang Lịch trực có nút Lịch mổ để chọn các thứ có mổ. Mặc định thứ Hai, Tư, Năm, Bảy.

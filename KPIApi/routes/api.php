@@ -7,6 +7,7 @@ use App\Http\Controllers\ChotThangController;
 use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
+use App\Http\Controllers\FileLichTrucController;
 use App\Http\Controllers\KetNoiApiController;
 use App\Http\Controllers\KhoaPhongController;
 use App\Http\Controllers\KhoaPhongNgoaiController;
@@ -156,6 +157,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     });
     $need('calendar.view', function () {
         Route::get('/calendar', [LichTrucController::class, 'index']);
+        Route::get('/duties/export', [FileLichTrucController::class, 'export']);
     });
     $need('calendar.edit', function () {
         Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
@@ -164,6 +166,8 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/duties/plan', [LichTrucController::class, 'plan']);
         Route::put('/duties/groups', [LichTrucController::class, 'updateGroups']);
         Route::post('/duties/month', [LichTrucController::class, 'createMonth']);
+        Route::post('/duties/import/preview', [FileLichTrucController::class, 'preview']);
+        Route::post('/duties/import', [FileLichTrucController::class, 'import']);
     });
     $need('calendar.delete', function () {
         Route::post('/duties/{duty}/delete', [LichTrucController::class, 'destroyDuty']);

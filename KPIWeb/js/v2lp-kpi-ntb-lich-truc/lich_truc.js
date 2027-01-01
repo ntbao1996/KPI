@@ -2,16 +2,61 @@ function view() {
   const DUTY = { normal: 'Thường', surgery: 'Ngày mổ', sunday: 'Chủ nhật', holiday: 'Ngày lễ' };
   const WEEKDAYS = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   return page({
-    month: param('month'), data: null, plan: null, groups: null, surgery: null, DUTY, WEEKDAYS,
+    month: param('month'), data: null, plan: null, groups: null, surgery: null, file: null, day: '', show: param('xem') === 'ngay' ? 'ngay' : 'bang', DUTY, WEEKDAYS,
     init() { this.run(() => this.load()); },
     async load() {
       const data = await api('GET', '/calendar' + query({ month: this.month }));
       // Ô chọn mổ dùng chuỗi: '' chưa đánh dấu, '1' có mổ, '0' không mổ.
-      data.days.forEach((d) => Object.assign(d, { surgery: d.has_surgery === null ? '' : String(+d.has_surgery), note: d.note ?? '', add: '', role: 'nurse' }));
+      data.days.forEach((d) => Object.assign(d, { surgery: d.has_surgery === null ? '' : String(+d.has_surgery), note: d.note ?? '', add: '', role: this.data?.days.find((o) => o.date === d.date)?.role ?? 'nurse' }));
+      data.today = new Date().toLocaleDateString('sv');
       this.data = data;
       this.month = data.month;
-      remember('lich_truc', { month: this.month });
+      this.keep();
     },
+    keep() { remember('lich_truc', { month: this.month, xem: this.show === 'ngay' ? 'ngay' : '' }); },
+    setShow(show) {
+      this.show = show;
+      this.keep();
+    },
+    /** Lùi hoặc tới n tháng. */
+    move(n) {
+      const [year, month] = this.data.month.split('-').map(Number);
+      const at = new Date(Date.UTC(year, month - 1 + n, 1));
+      this.month = at.toISOString().slice(0, 7);
+      return this.run(() => this.load());
+    },
+    of: (d, role) => d.duties.filter((p) => p.role === role),
+    /** Loại trực đã xếp ít nhất một đêm; loại chưa xếp gì thì không tô từng ô. */
+    started(role) { return this.data.days.some((d) => this.of(d, role).length); },
+    /** Những gì còn thiếu của tháng. */
+    missing() {
+      const { days, roles } = this.data;
+      if (!days.some((d) => d.duties.length)) return ['Tháng này chưa có ca trực nào. Bấm Tạo tự động hoặc Nạp lịch để xếp cả tháng.'];
+      const nights = Object.entries(roles).map(([role, label]) => [label, days.filter((d) => !this.of(d, role).length).length]).filter(([, n]) => n);
+      const unmarked = days.filter((d) => d.surgery === '').length;
+      return [
+        ...(nights.length ? [`Chưa có người trực: ${nights.map(([label, n]) => `${label} ${n === days.length ? 'cả tháng' : `${n} đêm`}`).join(', ')}.`] : []),
+        ...(unmarked ? [`Chưa ghi có mổ hay không mổ: ${unmarked} ngày.`] : []),
+      ];
+    },
+    async openDay(date) {
+      if (this.busy) return;
+      this.errors = [];
+      this.day = date;
+      await this.$nextTick();
+      this.$refs.day.showModal();
+    },
+    moveDay(n) {
+      this.errors = [];
+      this.day = this.data.days[this.data.days.findIndex((d) => d.date === this.day) + n].date;
+    },
+    sheetTitle() {
+      const { days } = this.data;
+      return `LỊCH TRỰC THÁNG ${dmy(days[0].date).slice(3)} (${dmy(days[0].date)} - ${dmy(days.at(-1).date)})`;
+    },
+    print() { window.print(); },
+    /** blank: file mẫu để điền. */
+    download(blank) { location.href = API_URL + '/duties/export' + query({ month: this.data.month, ...(blank ? { blank: 1 } : {}) }); },
     saveDay(d) {
       return this.run(async () => {
         try {
@@ -24,6 +69,62 @@ function view() {
     addDuty(d) {
       return this.run(async () => {
         const { message } = await api('POST', '/duties', { date: d.date, employee_id: d.add, role: d.role });
+        await this.load();
+        return message;
+      });
+    },
+    async openImport() {
+      this.errors = [];
+      this.file = { month: this.data.month, days: null, image: '' };
+      await this.$nextTick();
+      this.$refs.import.showModal();
+    },
+    /** Gửi file lên đọc thử; chỗ không chắc mở sẵn ô chọn. */
+    readFile(input) {
+      const [picked] = input.files;
+      if (!picked) return;
+      return this.run(async () => {
+        Object.assign(this.file, { days: null, image: '' });
+        const form = new FormData();
+        form.append('file', picked);
+        form.append('month', this.file.month);
+        try {
+          const { days, notes, filled } = await api('POST', '/duties/import/preview', form);
+          days.forEach((d) => {
+            const list = Object.values(d.roles).flat();
+            list.forEach((p) => Object.assign(p, { employee_id: p.employee_id ?? '', edit: !p.sure }));
+            d.touched = list.some((p) => !p.sure);
+          });
+          const image = picked.type.startsWith('image/') ? await this.dataUrl(picked) : '';
+          Object.assign(this.file, { image, notes, filled, only: false, replace: false, roles: Object.keys(this.data.roles).filter((role) => days.some((d) => d.roles[role])), days });
+        } finally {
+          input.value = '';
+        }
+      });
+    },
+    dataUrl: (blob) => new Promise((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result);
+      reader.onerror = () => done('');
+      reader.readAsDataURL(blob);
+    }),
+    people() { return this.file.days.flatMap((d) => Object.entries(d.roles).flatMap(([role, list]) => list.map((p) => ({ date: d.date, role, p })))); },
+    unsure() { return this.people().filter(({ p }) => !p.sure); },
+    chosen() { return this.file?.days ? this.people().filter(({ p }) => p.employee_id) : []; },
+    personName(id) { return this.data.people.find((e) => e.id === +id)?.name ?? ''; },
+    /** Chọn xong một chỗ thì các chỗ còn trống ghi cùng chữ, cùng loại trực cũng nhận người đó. */
+    choose(role, p) {
+      p.sure = p.employee_id !== '';
+      if (!p.sure || !p.text) return;
+      this.people().filter((o) => o.role === role && !o.p.sure && !o.p.employee_id && fold(o.p.text) === fold(p.text)).forEach((o) => Object.assign(o.p, { employee_id: p.employee_id, sure: true }));
+    },
+    saveImport() {
+      const { month, replace, filled } = this.file;
+      if (replace && !confirm(`Thay người trực đã có ở ${filled} ô bằng người trong file?`)) return;
+      return this.run(async () => {
+        const duties = this.chosen().map(({ date, role, p }) => ({ date, role, employee_id: +p.employee_id }));
+        const { message } = await api('POST', '/duties/import', { month, replace, duties });
+        this.$refs.import.close();
         await this.load();
         return message;
       });
@@ -93,6 +194,14 @@ function view() {
       this.errors = [];
       this.groups.saved = '';
       this.fillGroups(role);
+    },
+    /** Người trực được đêm đó: còn làm, hoặc ngày làm cuối cùng sau ngày đó. kept là người đang chọn. */
+    able(date, kept = '') { return this.data.people.filter((p) => p.id === +kept || !p.left || p.left > date); },
+    /** Người chọn được ở một ô nhóm, không gồm người nghỉ việc. Điều dưỡng: chỉ điều dưỡng, y sĩ chưa ở nhóm nào; kept là người đang ở ô đó. */
+    choices(kept = '') {
+      if (this.groups.role !== 'nurse') return this.data.people.filter((p) => p.id === +kept || !p.left);
+      const taken = new Set(this.groups.list.flatMap((g) => g.ids).map(Number));
+      return this.data.people.filter((p) => p.id === +kept || (!p.left && p.nurse && !taken.has(p.id)));
     },
     addGroup() { this.groups.list.push({ key: `moi${Date.now()}`, ids: ['', '', ''] }); },
     saveGroups() {
