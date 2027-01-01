@@ -81,9 +81,8 @@ final readonly class TaoDonService
         if ($this->active($employee)->whereIn('kind', ['leave', 'comp'])->overlaps($data['date'], $data['ends_on'])->exists()) {
             $this->fail('date', 'Trong khoảng này đã có đơn nghỉ khác.');
         }
-        // Lịch lặp theo tuần nên chỉ cần xem tuần đầu.
         $start = null;
-        for ($day = $first->copy(); $start === null && $day <= $last && $first->diffInDays($day) < 7; $day->addDay()) {
+        for ($day = $first->copy(); $start === null && $day <= $last; $day->addDay()) {
             $slots = $this->slots($employee, $day);
             $start = $slots->isEmpty() ? null : $day->copy()->addMinutes($slots->min('starts_min'));
         }
@@ -198,9 +197,13 @@ final readonly class TaoDonService
         return $slots->map(fn ($s) => $day->copy()->addMinutes($s->min('starts_min')))->all();
     }
 
-    /** @return Collection<int, LichLamViec> lịch của ngày này, gồm cả lịch thứ Sáu không mổ */
+    /** @return Collection<int, LichLamViec> lịch thực tế của ngày này; chưa sửa thì gồm cả lịch thứ Sáu không mổ */
     private function slots(NhanVien $employee, Carbon $day): Collection
     {
+        $date = $day->format('Y-m-d');
+        if (($own = LichThucTeService::changed(collect([$employee->id]), $date, $date)[$employee->id][$date] ?? null) !== null) {
+            return collect($own)->map(fn ($s, $session) => new LichLamViec(['session' => $session, 'starts_min' => $s[0], 'ends_min' => $s[1]]))->values();
+        }
         $period = DotLich::whereDate('starts_on', '<=', $day)->orderByDesc('starts_on')->first();
 
         return LichLamViec::where('schedule_period_id', $period?->id)->where('employee_id', $employee->id)->where('weekday', $day->dayOfWeekIso)->orderBy('session')->get();

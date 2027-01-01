@@ -193,3 +193,14 @@ form.row > .wide { width: 100%; margin: 0; }
 .secret input { width: 100%; padding-right: 66px; }
 .secret button.link { position: absolute; top: 0; right: 10px; height: 100%; font-size: 13px; text-decoration: none; }
 body.guest form.row .secret button.link { width: auto; height: 100%; }
+
+/* Lịch thực tế: mỗi ô là một ngày của một người */
+.week small { display: block; color: var(--soft); font-weight: 400; }
+.slot { display: inline-grid; justify-items: center; height: auto; padding: 4px 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--ink); font-size: 13px; font-weight: 400; line-height: 1.45; }
+td button.slot { height: auto; padding: 4px 8px; }
+button.slot:hover:not(:disabled) { background: var(--blue-tint); border-color: var(--blue); }
+.slot.changed, button.slot.changed:hover:not(:disabled) { background: #fff3d6; border-color: #e0b04a; }
+.slot.key { padding: 0 8px; }
+.modal .tools .session { width: 52px; }
+.modal .body > p.tools { margin-bottom: 10px; }
+.bar .end label:has([type="checkbox"]) { display: flex; align-items: center; gap: 6px; }

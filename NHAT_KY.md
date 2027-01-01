@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Lịch thực tế và lịch cố định**
+- Trang Lịch làm việc có hai tab. Cố định là lịch tuần theo đợt như trước. Thực tế lấy từ lịch cố định, bấm vào ngày để sửa giờ hoặc cho nghỉ buổi, có nút trả về lịch cố định.
+- Bảng công và đơn từ nay tính theo lịch thực tế. Ngày đã sửa giữ nguyên khi đổi lịch cố định; tháng đã chốt thì không sửa được.
+- Không xóa được buổi đã có đơn nghỉ, để người đó không mất giờ công của buổi nghỉ.
+- Thêm bảng `actual_schedules`. Rollback: `php artisan migrate:rollback --step=1`, mất các ngày đã sửa.
+- Đã nạp lịch cố định từ bảng Giờ QĐ áp dụng từ 16/11/2026: 63 người, 767 buổi, tổng giờ tuần khớp file. 16 người trong file không thấy tên trên web nên chưa nạp.
+- Lịch giấy tờ làm sau: nhập riêng để in, không dùng tính công, bản in ghi rõ là lịch dự kiến.
+
 **Sắp lại giao diện tab Tạo mã**
 - Chia hai phần Chưa có mã và Trên máy; mở Trên máy thì tự đọc máy. Xem lại đủ danh sách trong hộp thoại rồi mới gửi, kết quả hiện ngay ở đó.
 - Mã chưa biết của ai có nút Ghép, mở thẳng mã đó ở tab Ghép mã. Chỉ đổi giao diện.

@@ -193,6 +193,7 @@ final class AnhXaService
                 $this->fail("Chưa xóa ai, vì có người không xóa được: {$shown}. Bỏ chọn những người này; nếu đã nghỉ, điền ngày làm cuối cùng ở trang Sửa.");
             }
             DB::table('schedules')->whereIn('employee_id', $ids)->delete();
+            DB::table('actual_schedules')->whereIn('employee_id', $ids)->delete();
             NhanVien::whereKey($ids)->update(['evaluator_id' => null]); // người được xóa có thể chấm cho nhau
             foreach ($employees as $employee) {
                 if ($account = $employee->account) {
@@ -211,7 +212,7 @@ final class AnhXaService
     private function reasonsToKeep(Collection $employees, bool $schedules): array
     {
         $ids = $employees->modelKeys();
-        $tables = ['requests' => 'có đơn từ', 'month_results' => 'có công đã chốt', 'duties' => 'có lịch trực', 'exemptions' => 'có ngoại lệ'] + ($schedules ? [] : ['schedules' => 'có lịch làm việc']);
+        $tables = ['requests' => 'có đơn từ', 'month_results' => 'có công đã chốt', 'duties' => 'có lịch trực', 'exemptions' => 'có ngoại lệ'] + ($schedules ? [] : ['schedules' => 'có lịch làm việc', 'actual_schedules' => 'có lịch thực tế']);
         $used = array_map(fn ($table) => DB::table($table)->whereIn('employee_id', $ids)->distinct()->pluck('employee_id')->flip(), array_combine(array_keys($tables), array_keys($tables)));
         $evaluating = NhanVien::whereIn('evaluator_id', $ids)->whereKeyNot($ids)->pluck('evaluator_id')->countBy();
 

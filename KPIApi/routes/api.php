@@ -11,6 +11,7 @@ use App\Http\Controllers\KetNoiApiController;
 use App\Http\Controllers\KhoaPhongController;
 use App\Http\Controllers\KhoaPhongNgoaiController;
 use App\Http\Controllers\LichLamViecController;
+use App\Http\Controllers\LichThucTeController;
 use App\Http\Controllers\LichTrucController;
 use App\Http\Controllers\LuotChamController;
 use App\Http\Controllers\MaChamCongController;
@@ -142,10 +143,13 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     $need('schedules.view', function () {
         Route::get('/schedules', [LichLamViecController::class, 'index']);
         Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);
+        Route::get('/actual-schedules', [LichThucTeController::class, 'index']);
     });
     $need('schedules.edit', function () {
         Route::post('/schedules', [LichLamViecController::class, 'store']);
         Route::put('/schedules/{period}/{employee}', [LichLamViecController::class, 'update']);
+        Route::put('/actual-schedules/{employee}/{date}', [LichThucTeController::class, 'update']);
+        Route::post('/actual-schedules/{employee}/{date}/delete', [LichThucTeController::class, 'reset']);
     });
     $need('calendar.view', function () {
         Route::get('/calendar', [LichTrucController::class, 'index']);
