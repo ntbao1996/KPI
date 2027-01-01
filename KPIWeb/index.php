@@ -30,6 +30,9 @@ $parents = ['sua_nhan_vien' => 'nhan_vien', 'don_vi' => 'nhan_vien', 'lich_nhan_
 // Vai trò cần có để thấy mục trên menu. API mới là nơi chặn thật.
 $needs = ['bang_cong' => 'employee', 'don_tu' => 'employee', 'may_cham_cong' => 'admin', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin'];
 
+$paths = require __DIR__.'/app/bieu_tuong.php';
+$icon = fn (string $key) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'.($paths[$key] ?? 'M6 12h12').'"/></svg>';
+
 $page = $_GET['page'] ?? 'bang_cong';
 if (! is_string($page) || ! isset($pages[$page])) {
     http_response_code(404);
@@ -62,17 +65,18 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>
 <body x-data="session()"<?= $page === 'dang_nhap' ? ' class="guest" :class="{ guest: !account }"' : '' ?>>
-  <nav aria-label="Menu chính">
-    <strong>Chấm công</strong>
+  <nav aria-label="Menu chính" @mouseover="showTip($event)" @focusin="showTip($event)" @mouseout="tip = ''" @focusout="tip = ''" @scroll="tip = ''">
+    <div class="brand"><strong>Chấm công</strong><button type="button" @click="toggleMenu()" :aria-expanded="String(!mini)"><span class="in"><?= $icon('thu_nho') ?></span><span class="out"><?= $icon('mo_rong') ?></span><span class="name" x-text="mini ? 'Mở rộng menu' : 'Thu nhỏ menu'">Thu nhỏ menu</span></button></div>
 <?php foreach ($menu as $group => $items) { ?>
-    <?php if ($group !== 'Chấm công') { ?><div class="group" x-show="can('<?= $needs[array_key_first($items)] ?? 'hr' ?>')" x-cloak><?= $group ?></div><?php } ?>
+    <?php if ($group !== 'Chấm công') { ?><div class="group" x-show="can('<?= $needs[array_key_first($items)] ?? 'hr' ?>')" x-cloak><span class="name"><?= $group ?></span></div><?php } ?>
 
 <?php foreach ($items as $key => $label) { ?>
-    <a href="?page=<?= $key ?>" x-show="can('<?= $needs[$key] ?? 'hr' ?>')" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+    <a href="?page=<?= $key ?>" x-show="can('<?= $needs[$key] ?? 'hr' ?>')" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $icon($key) ?><span class="name"><?= $label ?></span></a>
 <?php } ?>
 <?php } ?>
-    <span class="account" x-show="account" x-cloak><span x-text="account?.name"></span><a href="?page=dang_nhap"<?= $page === 'dang_nhap' ? ' aria-current="page"' : '' ?>>Đổi mật khẩu</a><button type="button" class="alt" @click="logout()">Đăng xuất</button></span>
+    <span class="account" x-show="account" x-cloak><span class="who" x-text="account?.name"></span><a href="?page=dang_nhap"<?= $page === 'dang_nhap' ? ' aria-current="page"' : '' ?>><?= $icon('doi_mat_khau') ?><span class="name">Đổi mật khẩu</span></a><button type="button" class="alt" @click="logout()"><?= $icon('dang_xuat') ?><span class="name">Đăng xuất</span></button></span>
   </nav>
+  <div class="tip" x-ref="tip" x-show="tip" x-text="tip" x-cloak aria-hidden="true"></div>
   <main x-data="view()">
     <h1 x-text="title || '<?= $pages[$page] ?>'"><?= $pages[$page] ?></h1>
     <p class="msg ok" x-show="ok" x-text="ok" x-cloak role="status"></p>

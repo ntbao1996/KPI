@@ -19,7 +19,7 @@ class KhoaPhongNgoaiController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(['departments' => $this->service->list(), 'has_api' => KetNoiApi::usable('department_url')]);
+        return response()->json(['departments' => $this->service->list(), 'apis' => KetNoiApi::choices('departments')]);
     }
 
     public function import(Request $request): JsonResponse
@@ -32,10 +32,10 @@ class KhoaPhongNgoaiController extends Controller
         }
     }
 
-    public function fetch(TaiTuApi $client): JsonResponse
+    public function fetch(Request $request, TaiTuApi $client): JsonResponse
     {
         try {
-            return response()->json(['message' => $this->service->import($client->departments(KetNoiApi::enabled()))]);
+            return response()->json(['message' => $this->service->import($client->departments(KetNoiApi::forFetch('departments', $request->integer('api_id'))))]);
         } catch (LoiKetNoiApi $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

@@ -1,6 +1,6 @@
 function view() {
   return page({
-    data: null, external: null, links: {},
+    data: null, external: null, links: {}, apiId: '',
     init() {
       this.run(async () => {
         const data = await api('GET', '/units');
@@ -20,7 +20,7 @@ function view() {
     /** from: import (file đang chọn) hoặc fetch (API). */
     load(from) {
       return this.run(async () => {
-        const { message } = await api('POST', `/external-departments/${from}`, from === 'import' ? new FormData(this.$refs.file) : {});
+        const { message } = await api('POST', `/external-departments/${from}`, from === 'import' ? new FormData(this.$refs.file) : { api_id: this.apiId });
         this.$refs.file.reset();
         await this.fetchExternal();
         return message;

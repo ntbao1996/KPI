@@ -3,52 +3,59 @@
 namespace App\Models;
 
 use App\KetNoiApi\LoiKetNoiApi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Cấu hình kết nối tới hệ thống khác. Chỉ có một dòng. */
+/** Một API của hệ thống khác: loại token để lấy token, loại data để lấy thông tin bằng token đó. */
 class KetNoiApi extends Model
 {
-    protected $table = 'api_connections';
+    protected $table = 'api_endpoints';
 
-    protected $fillable = ['login_url', 'login_format', 'username_field', 'password_field', 'username', 'password', 'token_path', 'token_header', 'token_prefix',
-        'list_url', 'list_method', 'list_path', 'department_url', 'department_method', 'department_path', 'timeout', 'enabled'];
+    protected $guarded = ['id'];
 
-    protected $hidden = ['password'];
-
-    protected $attributes = ['login_url' => '', 'login_format' => 'json', 'username_field' => 'username', 'password_field' => 'password', 'username' => '', 'token_path' => 'token',
-        'token_header' => 'Authorization', 'token_prefix' => 'Bearer', 'list_url' => '', 'list_method' => 'GET', 'list_path' => null, 'department_url' => null, 'department_method' => 'GET', 'department_path' => null, 'timeout' => 30, 'enabled' => true];
+    protected $hidden = ['password', 'created_at', 'updated_at'];
 
     protected function casts(): array
     {
         return ['password' => 'encrypted', 'timeout' => 'integer', 'enabled' => 'boolean', 'last_run_at' => 'datetime:Y-m-d H:i:s'];
     }
 
-    public static function current(): self
+    /** API lấy token mà API này dùng. */
+    public function tokenApi(): BelongsTo
     {
-        return self::orderBy('id')->first() ?? new self;
+        return $this->belongsTo(self::class, 'token_endpoint_id');
     }
 
-    /** Đã khai địa chỉ này và đang bật. */
-    public static function usable(string $url): bool
+    /** API đang dùng được để tải một loại dữ liệu: departments hoặc staff. */
+    public function scopeUsable(Builder $query, string $provides): void
     {
-        return self::where('enabled', true)->whereNotNull($url)->exists();
+        $query->where(['type' => 'data', 'provides' => $provides, 'enabled' => true])->whereHas('tokenApi', fn ($t) => $t->where('enabled', true));
     }
 
-    public static function enabled(): self
+    /** Tên các API để chọn khi tải; không kèm địa chỉ, tài khoản. */
+    public static function choices(string $provides): array
     {
-        $connection = self::current();
-        $connection->exists && $connection->enabled || throw new LoiKetNoiApi('Kết nối API chưa được cấu hình hoặc đang tắt.');
-
-        return $connection;
+        return self::usable($provides)->orderBy('name')->get(['id', 'name'])->toArray();
     }
 
-    /** Các máy chủ nhận mật khẩu và token; thêm máy chủ mới thì phải nhập lại mật khẩu. */
-    public function origins(): array
+    /** API dùng để tải; có nhiều API thì phải chỉ rõ. */
+    public static function forFetch(string $provides, int $id): self
     {
-        return array_map(function (string $url) {
-            $p = parse_url($url) ?: [];
+        $found = self::usable($provides)->when($id, fn ($q) => $q->whereKey($id))->limit(2)->get();
 
-            return strtolower(($p['scheme'] ?? '').'://'.($p['host'] ?? '').':'.($p['port'] ?? ''));
-        }, array_filter([$this->login_url, $this->list_url, $this->department_url]));
+        return match ($found->count()) {
+            0 => throw new LoiKetNoiApi('Chưa có API nào đang bật cho dữ liệu này. Nhờ quản trị khai ở trang Kết nối API.'),
+            1 => $found[0],
+            default => throw new LoiKetNoiApi('Có nhiều API, hãy chọn một.'),
+        };
+    }
+
+    /** Máy chủ nhận mật khẩu hoặc token. */
+    public static function origin(?string $url): string
+    {
+        $p = parse_url((string) $url) ?: [];
+
+        return strtolower(($p['scheme'] ?? '').'://'.($p['host'] ?? '').':'.($p['port'] ?? ''));
     }
 }

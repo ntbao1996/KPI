@@ -14,6 +14,7 @@
               <button :disabled="busy" @click="act(d, 'sync')">Tải dữ liệu</button>
               <button class="alt" :disabled="busy" @click="act(d, 'test')">Thử kết nối</button>
               <button class="alt" :disabled="busy" @click="edit(d)">Sửa</button>
+              <button class="alt" :disabled="busy" @click="remove(d)">Xóa</button>
             </td>
           </tr>
         </template>

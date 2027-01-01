@@ -19,7 +19,8 @@
 <form class="row" x-ref="file" @submit.prevent="load('import')">
   <label>File danh mục khoa phòng (Excel .xlsx, JSON, CSV hoặc TXT), có cột makhoaphong và tenkhoaphong<input type="file" name="file" accept=".xlsx,.json,.csv,.txt,.tsv" required></label>
   <button :disabled="busy">Nạp từ file</button>
-  <button type="button" x-show="external?.has_api" :disabled="busy" @click="load('fetch')">Tải từ API</button>
+  <label x-show="external?.apis.length > 1">Tải từ<select x-model="apiId"><option value="">Chọn API</option><template x-for="a in external?.apis ?? []" :key="a.id"><option :value="a.id" x-text="a.name"></option></template></select></label>
+  <button type="button" x-show="external?.apis.length" :disabled="busy" @click="load('fetch')">Tải từ API</button>
 </form>
 <template x-if="external?.departments.length">
   <form @submit.prevent="saveLinks()">

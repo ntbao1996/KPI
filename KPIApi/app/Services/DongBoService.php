@@ -88,6 +88,20 @@ final readonly class DongBoService
         });
     }
 
+    /** Xóa máy. Máy đã có lượt chấm thì chỉ ẩn và ngừng tải, để bảng công không đổi. Trả về true nếu xóa hẳn. */
+    public function delete(MayChamCong $device): bool
+    {
+        return $this->exclusive($device, function () use ($device) {
+            if (! LuotCham::where('device_id', $device->id)->exists()) {
+                return (bool) $device->forceDelete();
+            }
+            $device->forceFill(['enabled' => false, 'last_error' => null])->save();
+            $device->delete();
+
+            return false;
+        });
+    }
+
     /** Mỗi máy chỉ một lượt kết nối tại một thời điểm. */
     private function exclusive(MayChamCong $device, Closure $work): mixed
     {

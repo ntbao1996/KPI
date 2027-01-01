@@ -4,6 +4,13 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Danh sách API, xóa máy chấm công, menu thu nhỏ**
+- Trang Kết nối API thành danh sách, mỗi API một dòng có tên, chia 2 loại: lấy token và lấy thông tin. Bảng `api_endpoints` thay `api_connections`; kết nối đã khai được tách thành các dòng tương ứng. Chỉ quản trị dùng trang này.
+- Có nhiều API cùng dữ liệu thì chọn theo tên khi tải. Gửi token sang máy chủ khác nơi cấp thì phải nhập đúng mật khẩu của API lấy token.
+- Xóa được máy chấm công. Máy đã có lượt chấm thì chỉ ẩn và ngừng tải, lượt chấm giữ nguyên; thêm lại đúng IP và cổng thì nối lại máy cũ.
+- Menu có icon và nút thu nhỏ, mở rộng; khi thu nhỏ thì rê chuột hiện tên. Icon khai ở `KPIWeb/app/bieu_tuong.php`.
+- Lùi lại: `php artisan migrate:rollback --step=1`. Máy đã ẩn sẽ hiện lại, đang tắt tự tải; API lấy token chưa có API nhân viên đi kèm thì mất.
+
 **Khoa phòng và nhân viên lấy từ API**
 - Trang Kết nối API có hai địa chỉ riêng: khoa phòng và nhân viên, dùng chung một lần đăng nhập. Thử kết nối thử cả hai.
 - Trang Khoa/phòng có danh mục khoa phòng của hệ thống khác (bảng `external_departments`), nạp từ API hoặc từ file, rồi ghép với khoa/phòng trên web. Trùng tên thì gợi ý, người dùng xác nhận.

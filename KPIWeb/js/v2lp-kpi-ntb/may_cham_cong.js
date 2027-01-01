@@ -20,6 +20,15 @@ function view() {
         return saved.message;
       });
     },
+    remove(d) {
+      if (!confirm(`Xóa máy ${d.name}? Lượt chấm đã tải từ máy này vẫn được giữ.`)) return;
+      return this.run(async () => {
+        const { message } = await api('POST', `/devices/${d.id}/delete`);
+        if (this.form.id === d.id) this.edit(null);
+        await this.load();
+        return message;
+      });
+    },
     /** action: test hoặc sync. Tải lại bảng cả khi lỗi, vì máy ghi lại lỗi gần nhất. */
     act(d, action) {
       return this.run(async () => {

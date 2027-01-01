@@ -42,7 +42,8 @@
   <label>File nhân sự (Excel .xlsx, JSON, CSV hoặc TXT), có cột manv và hovaten<input type="file" name="file" accept=".xlsx,.json,.csv,.txt,.tsv" required @change="staff = null"></label>
   <button :disabled="busy">Xem trước</button>
   <button type="button" class="alt" @click="template('/employees')">Tải file mẫu</button>
-  <button type="button" x-show="data?.has_api" :disabled="busy" @click="previewStaff('fetch')">Tải từ API</button>
+  <label x-show="data?.apis.length > 1">Tải từ<select x-model="apiId"><option value="">Chọn API</option><template x-for="a in data?.apis ?? []" :key="a.id"><option :value="a.id" x-text="a.name"></option></template></select></label>
+  <button type="button" x-show="data?.apis.length" :disabled="busy" @click="previewStaff('fetch')">Tải từ API</button>
 </form>
 <p class="muted">Chỉ lấy mã nhân viên, họ tên, giới tính, ngày sinh, điện thoại, email, chức danh. CCCD, địa chỉ, ngân hàng, bảo hiểm và sức khỏe không được lưu.</p>
 <template x-if="staff">

@@ -3,7 +3,7 @@ function view() {
   return page({
     f: { q: mode === 'list' ? param('q') : '', show: param('show') }, data: null,
     mode, m: { group: param('group'), q: mode === 'map' ? param('q') : '' }, map: null, picked: [],
-    staff: null, staffPeople: {}, staffFields: [],
+    staff: null, staffPeople: {}, staffFields: [], apiId: '',
     FIELDS: { name: 'Tên', position: 'Chức vụ', gender: 'Giới tính', birthday: 'Ngày sinh', phone: 'Điện thoại', email: 'Email', job_title: 'Chức danh', department: 'Khoa/phòng' },
     STATUS: { name: 'Trùng tên, xem có đúng người không', many: 'Có nhiều người cùng tên, hãy chọn', unknown: 'Không có ai cùng tên trên web' },
     HINTS: {
@@ -39,10 +39,10 @@ function view() {
     previewStaff(from) {
       return this.run(async () => {
         this.staff = null;
-        const staff = await api('POST', `/employees/${from}`, from === 'import' ? new FormData(this.$refs.staff) : {});
+        const staff = await api('POST', `/employees/${from}`, from === 'import' ? new FormData(this.$refs.staff) : { api_id: this.apiId });
         this.staffPeople = Object.fromEntries(staff.rows.filter((r) => r.status !== 'known').map((r) => [r.staff_code, String(r.employee_id ?? '')]));
         this.staffFields = [];
-        this.staff = { ...staff, from };
+        this.staff = { ...staff, from, apiId: this.apiId };
       });
     },
     get staffSummary() {
@@ -64,6 +64,7 @@ function view() {
           (overwrite[code] ??= []).push(field);
         }
         const form = this.staff.from === 'import' ? new FormData(this.$refs.staff) : new FormData();
+        if (this.staff.from === 'fetch') form.append('api_id', this.staff.apiId);
         form.append('choices', JSON.stringify({ people, overwrite }));
         const { message } = await api('POST', `/employees/${this.staff.from}`, form);
         this.staff = null;

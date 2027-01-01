@@ -50,7 +50,7 @@ class NhanVienController extends Controller
                 'daily_punches' => $e->dailyPunches(), 'evaluator' => $e->evaluator?->name,
             ]),
             'unknown_codes' => $this->unknownCodes(),
-            'has_api' => KetNoiApi::usable('list_url'),
+            'apis' => KetNoiApi::choices('staff'),
         ]);
     }
 
@@ -118,7 +118,7 @@ class NhanVienController extends Controller
     public function fetch(Request $request, NhapFileNhanVien $import, TaiTuApi $client): JsonResponse
     {
         try {
-            $source = $client->staff(KetNoiApi::enabled());
+            $source = $client->staff(KetNoiApi::forFetch('staff', $request->integer('api_id')));
         } catch (LoiKetNoiApi $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

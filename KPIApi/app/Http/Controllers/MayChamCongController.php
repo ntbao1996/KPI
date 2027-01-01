@@ -31,6 +31,11 @@ class MayChamCongController extends Controller
         return $this->save($request, $device);
     }
 
+    public function destroy(MayChamCong $device)
+    {
+        return $this->attempt($device, fn () => $this->sync->delete($device) ? 'đã xóa.' : 'đã xóa khỏi danh sách, lượt chấm đã tải được giữ lại.');
+    }
+
     public function test(MayChamCong $device)
     {
         return $this->attempt($device, function () use ($device) {
@@ -64,12 +69,15 @@ class MayChamCongController extends Controller
             'comm_password' => 'nullable|integer|between:0,2147483647',
         ]);
         // Để trống khi sửa nghĩa là giữ mật khẩu cũ.
-        if (($data['comm_password'] ?? null) === null) {
+        if ($device->exists && ($data['comm_password'] ?? null) === null) {
             unset($data['comm_password']);
         }
-        $device->fill([...$data, 'enabled' => $request->boolean('enabled')])->save();
+        // Thêm lại máy đã xóa thì dùng lại dòng cũ, để lượt chấm tải về không bị nhân đôi.
+        $old = $device->exists ? null : MayChamCong::onlyTrashed()->where(['host' => $data['host'], 'port' => $data['port']])->latest('deleted_at')->first();
+        $old?->restore();
+        ($old ?? $device)->fill([...($device->exists ? [] : ['comm_password' => null]), ...$data, 'enabled' => $request->boolean('enabled')])->save();
 
-        return response()->json(['message' => "Đã lưu máy {$device->name}."]);
+        return response()->json(['message' => "Đã lưu máy {$data['name']}.".($old ? ' Đây là máy đã xóa trước đó nên các lượt chấm cũ được nối lại.' : '')]);
     }
 
     private function attempt(MayChamCong $device, Closure $work): JsonResponse

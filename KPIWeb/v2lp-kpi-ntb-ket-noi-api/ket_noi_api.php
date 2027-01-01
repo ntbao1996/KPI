@@ -1,46 +1,59 @@
-<p class="muted">Dùng để tải danh mục khoa phòng và danh mục nhân viên từ hệ thống khác. Phần mềm đăng nhập để lấy token, rồi dùng token gọi từng địa chỉ. Tải ở trang Nhân viên và trang Khoa/phòng.</p>
-<template x-if="form">
+<p class="muted">Khai API lấy token trước, rồi khai các API lấy thông tin dùng token đó. Dữ liệu được tải ở trang Nhân viên (Nạp file nhân sự) và trang Khoa/phòng.</p>
+<template x-if="list">
   <div>
-    <p class="msg warn" x-show="insecure">Địa chỉ dùng http:// nên mật khẩu đi qua mạng không được mã hóa. Nếu API có https:// thì nên dùng.</p>
-    <p class="msg error" x-show="lastError" x-text="`Lần gọi gần nhất bị lỗi. ${lastError}`"></p>
-    <p class="muted" x-show="form.last_run_at" x-text="`Gọi được gần nhất lúc ${hms(form.last_run_at)} ${dmy(form.last_run_at)}.`"></p>
-    <form @submit.prevent="save()" @input="changed = true" @change="changed = true">
-      <h2>Đăng nhập</h2>
+    <p class="msg warn" x-show="list.some((e) => e.url.startsWith('http://'))">Có địa chỉ dùng http:// nên mật khẩu và token đi qua mạng không được mã hóa. Nếu API có https:// thì nên dùng.</p>
+    <div class="table"><table>
+      <thead><tr><th>Tên API</th><th>Loại</th><th>Địa chỉ</th><th>Gọi được gần nhất</th><th></th></tr></thead>
+      <tbody>
+        <template x-for="e in list" :key="e.id">
+          <tr>
+            <td><span x-text="e.name"></span> <span class="muted" x-show="!e.enabled">(đang tắt)</span></td>
+            <td><span x-text="TYPES[e.type]"></span><div class="muted" x-show="e.type === 'data'" x-text="`${PROVIDES[e.provides]}, dùng ${nameOf(e.token_endpoint_id)}`"></div></td>
+            <td class="url" x-text="e.url"></td>
+            <td><span x-text="e.last_run_at ? `${dmy(e.last_run_at)} ${hms(e.last_run_at).slice(0, 5)}` : ''"></span><div class="error" x-show="e.last_error" x-text="e.last_error"></div></td>
+            <td>
+              <button :disabled="busy" @click="test(e)">Thử</button>
+              <button class="alt" :disabled="busy" @click="edit(e)">Sửa</button>
+              <button class="alt" :disabled="busy" @click="remove(e)">Xóa</button>
+            </td>
+          </tr>
+        </template>
+        <tr x-show="!list.length"><td colspan="5">Chưa khai API nào.</td></tr>
+      </tbody>
+    </table></div>
+
+    <h2 x-text="form.id ? 'Sửa API' : 'Thêm API'"></h2>
+    <form @submit.prevent="save()">
       <div class="grid">
-        <label>Địa chỉ đăng nhập<input type="url" x-model="form.login_url" required maxlength="500" placeholder="https://…/login"></label>
-        <label>Tài khoản<input x-model="form.username" required maxlength="150" autocomplete="off" autocapitalize="none"></label>
-        <label>Mật khẩu<input type="password" x-model="form.password" maxlength="255" autocomplete="new-password" :required="!saved" :placeholder="saved ? 'giữ nguyên' : ''"></label>
-        <label>Tên trường tài khoản<input x-model="form.username_field" required maxlength="50" autocapitalize="none"></label>
-        <label>Tên trường mật khẩu<input x-model="form.password_field" required maxlength="50" autocapitalize="none"></label>
-        <label>Kiểu gửi<select x-model="form.login_format"><option value="json">JSON</option><option value="form">Form</option></select></label>
-      </div>
-      <h2>Token</h2>
-      <div class="grid">
-        <label>Vị trí token trong kết quả, ví dụ data.token<input x-model="form.token_path" required maxlength="100" autocapitalize="none"></label>
-        <label>Header gửi token<input x-model="form.token_header" required maxlength="50"></label>
-        <label>Chữ đứng trước token<input x-model="form.token_prefix" maxlength="20" placeholder="để trống nếu không có"></label>
-      </div>
-      <h2>Danh mục khoa phòng</h2>
-      <div class="grid">
-        <label>Địa chỉ khoa phòng<input type="url" x-model="form.department_url" maxlength="500" placeholder="để trống nếu chưa có"></label>
-        <label>Cách gọi<select x-model="form.department_method"><option>GET</option><option>POST</option></select></label>
-        <label>Vị trí danh sách trong kết quả<input x-model="form.department_path" maxlength="100" placeholder="để trống thì tự tìm" autocapitalize="none"></label>
-      </div>
-      <h2>Danh mục nhân viên</h2>
-      <div class="grid">
-        <label>Địa chỉ nhân viên<input type="url" x-model="form.list_url" required maxlength="500" placeholder="https://…/nhanvien"></label>
-        <label>Cách gọi<select x-model="form.list_method"><option>GET</option><option>POST</option></select></label>
-        <label>Vị trí danh sách trong kết quả<input x-model="form.list_path" maxlength="100" placeholder="để trống thì tự tìm" autocapitalize="none"></label>
-      </div>
-      <h2>Chung</h2>
-      <div class="grid">
-        <label>Chờ tối đa mỗi lần gọi (giây)<input type="number" x-model="form.timeout" required min="5" max="60"></label>
+        <label>Loại<select x-model="form.type" :disabled="!!form.id"><option value="token">1. Lấy token</option><option value="data">2. Lấy thông tin</option></select></label>
+        <label>Tên API<input x-ref="name" x-model="form.name" required maxlength="100"></label>
+        <label>Địa chỉ<input type="url" x-model="form.url" required maxlength="500" placeholder="https://…"></label>
+        <template x-if="form.type === 'token'"><label>Tài khoản<input x-model="form.username" required maxlength="150" autocomplete="off" autocapitalize="none"></label></template>
+        <template x-if="form.type === 'token'"><label>Mật khẩu<input type="password" x-model="form.password" maxlength="255" autocomplete="new-password" :required="!form.id" :placeholder="form.id ? 'giữ nguyên' : ''"></label></template>
+        <template x-if="form.type === 'token'"><label>Vị trí token trong kết quả, ví dụ data.token<input x-model="form.token_path" required maxlength="100" autocapitalize="none"></label></template>
+        <template x-if="form.type === 'data'"><label>Dùng token của<select x-model="form.token_endpoint_id" required><option value="">Chọn API lấy token</option><template x-for="t in tokens" :key="t.id"><option :value="t.id" :selected="t.id == form.token_endpoint_id" x-text="t.name"></option></template></select></label></template>
+        <template x-if="form.type === 'data'"><label>Dữ liệu nhận về<select x-model="form.provides" required><option value="">Chọn dữ liệu</option><template x-for="[key, label] in Object.entries(PROVIDES)" :key="key"><option :value="key" :selected="key === form.provides" x-text="label"></option></template></select></label></template>
+        <template x-if="otherServer"><label>Mật khẩu của API lấy token<input type="password" x-model="form.password" maxlength="255" autocomplete="off"></label></template>
         <label>Trạng thái<select x-model="form.active"><option value="1">Bật</option><option value="0">Tắt</option></select></label>
       </div>
+      <p class="muted" x-show="otherServer">Địa chỉ này nằm ở máy chủ khác với API lấy token. Nhập mật khẩu của API lấy token để cho phép gửi token tới đó.</p>
+      <p class="muted" x-show="form.type === 'data' && !tokens.length">Chưa có API lấy token nào. Hãy thêm loại 1 trước.</p>
+      <details>
+        <summary>Nâng cao</summary>
+        <div class="grid">
+          <template x-if="form.type === 'token'"><label>Tên trường tài khoản<input x-model="form.username_field" maxlength="50" autocapitalize="none"></label></template>
+          <template x-if="form.type === 'token'"><label>Tên trường mật khẩu<input x-model="form.password_field" maxlength="50" autocapitalize="none"></label></template>
+          <template x-if="form.type === 'token'"><label>Kiểu gửi<select x-model="form.login_format"><option value="json">JSON</option><option value="form">Form</option></select></label></template>
+          <template x-if="form.type === 'token'"><label>Header gửi token<input x-model="form.token_header" maxlength="50"></label></template>
+          <template x-if="form.type === 'token'"><label>Chữ đứng trước token<input x-model="form.token_prefix" maxlength="20" placeholder="để trống nếu không có"></label></template>
+          <template x-if="form.type === 'data'"><label>Cách gọi<select x-model="form.method"><option>GET</option><option>POST</option></select></label></template>
+          <template x-if="form.type === 'data'"><label>Vị trí danh sách trong kết quả<input x-model="form.list_path" maxlength="100" placeholder="để trống thì tự tìm" autocapitalize="none"></label></template>
+          <label>Chờ tối đa (giây)<input type="number" x-model="form.timeout"></label>
+        </div>
+      </details>
       <p>
         <button :disabled="busy">Lưu</button>
-        <button type="button" class="alt" :disabled="busy || !saved || changed" @click="test()">Thử kết nối</button>
-        <span class="muted" x-show="changed || !saved">Lưu trước rồi mới thử được.</span>
+        <button type="button" class="alt" x-show="form.id" @click="edit(null)">Bỏ sửa</button>
       </p>
     </form>
   </div>

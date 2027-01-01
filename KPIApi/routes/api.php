@@ -98,12 +98,15 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/devices', [MayChamCongController::class, 'store']);
         Route::post('/devices/import', [MayChamCongController::class, 'import']);
         Route::put('/devices/{device}', [MayChamCongController::class, 'update']);
+        Route::post('/devices/{device}/delete', [MayChamCongController::class, 'destroy']);
         Route::post('/devices/{device}/test', [MayChamCongController::class, 'test']);
         Route::post('/devices/{device}/sync', [MayChamCongController::class, 'sync']);
 
-        Route::get('/api-connection', [KetNoiApiController::class, 'show']);
-        Route::put('/api-connection', [KetNoiApiController::class, 'update']);
-        Route::post('/api-connection/test', [KetNoiApiController::class, 'test']);
+        Route::get('/api-endpoints', [KetNoiApiController::class, 'index']);
+        Route::post('/api-endpoints', [KetNoiApiController::class, 'store']);
+        Route::put('/api-endpoints/{endpoint}', [KetNoiApiController::class, 'update']);
+        Route::post('/api-endpoints/{endpoint}/test', [KetNoiApiController::class, 'test']);
+        Route::post('/api-endpoints/{endpoint}/delete', [KetNoiApiController::class, 'destroy']);
 
         Route::get('/accounts', [TaiKhoanController::class, 'index']);
         Route::post('/accounts', [TaiKhoanController::class, 'store']);

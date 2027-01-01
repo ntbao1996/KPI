@@ -11,16 +11,36 @@ a { color: var(--blue); text-underline-offset: 2px; }
 
 /* Menu */
 nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; background: var(--navy); color: #fff; }
-nav strong { padding: 0 12px 8px; font-size: 18px; }
+nav .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+nav strong { padding: 0 12px; font-size: 18px; }
+nav svg { flex: none; display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+nav .brand button { width: 36px; padding: 0; display: grid; place-items: center; background: transparent; border-color: transparent; }
+nav .brand button:hover { background: rgb(255 255 255 / .12); }
+nav .brand .out { display: none; }
+nav .brand .name, .mini nav .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 nav .group { padding: 16px 12px 4px; font-size: 12px; color: #a9c3d6; }
-nav a { padding: 7px 12px; border-radius: 6px; color: #dfeaf2; text-decoration: none; }
+nav a { position: relative; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 6px; color: #dfeaf2; text-decoration: none; }
 nav a:hover { background: rgb(255 255 255 / .08); }
 nav a[aria-current] { background: #fff; color: var(--navy); font-weight: 600; }
 nav :focus-visible { outline-color: #fff; }
 nav .account { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / .18); }
-nav .account span { padding: 0 12px 4px; font-weight: 600; }
-nav .account button { justify-self: start; margin: 4px 12px 0; background: transparent; border-color: rgb(255 255 255 / .45); color: #fff; }
+nav .account .who { padding: 0 12px 4px; font-weight: 600; }
+nav .account button { position: relative; display: flex; align-items: center; gap: 8px; justify-self: start; margin: 4px 12px 0; background: transparent; border-color: rgb(255 255 255 / .45); color: #fff; }
 nav .account button:hover { background: rgb(255 255 255 / .12); }
+
+.tip { position: fixed; z-index: 10; transform: translateY(-50%); padding: 5px 10px; border-radius: 6px; background: var(--ink); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: none; }
+
+/* Menu thu nhỏ: chỉ còn icon */
+@media (min-width: 901px) {
+  .mini body:not(.guest) { grid-template-columns: 64px minmax(0, 1fr); }
+  .mini nav { padding: 20px 10px; }
+  .mini nav .brand { justify-content: center; }
+  .mini nav strong, .mini nav .who, .mini nav .brand .in { display: none; }
+  .mini nav .brand .out { display: block; }
+  .mini nav a { justify-content: center; padding: 10px 0; }
+  .mini nav .group { margin: 8px 6px; padding: 0; border-top: 1px solid rgb(255 255 255 / .18); }
+  .mini nav .account button { justify-self: stretch; justify-content: center; margin: 4px 0 0; padding: 0; }
+}
 
 /* Khung trang */
 main { width: 100%; max-width: 1180px; padding: 24px 24px 56px; }
@@ -33,6 +53,9 @@ h1 { margin: 0 0 16px; font-size: 24px; line-height: 1.3; } h2 { margin: 32px 0 
 form.row, form.grid, form div.grid { padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 form.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 0 0 16px; }
 form.grid, form div.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; align-items: end; }
+form details { margin-top: 16px; }
+form summary { width: fit-content; cursor: pointer; color: var(--blue); font-size: 14px; }
+form details div.grid { margin-top: 12px; }
 form.inline { display: inline-flex; gap: 6px; }
 label { display: grid; gap: 4px; font-size: 13px; color: var(--soft); }
 input, select, button { height: 36px; font: inherit; border: 1px solid #b9c5cf; border-radius: 6px; }
@@ -65,6 +88,7 @@ tbody tr:hover { background: #f7fafc; }
 td button, td select, td input:not([type="checkbox"]) { height: 32px; font-size: 13px; }
 td button { padding: 0 12px; }
 td input[type="checkbox"] { margin: 0; vertical-align: middle; }
+.url { overflow-wrap: anywhere; }
 .times { display: inline-block; width: 80px; white-space: normal; }
 .num { text-align: right; }
 .wide { max-height: calc(100vh - 48px); overflow: auto; }
@@ -93,7 +117,9 @@ body.guest form.row :is(input, button) { width: 100%; height: 42px; }
 @media (max-width: 900px) {
   body { display: block; }
   nav { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; white-space: nowrap; }
-  nav strong { padding: 0 8px 0 0; } nav .group, nav .account span { display: none; }
+  nav strong { padding: 0 8px 0 0; } nav .group, nav .account .who, nav svg, nav .brand button { display: none; }
+  nav .brand { margin: 0; }
+  .mini nav .name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   nav .account { display: flex; align-items: center; margin-left: auto; padding: 0; border: 0; }
   nav .account button { margin: 0 0 0 4px; }
   main { padding: 16px 16px 48px; }

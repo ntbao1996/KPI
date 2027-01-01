@@ -1,5 +1,11 @@
 const API_URL = document.querySelector('meta[name="api-url"]').content;
 
+// Menu thu nhỏ hay mở rộng: đọc trước khi vẽ trang để menu không nháy.
+const MENU_KEY = 'menu_thu_nho';
+try {
+  document.documentElement.classList.toggle('mini', localStorage.getItem(MENU_KEY) === '1');
+} catch {} // trình duyệt chặn lưu thì menu mở rộng
+
 /** Gọi API. Lỗi được ném ra dạng { errors: [câu báo lỗi] }. */
 async function api(method, path, body) {
   const form = body instanceof FormData;
@@ -62,9 +68,25 @@ const whoami = api('GET', '/auth/me').catch(() => null);
 function session() {
   const LEVEL = { employee: 1, hr: 2, admin: 3 };
   return {
-    account: null,
+    account: null, tip: '', mini: document.documentElement.classList.contains('mini'),
     async init() { this.account = await whoami; },
     can(need) { return !!this.account && !this.account.must_change_password && LEVEL[this.account.role] >= LEVEL[need]; },
+    toggleMenu() {
+      this.mini = !this.mini;
+      this.tip = '';
+      document.documentElement.classList.toggle('mini', this.mini);
+      try {
+        localStorage.setItem(MENU_KEY, this.mini ? '1' : '0');
+      } catch {}
+    },
+    /** Menu thu nhỏ: hiện tên chức năng cạnh icon đang trỏ vào. */
+    showTip(event) {
+      const item = this.mini && matchMedia('(min-width: 901px)').matches ? event.target.closest('a, button') : null;
+      if (!item) return;
+      const { top, height, right } = item.getBoundingClientRect();
+      Object.assign(this.$refs.tip.style, { top: `${top + height / 2}px`, left: `${right + 10}px` });
+      this.tip = item.querySelector('.name').textContent;
+    },
     async logout() {
       try {
         await api('POST', '/auth/logout');
