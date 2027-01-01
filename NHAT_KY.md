@@ -4,6 +4,13 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 01/01/2027
 
+**Lịch mổ trong tuần, tự đánh dấu khi tạo lịch**
+
+- Trang Lịch trực có nút Lịch mổ để chọn các thứ có mổ. Mặc định thứ Hai, Tư, Năm, Bảy.
+- Tạo lịch tháng, bằng cách nào cũng vậy, thì các ngày này tự ghi Có mổ, ngày khác tự ghi Không mổ. Ngày đã chọn Có mổ hoặc Không mổ được giữ.
+- Thứ Sáu không mổ chỉ tính trễ, sớm khi nhân viên có lịch thứ Sáu không mổ; chưa có thì bảng công nhắc.
+- Lưu ở bảng `settings`, tên `surgery_weekdays`; không đổi cấu trúc MySQL.
+
 **Tạo lịch trực tự động theo vòng của từng nhóm**
 
 - Trang Lịch trực có nút Tạo tự động: xếp cả tháng cho mọi loại trực đã có nhóm, mỗi loại nối tiếp vòng của mình.

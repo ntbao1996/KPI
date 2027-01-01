@@ -221,3 +221,4 @@ label.check { display: flex; align-items: center; gap: 8px; }
 .modal .table + p { margin-top: 12px; }
 .start { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px 12px; margin: 0 0 10px; }
 .start select { width: 100%; }
+.weekdays { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-bottom: 14px; }

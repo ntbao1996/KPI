@@ -4,6 +4,7 @@
   <button type="button" x-show="data && can('calendar.edit')" :disabled="busy" @click="createAuto()" data-icon="lich" title="Xếp cả tháng, mỗi loại trực nối tiếp vòng của nhóm mình">Tạo tự động</button>
   <button type="button" class="alt" x-show="data && can('calendar.edit')" :disabled="busy" @click="openPlan()" data-icon="sua" title="Tự chọn nhóm trực ngày 1 rồi tạo lịch cả tháng">Tạo lịch tháng</button>
   <button type="button" class="alt" x-show="data && can('calendar.edit')" :disabled="busy" @click="openGroups()" data-icon="nguoi" title="Các nhóm trực xoay vòng của từng loại">Nhóm trực</button>
+  <button type="button" class="alt" x-show="data && can('calendar.edit')" :disabled="busy" @click="openSurgery()" data-icon="chon" title="Các thứ có mổ trong tuần, tự ghi Có mổ hoặc Không mổ khi tạo lịch">Lịch mổ</button>
 </form>
 <template x-if="data">
   <div>
@@ -42,6 +43,19 @@
     </template>
   </div>
 </template>
+<dialog class="modal small" x-ref="surgery" aria-labelledby="surgery-title">
+  <template x-if="surgery">
+  <form @submit.prevent="saveSurgery()">
+    <header><h2 id="surgery-title">Lịch mổ trong tuần</h2><span class="muted">Tạo lịch tháng thì ngày được tick tự ghi Có mổ, ngày khác ghi Không mổ</span></header>
+    <div class="body">
+      <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
+      <div class="weekdays"><template x-for="n in [1, 2, 3, 4, 5, 6, 7]" :key="n"><label class="check"><input type="checkbox" :value="n" x-model.number="surgery"> <span x-text="n === 7 ? 'Chủ nhật' : `Thứ ${['Hai', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy'][n - 1]}`"></span></label></template></div>
+      <p class="muted">Chỉ ghi vào ngày chưa đánh dấu. Sửa lịch này không làm đổi những ngày đã ghi.</p>
+    </div>
+    <footer><button type="button" class="alt" @click="$refs.surgery.close()" data-icon="dong">Hủy</button><button :disabled="busy" data-icon="luu">Lưu</button></footer>
+  </form>
+  </template>
+</dialog>
 <dialog class="modal small" x-ref="plan" aria-labelledby="plan-title">
   <template x-if="plan">
   <form @submit.prevent="createMonth('manual')">

@@ -2,7 +2,7 @@ function view() {
   const DUTY = { normal: 'Thường', surgery: 'Ngày mổ', sunday: 'Chủ nhật', holiday: 'Ngày lễ' };
   const WEEKDAYS = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
   return page({
-    month: param('month'), data: null, plan: null, groups: null, DUTY, WEEKDAYS,
+    month: param('month'), data: null, plan: null, groups: null, surgery: null, DUTY, WEEKDAYS,
     init() { this.run(() => this.load()); },
     async load() {
       const data = await api('GET', '/calendar' + query({ month: this.month }));
@@ -28,10 +28,24 @@ function view() {
         return message;
       });
     },
+    async openSurgery() {
+      this.errors = [];
+      this.surgery = [...this.data.surgery_weekdays];
+      await this.$nextTick();
+      this.$refs.surgery.showModal();
+    },
+    saveSurgery() {
+      return this.run(async () => {
+        const { message } = await api('PUT', '/surgery-weekdays', { weekdays: this.surgery });
+        this.$refs.surgery.close();
+        await this.load();
+        return message;
+      });
+    },
     fetchPlan() { return api('GET', '/duties/plan' + query({ month: this.data.month })); },
     createAuto() {
       const month = this.data.month;
-      if (!confirm(`Tạo lịch trực tháng ${month.split('-').reverse().join('/')} theo vòng của từng loại? Ngày đã có người trực thì giữ nguyên.`)) return;
+      if (!confirm(`Tạo lịch trực tháng ${month.split('-').reverse().join('/')} theo vòng của từng loại và ghi Có mổ, Không mổ theo lịch mổ trong tuần? Ngày đã có người trực hoặc đã đánh dấu mổ thì giữ nguyên.`)) return;
       return this.run(async () => {
         const { message } = await api('POST', '/duties/month', { month, mode: 'auto' });
         await this.load();

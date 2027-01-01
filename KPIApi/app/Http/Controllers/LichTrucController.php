@@ -6,11 +6,13 @@ use App\Models\CaTruc;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
 use App\Services\KhoaThangService;
+use App\Services\LichMoService;
 use App\Services\TaoLichTrucService;
 use App\TinhCong\XepLoaiTruc;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** Lịch tháng: ngày lễ, ngày mổ và người trực. */
@@ -18,7 +20,7 @@ class LichTrucController extends Controller
 {
     public function __construct(private readonly KhoaThangService $lock) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, LichMoService $surgery): JsonResponse
     {
         $data = $request->validate(['month' => 'nullable|date_format:Y-m'], [], ['month' => 'tháng']);
         $first = Carbon::createFromFormat('!Y-m', $data['month'] ?? today()->format('Y-m'));
@@ -39,7 +41,7 @@ class LichTrucController extends Controller
         }
 
         return response()->json([
-            'month' => $first->format('Y-m'), 'days' => $days, 'roles' => CaTruc::ROLES,
+            'month' => $first->format('Y-m'), 'days' => $days, 'roles' => CaTruc::ROLES, 'surgery_weekdays' => $surgery->weekdays(),
             'totals' => $duties->flatten()->groupBy('employee_id')->map(fn ($list) => ['name' => $list[0]->employee->name] + array_map(fn ($role) => $list->where('role', $role)->count(), array_combine(array_keys(CaTruc::ROLES), array_keys(CaTruc::ROLES))))->sortBy('name')->values(),
             'people' => NhanVien::whereNull('left_on')->orWhereDate('left_on', '>=', $range[0])->orderBy('name')->get(['id', 'name']),
         ]);
@@ -55,6 +57,18 @@ class LichTrucController extends Controller
         NgayLich::updateOrCreate(['date' => $date], $data + ['note' => null]);
 
         return response()->json(['message' => 'Đã lưu ngày '.Carbon::parse($date)->format('d/m/Y').'.']);
+    }
+
+    /** Các thứ có mổ trong tuần, dùng khi tạo lịch tháng. */
+    public function updateSurgeryWeekdays(Request $request, LichMoService $surgery): JsonResponse
+    {
+        $data = $request->validate(['weekdays' => 'present|array', 'weekdays.*' => 'integer|between:1,7|distinct'], [], ['weekdays' => 'ngày mổ', 'weekdays.*' => 'ngày mổ']);
+        $weekdays = array_map('intval', $data['weekdays']);
+        $surgery->save($weekdays);
+        sort($weekdays);
+        $names = [1 => 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật'];
+
+        return response()->json(['message' => 'Đã lưu lịch mổ: '.(implode(', ', array_map(fn ($n) => $names[$n], $weekdays)) ?: 'không có ngày nào').'.']);
     }
 
     public function storeDuty(Request $request): JsonResponse
@@ -79,7 +93,7 @@ class LichTrucController extends Controller
     }
 
     /** mode: auto tự nối vòng của từng loại; continue như auto nhưng phải có lịch tháng trước; manual theo nhóm đã chọn. */
-    public function createMonth(Request $request, TaoLichTrucService $service): JsonResponse
+    public function createMonth(Request $request, TaoLichTrucService $service, LichMoService $surgery): JsonResponse
     {
         $data = $request->validate([
             'month' => 'required|date_format:Y-m', 'mode' => 'required|in:auto,continue,manual', 'replace' => 'boolean',
@@ -88,9 +102,12 @@ class LichTrucController extends Controller
         $replace = $request->boolean('replace');
         abort_if($replace && ! $request->user()->mayDo('calendar.delete'), 403, 'Xếp lại từ đầu phải có quyền xóa lịch trực.');
         $first = Carbon::createFromFormat('!Y-m', $data['month']);
-        $done = $data['mode'] === 'manual' ? $service->create($first, $data['starts'], $replace) : $service->auto($first, $replace, $data['mode'] === 'continue');
+        [$done, $marked] = DB::transaction(fn () => [
+            $data['mode'] === 'manual' ? $service->create($first, $data['starts'], $replace) : $service->auto($first, $replace, $data['mode'] === 'continue'),
+            $surgery->mark($first),
+        ]);
 
-        $message = "Đã tạo {$done['added']} ca trực tháng {$first->format('m/Y')}.";
+        $message = "Đã tạo {$done['added']} ca trực tháng {$first->format('m/Y')}.".(array_sum($marked) ? " Đã đánh dấu {$marked['surgery']} ngày có mổ, {$marked['none']} ngày không mổ." : '');
         if ($n = count($done['skipped'])) {
             $message .= " Không xếp được {$n} ca, vì người đó đã có ca cùng đêm, chưa vào làm hoặc đã nghỉ: ".implode('; ', array_slice($done['skipped'], 0, 5)).($n > 5 ? '…' : '').'.';
         }

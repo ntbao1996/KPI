@@ -159,6 +159,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     });
     $need('calendar.edit', function () {
         Route::put('/calendar/{date}', [LichTrucController::class, 'updateDay']);
+        Route::put('/surgery-weekdays', [LichTrucController::class, 'updateSurgeryWeekdays']);
         Route::post('/duties', [LichTrucController::class, 'storeDuty']);
         Route::get('/duties/plan', [LichTrucController::class, 'plan']);
         Route::put('/duties/groups', [LichTrucController::class, 'updateGroups']);
