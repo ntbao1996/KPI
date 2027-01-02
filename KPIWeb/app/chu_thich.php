@@ -1,2 +1,2 @@
-<?php // Chú thích các ký hiệu đang dùng; cần markBox() trong js/ham_chung.js.?>
-<p class="marks-key" x-show="marks"><template x-for="m in marks?.items ?? []" :key="m.key"><span><span class="tag" :class="tint(m.color)" :style="paint(m.color)" x-text="m.code"></span> <span x-text="m.name"></span></span></template><span class="muted">Thêm /2 là một buổi.</span></p>
+<?php // Chú thích các ký hiệu đang dùng; cần markBox() trong js/ham_chung.js. $withWork: gồm cả ký hiệu buổi làm của lịch tuần.?>
+<p class="marks-key" x-show="marks"><template x-for="m in marks?.items<?= empty($withWork) ? ".filter((i) => i.group !== 'work')" : '' ?> ?? []" :key="m.key"><span><b :class="m.color && ['tag', tint(m.color)]" :style="paint(m.color)" x-text="m.code"></b> <span x-text="m.name"></span></span></template><span class="muted">Thêm /2 là một buổi.</span></p>

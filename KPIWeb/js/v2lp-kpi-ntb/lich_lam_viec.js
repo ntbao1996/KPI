@@ -39,13 +39,13 @@ function view() {
       const sameLeave = off.length === 2 && off[0][1] === off[1][1];
       const known = (key) => this.marks.items.some((i) => i.key === key);
       const parts = [
-        ...(d.mark === 'custom' ? [word(times.join(', '))] : after ? [this.markOf('after')] : works.length === 2 ? [word('Cả ngày')] : works[0] === 'am' ? [word(half ? 'Sáng' : 'S')] : works[0] === 'pm' ? [word('Chiều')] : []),
-        ...(d.mark === 'holiday' ? [this.markOf('holiday', half)] : d.mark === 'am_holiday' ? [this.markOf('holiday', true)] : d.mark === 'off' ? [word('Nghỉ')] : []),
+        ...(d.mark === 'custom' ? [word(times.join(', '))] : after ? [this.markOf('after')] : works.length === 2 ? [this.markOf('full')] : works.length ? [this.markOf(works[0])] : []),
+        ...(d.mark === 'holiday' ? [this.markOf('holiday', half)] : d.mark === 'am_holiday' ? [this.markOf('holiday', true)] : d.mark === 'off' ? [this.markOf('rest')] : []),
         ...(sameLeave ? off.slice(0, 1) : off).filter(([, key]) => known(key)).map(([, key]) => this.markOf(key, !sameLeave)),
       ];
       // Nghỉ tuần, nghỉ bù không có ký hiệu nên ghi bằng chữ ở dòng dưới.
       const plain = [...new Set(off.map(([, key]) => key))].filter((key) => !known(key)).map((key) => word(this.markOf(key).text));
-      if (!parts.length) parts.push(word(plain.length ? 'Nghỉ' : '-'));
+      if (!parts.length) parts.push(plain.length ? this.markOf('rest') : word('-'));
       const subs = [...(d.duty === 'leader' ? [word('trực lãnh đạo')] : d.duty ? [this.markOf(d.duty === 'ward' ? 'ward' : 'duty')] : []), ...(d.after_duty ? [word('ra trực')] : []), ...plain];
       const look = d.mark === 'off' ? 'rest' : d.mark === 'custom' || (works.length === 1 && !half) ? 'half' : '';
       return { ...d, date, label, working: true, parts, subs, look, title: [times.length ? times.join(', ') : 'Không làm', ...[...parts, ...subs].map((p) => p.title)].filter(Boolean).join('. ') };
@@ -60,18 +60,37 @@ function view() {
     get options() {
       const hints = { full: 'Theo lịch cố định', am: 'Chỉ làm sáng', off: 'Không làm, không bù lễ', holiday: 'Nghỉ bù ngày lễ', am_holiday: 'Làm sáng, chiều bù lễ', custom: 'Ngày không có lịch cố định' };
       const keys = this.pick.sessions === 0 ? ['full', 'custom'] : this.pick.sessions === 1 ? ['full', 'off', 'holiday'] : ['full', 'am', 'off', 'holiday', 'am_holiday'];
-      return keys.map((k) => (k === 'full' && !this.pick.sessions ? [k, 'Không làm', 'Theo lịch cố định'] : k === 'holiday' && this.pick.sessions === 1 ? [k, this.markOf('holiday', true).text, hints[k]] : k === 'full' && this.pick.after ? [k, `${this.markOf('after').text} (cả ngày)`, 'Ra trực, làm cả buổi chiều'] : [k, this.week.marks[k], hints[k]]));
+      const text = (k) => {
+        if (k === 'full' && !this.pick.sessions) return 'Không làm';
+        if (k === 'full' && this.pick.after) return `${this.markOf('after').text} (cả ngày)`;
+        return k === 'holiday' && this.pick.sessions === 1 ? this.markOf('holiday', true).text : this.week.marks[k];
+      };
+      return keys.map((key) => ({ key, text: text(key), hint: key === 'full' && !this.pick.sessions ? 'Theo lịch cố định' : key === 'full' && this.pick.after ? 'Ra trực, làm cả buổi chiều' : hints[key], color: this.markOf(key === 'full' && this.pick.after ? 'after' : key === 'off' ? 'rest' : key).color }));
+    },
+    /** Loại nghỉ trong Quy tắc ghi; ngày không có lịch cố định thì không cần nghỉ. */
+    get rests() { return this.pick.sessions ? this.marks.items.filter((m) => m.group === 'leave') : []; },
+    get restBlocked() { return this.week.leave_blocked ?? (this.pick.id === this.week.me ? 'Bạn không tự xếp nghỉ cho mình được, hãy gửi đơn.' : this.pick.leaveLock); },
+    /** Loại nghỉ đang chọn, trống là đang chọn ký hiệu làm việc. */
+    get rest() { return this.pick.mark?.startsWith('leave:') ? this.pick.mark.slice(6) : ''; },
+    /** Buổi => loại nghỉ muốn lưu. */
+    restDay() {
+      const { span, other } = this.pick;
+      if (!this.rest) return {};
+      return span === 'all' ? { am: this.rest, pm: this.rest } : { [span]: this.rest, [span === 'am' ? 'pm' : 'am']: other || null };
     },
     edit(e, c) {
       this.errors = [];
       const own = c.mark === 'custom' ? c.slots : {};
-      this.pick = { id: e.id, name: e.name, date: c.date, label: c.label, mark: c.mark, sessions: c.sessions, after: c.after_duty && c.sessions === 2, reason: '', s: { am: { ...(own.am ?? empty()) }, pm: { ...(own.pm ?? empty()) } } };
+      const { am, pm } = c.leave;
+      const span = (am && pm && am === pm) || c.sessions === 1 ? 'all' : am ? 'am' : pm ? 'pm' : 'all';
+      this.pick = { id: e.id, name: e.name, date: c.date, label: c.label, mark: c.mark, sessions: c.sessions, after: c.after_duty && c.sessions === 2, reason: '', leaveLock: c.leave_lock, duty: c.duty, afterDuty: c.after_duty, span, other: am && pm && am !== pm ? pm : '', s: { am: { ...(own.am ?? empty()) }, pm: { ...(own.pm ?? empty()) } } };
+      if ((am || pm) && !this.restBlocked) this.pick.mark = `leave:${am ?? pm}`;
       this.$refs.day.showModal();
     },
     saveDay() {
       return this.run(async () => {
         const { id, date, mark, s, reason } = this.pick;
-        const body = { mark, ...(mark === 'custom' ? { s } : {}), ...(this.week.locked ? { reason } : {}) };
+        const body = { mark: this.rest ? 'full' : mark, ...(this.pick.sessions && !this.restBlocked ? { leave: this.restDay() } : {}), ...(mark === 'custom' ? { s } : {}), ...(this.week.locked ? { reason } : {}) };
         const path = `/actual-schedules/${id}/${date}`;
         const { message } = await (this.week.locked ? api('POST', `${path}/override`, body) : api('PUT', path, body));
         this.$refs.day.close();

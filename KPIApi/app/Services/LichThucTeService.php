@@ -26,7 +26,7 @@ final readonly class LichThucTeService
 
     private const SESSIONS = ['am' => 'sáng', 'pm' => 'chiều'];
 
-    public function __construct(private KhoaThangService $lock) {}
+    public function __construct(private KhoaThangService $lock, private NghiTrenLichService $rest) {}
 
     /** @return array<int, array<string, LichThucTe>> id nhân viên => ngày => dòng, chỉ các tuần đã chốt */
     public static function finalized(Collection $ids, string $from, string $to): array
@@ -55,10 +55,10 @@ final readonly class LichThucTeService
         };
     }
 
-    /** @return array<string, string> ký hiệu nghỉ lễ lấy từ Quy tắc ghi */
+    /** @return array<string, string> chữ hiện trên web, lấy từ Quy tắc ghi */
     public static function marks(): array
     {
-        return array_combine(self::MARKS, ['Cả ngày', 'S', 'Nghỉ', KyHieuService::code('holiday'), 'S, '.KyHieuService::code('holiday', true), 'Giờ khác']);
+        return array_combine(self::MARKS, [KyHieuService::code('full'), KyHieuService::code('am'), KyHieuService::code('rest'), KyHieuService::code('holiday'), KyHieuService::code('am').', '.KyHieuService::code('holiday', true), 'Giờ khác']);
     }
 
     /** Số buổi nghỉ bù lễ mà ký hiệu này dùng. */
@@ -130,11 +130,14 @@ final readonly class LichThucTeService
                 $row = $rows[$id][$date] ?? null;
                 $fixed = $row?->fixed ?? $fixed;
                 $leave = [];
+                $leaveLock = null;
                 foreach ($leaves[$id] ?? [] as $r) {
                     if ($r->ends_on === null ? $r->date === $date : $r->date <= $date && $r->ends_on >= $date) {
                         $leave += $r->ends_on === null ? [$r->session => $r->leaveCode()] : array_fill_keys(['am', 'pm'], $r->leaveCode());
+                        $leaveLock ??= $this->rest->lockedBy($r);
                     }
                 }
+                ksort($leave); // sáng trước, chiều sau
                 $before = $duties[$id][Carbon::parse($date)->subDay()->format('Y-m-d')] ?? null;
                 $afterDuty = $before !== null && $before->role !== 'leader';
                 $default = $afterDuty && ! isset($leave['pm']) && count($fixed['normal']) === 2 ? 'am' : 'full';
@@ -143,7 +146,7 @@ final readonly class LichThucTeService
                 $quiet = Carbon::parse($date)->isFriday() && $surgery->get($date) === false && $slots['no_surgery'];
                 $result[$id][$date] = [
                     'mark' => $mark, 'default' => $default, 'fixed' => $fixed, 'custom' => $row?->custom, 'slots' => $slots[$quiet ? 'no_surgery' : 'normal'],
-                    'finalized' => $row?->fixed !== null, 'duty' => $duties[$id][$date]->role ?? null, 'after_duty' => $afterDuty, 'leave' => $leave,
+                    'finalized' => $row?->fixed !== null, 'duty' => $duties[$id][$date]->role ?? null, 'after_duty' => $afterDuty, 'leave' => $leave, 'leave_lock' => $leaveLock,
                 ];
             }
         }
@@ -162,25 +165,33 @@ final readonly class LichThucTeService
     /**
      * @param  array|null  $input  giờ từng buổi khi ký hiệu là custom
      * @param  string|null  $reason  có lý do: sửa tuần đã khóa, người gọi đã kiểm tra quyền
+     * @param  array<string, string>|null  $leave  buổi => loại nghỉ muốn có trong ngày, null là không đụng tới đơn nghỉ
      */
-    public function save(User $user, NhanVien $employee, Carbon $day, string $mark, ?array $input, ?string $reason): void
+    public function save(User $user, NhanVien $employee, Carbon $day, string $mark, ?array $input, ?string $reason, ?array $leave = null): void
     {
         $date = $day->format('Y-m-d');
         $this->lock->assertOpen($date);
-        DB::transaction(function () use ($user, $employee, $day, $date, $mark, $input, $reason) {
+        DB::transaction(function () use ($user, $employee, $day, $date, $mark, $input, $reason, $leave) {
             NhanVien::whereKey($employee->id)->lockForUpdate()->first();
             if ($reason === null && $this->isLocked($day)) {
                 $this->fail('Tuần này đã chốt hoặc đã bắt đầu. Sửa phải có quyền Sửa tuần đã chốt và ghi lý do.');
             }
             $now = $this->days(collect([$employee]), $day, $day)[$employee->id][$date] ?? null;
             $now === null && $this->fail("{$employee->name} không làm việc tại đơn vị vào ngày này.");
+            $before = $this->describeDay($now['mark'], $now['custom'], $now);
+            if ($leave !== null) {
+                $this->rest->apply($user, $employee, $day, $leave, $now['fixed']['normal'], $reason);
+                $now = $this->days(collect([$employee]), $day, $day)[$employee->id][$date];
+                // Xếp nghỉ thì buổi còn lại theo lịch cố định, hôm ra trực vẫn chỉ làm sáng.
+                $now['leave'] && $mark = $now['default'];
+            }
             $custom = $mark === 'custom' ? $this->times($input ?? []) : null;
             $this->check($employee, $date, $mark, $now);
             $finalized = TuanThucTe::where('starts_on', $day->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d'))->exists();
             LichThucTe::updateOrCreate(['employee_id' => $employee->id, 'date' => $date], ['mark' => $mark, 'custom' => $custom, 'fixed' => $finalized ? $now['fixed'] : null]);
             if ($reason !== null) {
-                DB::table('actual_schedule_changes')->insert(['employee_id' => $employee->id, 'date' => $date, 'before' => $this->describe($now['mark'], $now['custom'], count($now['fixed']['normal'])),
-                    'after' => $this->describe($mark, $custom, count($now['fixed']['normal'])), 'reason' => $reason, 'user_id' => $user->id, 'created_at' => now()]);
+                DB::table('actual_schedule_changes')->insert(['employee_id' => $employee->id, 'date' => $date, 'before' => $before,
+                    'after' => $this->describeDay($mark, $custom, $now), 'reason' => $reason, 'user_id' => $user->id, 'created_at' => now()]);
             }
         });
     }
@@ -271,6 +282,23 @@ final readonly class LichThucTeService
         }
 
         return $mark === 'custom' ? implode(', ', array_map(fn ($s) => LichLamViec::clock($s[0]).'–'.LichLamViec::clock($s[1]), $custom ?? [])) : self::marks()[$mark];
+    }
+
+    /** Như describe, kèm ký hiệu nghỉ của các buổi có đơn. */
+    private function describeDay(string $mark, ?array $custom, array $day): string
+    {
+        $sessions = $day['fixed']['normal'];
+        $leave = array_intersect_key($day['leave'], $sessions);
+        if (! $leave) {
+            return $this->describe($mark, $custom, count($sessions));
+        }
+        $code = fn (string $key, bool $half) => isset(KyHieuService::items()[$key]) ? KyHieuService::code($key, $half) : 'nghỉ theo đơn';
+        if (count($leave) === 2 && count(array_unique($leave)) === 1) {
+            return $code(reset($leave), false);
+        }
+        $works = array_map(fn ($s) => KyHieuService::code($s), array_keys(array_diff_key(self::apply($mark, $day['fixed'], null)['normal'], $leave)));
+
+        return implode(', ', [...$works, ...array_map(fn ($key) => $code($key, true), array_values($leave))]);
     }
 
     /** @return array<string, array{int, int}> */

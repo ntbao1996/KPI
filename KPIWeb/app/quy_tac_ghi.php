@@ -8,12 +8,12 @@
       <div class="table"><table class="plan rules marks-form">
         <thead><tr><th>Ký hiệu</th><th>Một buổi</th><th>Tên</th><th>Ghi chú</th><th>Hưởng lương</th><th x-show="edit">Màu</th><th x-show="edit"></th></tr></thead>
         <tbody><template x-for="(m, i) in markForm.items" :key="m.key ?? m.temp"><tr>
-          <td><input class="code" x-model="m.code" required maxlength="5" :disabled="!edit" :aria-label="`Ký hiệu dòng ${i + 1}`"></td>
-          <td><span class="tag" :class="tint(m.color)" :style="paint(m.color)" x-text="`${m.code.toUpperCase() || '?'}/2`"></span></td>
+          <td><input class="code" :class="{ upper: m.group !== 'work' }" x-model="m.code" required :maxlength="m.group === 'work' ? 10 : 5" :disabled="!edit" :aria-label="`Ký hiệu dòng ${i + 1}`"></td>
+          <td><span x-show="m.group !== 'work'" class="tag" :class="tint(m.color)" :style="paint(m.color)" x-text="`${m.code.toUpperCase() || '?'}/2`"></span></td>
           <td><input x-model="m.name" required maxlength="40" :disabled="!edit" :aria-label="`Tên của ${m.code}`"></td>
           <td><textarea x-model="m.note" maxlength="150" :rows="edit ? 3 : 2" :disabled="!edit" :aria-label="`Ghi chú của ${m.code}`"></textarea></td>
           <td><template x-if="m.group === 'leave'"><label class="check"><input type="checkbox" x-model="m.paid" :disabled="!edit"> <span x-text="m.paid ? 'Có' : 'Không'"></span></label></template><span class="muted" x-show="m.group !== 'leave'" title="Cách tính do web quy định, xem ghi chú">Cố định</span></td>
-          <td x-show="edit"><div class="swatches" role="radiogroup" :aria-label="`Màu của ${m.code}`"><template x-for="[key, label] in Object.entries(marks.colors)" :key="key"><input type="radio" class="tag" :class="tint(key)" :name="`mark-${m.key ?? m.temp}`" x-effect="$el.checked = key === m.color" @change="m.color = key" :aria-label="label" :title="label"></template><input type="color" :class="{ on: m.color[0] === '#' }" :value="m.color[0] === '#' ? m.color : '#1d70b8'" @input="m.color = $el.value" :aria-label="`Màu khác cho ${m.code}`" title="Chọn màu khác"></div></td>
+          <td x-show="edit"><div class="swatches" role="radiogroup" :aria-label="`Màu của ${m.code}`"><template x-if="m.group === 'work'"><input type="radio" class="tag none" :name="`mark-${m.key}`" x-effect="$el.checked = !m.color" @change="m.color = ''" aria-label="Không màu" title="Không màu"></template><template x-for="[key, label] in Object.entries(marks.colors)" :key="key"><input type="radio" class="tag" :class="tint(key)" :name="`mark-${m.key ?? m.temp}`" x-effect="$el.checked = key === m.color" @change="m.color = key" :aria-label="label" :title="label"></template><input type="color" :class="{ on: m.color[0] === '#' }" :value="m.color[0] === '#' ? m.color : '#1d70b8'" @input="m.color = $el.value" :aria-label="`Màu khác cho ${m.code}`" title="Chọn màu khác"></div></td>
           <td x-show="edit"><button type="button" class="alt" x-show="!m.locked" @click="markForm.items.splice(i, 1)" data-icon="xoa" :title="`Bỏ ${m.code}`">Bỏ</button></td>
         </tr></template></tbody>
       </table></div>

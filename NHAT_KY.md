@@ -4,6 +4,20 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Quy tắc ghi: thêm các ký hiệu buổi làm**
+- Bảng có thêm bốn dòng đầu: Cả ngày, S (chỉ làm sáng), Chiều (chỉ làm chiều), Nghỉ. Đổi được chữ, tên, ghi chú và màu, được để không màu; không xóa được.
+- Lịch tuần, hộp chọn ngày và chú thích lấy chữ từ bảng này. Lịch sử sửa đã lưu giữ nguyên chữ cũ.
+- Ngày chỉ có lịch buổi sáng nay ghi S thay cho Sáng.
+- Không đổi cấu trúc MySQL. Kiểm tra: 238 test đạt, thử trên trình duyệt.
+
+**Lịch tuần: chọn đủ ký hiệu ngay trên ô ngày**
+- Nhấn vào một ô nay chọn được cả P, KL, CD và loại nghỉ tự thêm trong Quy tắc ghi, cho cả ngày, buổi sáng hoặc buổi chiều; hai buổi có thể nghỉ hai loại khác nhau.
+- Lưu là ghi nhận nghỉ luôn: web tạo đơn đã duyệt ở trang Đơn từ, ghi tên người xếp. Đổi sang ký hiệu khác thì đơn đó chuyển thành đã hủy, không xóa.
+- Người xếp phải có quyền duyệt đơn, tài khoản phải gắn với nhân viên, không tự xếp cho mình. Thiếu điều kiện thì hộp chọn ghi rõ lý do.
+- T, TK và ra trực lấy từ Lịch trực, chỉ hiện trong hộp chọn. Đơn đang chờ duyệt, đơn nhiều ngày, nghỉ bù vẫn đổi ở trang Đơn từ.
+- Tuần đã chốt hoặc đã bắt đầu vẫn phải ghi lý do; bảng Đã sửa ghi cả ký hiệu nghỉ.
+- Không đổi cấu trúc MySQL. Code: NghiTrenLichService. Kiểm tra: 237 test đạt, gồm 3 test mới, thử trên trình duyệt ở máy tính và khổ điện thoại.
+
 **Quy tắc ghi dùng chung cho lịch làm việc và chấm công**
 - Nút Quy tắc ghi ở trang Lịch làm việc và Bảng công, mở cùng một bảng: P, KL, NL, CD, T, TK, RT. Đổi được ký hiệu, tên, ghi chú, màu; thêm được loại nghỉ mới và chọn loại đó khi làm đơn nghỉ.
 - Nghỉ một buổi web tự ghi thêm /2. Lịch tuần, bảng công, trang Thông báo và Excel dùng cùng ký hiệu; Excel có thêm sheet "Quy tắc ghi". LỄ nay ghi là NL.

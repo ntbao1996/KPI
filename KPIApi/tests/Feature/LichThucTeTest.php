@@ -278,4 +278,85 @@ class LichThucTeTest extends TestCase
         $remove(true)->assertOk();
         $this->assertSame(0, LichThucTe::count());
     }
+
+    /** Đăng nhập tài khoản quản trị có gắn nhân viên khác. */
+    private function asLinkedAdmin(): NhanVien
+    {
+        $boss = NhanVien::create(['name' => 'Lê B']);
+        $this->signIn($this->account('admin', $boss->id));
+
+        return $boss;
+    }
+
+    public function test_leave_is_recorded_from_the_week(): void
+    {
+        $this->asLinkedAdmin();
+        $this->mark('2027-01-12', 'full', ['leave' => ['am' => 'P', 'pm' => 'P']])->assertOk();
+        $this->mark('2027-01-13', 'full', ['leave' => ['am' => null, 'pm' => 'KL']])->assertOk();
+        $this->assertSame([['am', 'P', 'approved'], ['pm', 'P', 'approved'], ['pm', 'KL', 'approved']], DonTu::orderBy('id')->get()->map(fn ($r) => [$r->session, $r->leave_type, $r->status])->all());
+        $this->assertSame([3, 3], [DB::table('approvals')->where('decision', 'approve')->count(), DonTu::where('is_late', false)->count()]);
+        $this->assertSame(['am' => 'P', 'pm' => 'P'], $this->day('2027-01-12')['leave']);
+
+        // Đổi buổi sáng sang CD, giữ buổi chiều; đơn cũ bị hủy chứ không xóa.
+        $this->mark('2027-01-12', 'full', ['leave' => ['am' => 'CD', 'pm' => 'P']])->assertOk();
+        $this->assertSame(['am' => 'CD', 'pm' => 'P'], $this->day('2027-01-12')['leave']);
+        $this->assertSame([1, 4], [DonTu::where('status', 'cancelled')->count(), DonTu::count()]);
+        $this->mark('2027-01-12', 'full', ['leave' => ['am' => 'CD', 'pm' => 'P']])->assertOk(); // lưu lại không tạo thêm
+        $this->assertSame(4, DonTu::count());
+
+        // Bảng công sau khi chốt tuần.
+        $this->finalize()->assertOk();
+        $this->travelTo('2027-01-20 09:00:00');
+        $rows = $this->timesheet('2027-01-12', '2027-01-13');
+        $this->assertSame([480, 'leave', 0], [$rows['2027-01-12']['work_minutes'], $rows['2027-01-13']['sessions']['pm']['status'], $rows['2027-01-13']['sessions']['pm']['minutes']]);
+
+        // Tuần đã khóa: phải có lý do, và lưu cả ký hiệu trước, sau.
+        $this->mark('2027-01-12', 'full', ['leave' => []])->assertUnprocessable();
+        $this->assertSame(['am' => 'CD', 'pm' => 'P'], $this->day('2027-01-12')['leave']);
+        $this->postJson("/api/actual-schedules/{$this->person->id}/2027-01-12/override", ['mark' => 'am', 'leave' => [], 'reason' => 'Đi làm lại'])->assertOk();
+        $this->assertSame(['am', []], [$this->day('2027-01-12')['mark'], $this->day('2027-01-12')['leave']]);
+        $this->postJson("/api/actual-schedules/{$this->person->id}/2027-01-14/override", ['mark' => 'full', 'leave' => ['pm' => 'P'], 'reason' => 'Bận'])->assertOk();
+        $this->assertSame([['CD/2, P/2', 'S'], ['Cả ngày', 'S, P/2']], DB::table('actual_schedule_changes')->orderBy('id')->get()->map(fn ($c) => [$c->before, $c->after])->all());
+        $this->assertSame('Bận', DonTu::latest('id')->value('reason'));
+    }
+
+    public function test_leave_after_duty_keeps_the_afternoon_off(): void
+    {
+        $this->asLinkedAdmin();
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-11', 'role' => 'nurse', 'created_by' => auth()->id()]);
+        $this->mark('2027-01-12', 'full', ['leave' => ['am' => 'P']])->assertOk();
+        $this->assertSame(['am', ['am' => 'P']], [$this->day('2027-01-12')['mark'], $this->day('2027-01-12')['leave']]);
+        $this->mark('2027-01-12', 'full', ['leave' => []])->assertOk();
+        $this->assertSame(['full', []], [$this->day('2027-01-12')['mark'], $this->day('2027-01-12')['leave']]);
+    }
+
+    public function test_who_and_what_cannot_record_leave_on_the_week(): void
+    {
+        $leave = ['leave' => ['am' => 'P', 'pm' => 'P']];
+        $this->mark('2027-01-12', 'full', $leave)->assertJsonValidationErrors('leave'); // tài khoản chưa gắn nhân viên
+        $this->mark('2027-01-12', 'am', ['leave' => []])->assertOk(); // không đụng đơn nghỉ thì vẫn sửa lịch được
+        $this->signIn($this->account('admin', $this->person->id));
+        $this->mark('2027-01-12', 'full', $leave)->assertJsonValidationErrors('leave'); // tự xếp cho mình
+        $this->signIn($this->account('hr', NhanVien::create(['name' => 'Ng C'])->id, ['permissions' => ['schedules.view', 'schedules.edit']]));
+        $this->mark('2027-01-12', 'full', $leave)->assertJsonValidationErrors('leave'); // không có quyền duyệt đơn
+        $this->assertNotNull($this->getJson('/api/actual-schedules?date=2027-01-12')->json('leave_blocked'));
+        $this->assertSame(0, DonTu::count());
+
+        $this->asLinkedAdmin();
+        $this->getJson('/api/actual-schedules?date=2027-01-12')->assertJsonPath('leave_blocked', null);
+        foreach (['off', 'XX', 'holiday'] as $type) {
+            $this->mark('2027-01-12', 'full', ['leave' => ['am' => $type]])->assertUnprocessable();
+        }
+        $this->mark('2027-01-12', 'full', ['leave' => ['x' => 'P']])->assertUnprocessable();
+        $this->mark('2027-01-12', 'full', ['leave' => 'P'])->assertUnprocessable();
+
+        // Đơn chờ duyệt, đơn nhiều ngày thì xử lý ở trang Đơn từ.
+        $base = ['employee_id' => $this->person->id, 'kind' => 'leave', 'leave_type' => 'P', 'reason' => 'x', 'created_by' => auth()->id()];
+        DonTu::create($base + ['date' => '2027-01-13', 'session' => 'am', 'status' => 'level2']);
+        DonTu::create($base + ['date' => '2027-01-14', 'ends_on' => '2027-01-15', 'status' => 'approved']);
+        $this->assertStringContainsString('chờ duyệt', $this->day('2027-01-13')['leave_lock']);
+        $this->mark('2027-01-13', 'full', ['leave' => []])->assertJsonValidationErrors('leave');
+        $this->mark('2027-01-14', 'full', ['leave' => []])->assertJsonValidationErrors('leave');
+        $this->assertSame(0, DonTu::where('status', 'cancelled')->count());
+    }
 }

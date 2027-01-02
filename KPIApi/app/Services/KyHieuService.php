@@ -16,8 +16,12 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class KyHieuService
 {
-    /** leave: loại nghỉ có đơn, đổi được hưởng lương; fixed: nghĩa do web quy định. */
+    /** work: buổi làm trong lịch tuần, được để không màu; leave: loại nghỉ có đơn, đổi được hưởng lương; fixed: nghĩa do web quy định. */
     public const DEFAULTS = [
+        'full' => ['group' => 'work', 'code' => 'Cả ngày', 'name' => 'Làm cả ngày', 'note' => 'Theo lịch cố định', 'color' => ''],
+        'am' => ['group' => 'work', 'code' => 'S', 'name' => 'Chỉ làm sáng', 'note' => 'Không cộng giờ buổi chiều. Hôm ra trực web tự ghi', 'color' => ''],
+        'pm' => ['group' => 'work', 'code' => 'Chiều', 'name' => 'Chỉ làm chiều', 'note' => 'Khi buổi sáng nghỉ hoặc không có lịch', 'color' => ''],
+        'rest' => ['group' => 'work', 'code' => 'Nghỉ', 'name' => 'Nghỉ, không làm', 'note' => 'Không cộng giờ, không tính bù lễ', 'color' => ''],
         'P' => ['group' => 'leave', 'code' => 'P', 'name' => 'Nghỉ phép', 'note' => 'Hưởng lương 100%', 'color' => 'xanh_duong', 'paid' => true],
         'KL' => ['group' => 'leave', 'code' => 'KL', 'name' => 'Nghỉ không lương', 'note' => 'Không hưởng lương', 'color' => 'xam', 'paid' => false],
         'holiday' => ['group' => 'fixed', 'code' => 'NL', 'name' => 'Nghỉ lễ', 'note' => 'Hưởng lương 100%. Không cộng giờ vì mức chuẩn đã trừ ngày lễ', 'color' => 'do'],
@@ -27,9 +31,6 @@ final readonly class KyHieuService
         'after' => ['group' => 'fixed', 'code' => 'RT', 'name' => 'Ra trực có làm thêm', 'note' => 'Ngày ra trực mà làm cả buổi chiều, tính đủ giờ như ngày thường', 'color' => 'xanh_la'],
     ];
 
-    /** Chữ web đã dùng trong lịch tuần, không đặt trùng. */
-    public const RESERVED = ['S'];
-
     public function __construct(private KhoaThangService $lock) {}
 
     /** @return array{items: array<string, array>, paid: list<array>, next: int} */
@@ -38,12 +39,19 @@ final readonly class KyHieuService
         return once(fn () => json_decode(DB::table('settings')->where('name', 'mark_rules')->value('value') ?? 'null', true) ?? ['items' => [], 'paid' => [], 'next' => 1]);
     }
 
+    /** @return list<string> khóa của các dòng buổi làm */
+    public static function workKeys(): array
+    {
+        return array_keys(array_filter(self::DEFAULTS, fn ($i) => $i['group'] === 'work'));
+    }
+
     /** @return array<string, array{group: string, code: string, name: string, note: string|null, color: string, custom: bool}> theo thứ tự hiện trên web */
     public static function items(): array
     {
         $saved = self::stored()['items'];
         $items = [];
-        foreach ($saved + self::DEFAULTS as $key => $item) {
+        // Buổi làm luôn đứng đầu, kể cả khi bảng đã lưu trước lúc có các dòng này.
+        foreach (array_replace(array_flip(self::workKeys()), $saved + self::DEFAULTS) as $key => $item) {
             $default = self::DEFAULTS[$key] ?? ['group' => 'leave'];
             $items[$key] = Arr::only($item, ['code', 'name', 'note', 'color']) + ['group' => $default['group'], 'custom' => ! isset(self::DEFAULTS[$key])];
         }
@@ -128,7 +136,7 @@ final readonly class KyHieuService
                 } elseif ($old[$key]['group'] === 'leave' && $latest[$key] !== (bool) ($row['paid'] ?? false)) {
                     $changed[$key] = ! $latest[$key];
                 }
-                $items[$key] = Arr::only($row, ['code', 'name', 'color']) + ['note' => $row['note'] ?? null];
+                $items[$key] = Arr::only($row, ['code', 'name']) + ['color' => $row['color'] ?? '', 'note' => $row['note'] ?? null];
             }
             foreach (array_diff_key($old, $items) as $key => $item) {
                 $item['custom'] || $this->fail("Không bỏ được {$item['code']}, web đang dùng để tính công.");

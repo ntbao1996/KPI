@@ -213,11 +213,15 @@ body.guest form.row .secret button.link { width: auto; height: 100%; }
 /* Quy tắc ghi: ký hiệu dùng chung */
 .view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 16px; }
 .view-bar [role="group"] { margin: 0; }
+.marks-key b:not(.tag) { font-weight: 600; }
 .marks-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0; font-size: 13px; }
 .codes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 4px; }
 .codes .tag { padding: 0 6px; font-weight: 600; }
 .day-mark { display: inline-block; margin: 0 6px 2px 0; }
-.marks-form input.code { width: 72px; min-width: 0; text-transform: uppercase; }
+.marks-form input.code { width: 88px; min-width: 0; }
+.marks-form .swatches { grid-template-columns: repeat(6, 26px); }
+.marks-form input.code.upper { text-transform: uppercase; }
+.swatches input.tag.none { background: linear-gradient(to top right, #fff 46%, #b42318 47%, #b42318 53%, #fff 54%); border-color: #b9c5cf; }
 .marks-form textarea { width: 100%; min-width: 220px; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--ink); border: 1px solid #b9c5cf; border-radius: 6px; resize: vertical; }
 .marks-form :is(input, textarea):disabled { background: transparent; border-color: transparent; resize: none; opacity: 1; }
 .marks-form label.check { margin: 0; color: var(--ink); }
@@ -240,6 +244,12 @@ td button.slot:disabled { opacity: 1; cursor: default; }
 .choices label:has(:checked) { background: var(--blue-tint); border-color: var(--blue); }
 .choices input { flex: none; width: 16px; height: 16px; margin: 0; }
 .choices b, .choices small { display: block; }
+.choices b.tag { display: inline-block; }
+.choices label.off { opacity: .55; cursor: not-allowed; }
+.modal .body h3 { margin: 16px 0 8px; font-size: 14px; }
+.modal .body .day-duty { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; }
+.rest-span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 12px 0; }
+.rest-span label { margin: 0; color: var(--ink); }
 .choices small { color: var(--soft); }
 .modal .tools .session { width: 52px; }
 .modal .body > * + label { margin-top: 12px; }

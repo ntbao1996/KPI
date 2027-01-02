@@ -34,8 +34,9 @@
       </table></div>
 <?php phan_trang('shown', 'week') ?>
     </div>
-<?php require __DIR__.'/../app/chu_thich.php' ?>
-    <p class="muted">S: chỉ làm sáng. Nghỉ bù ngày lễ chỉ xếp trong tháng của ngày lễ. Giờ lấy từ lịch cố định, trỏ vào ô để xem. Ca trực sửa ở <a href="?page=lich_truc" x-show="can('calendar.view')">Lịch trực</a><span x-show="!can('calendar.view')">Lịch trực</span>; nghỉ phép thì làm đơn.</p>
+<?php $withWork = true;
+require __DIR__.'/../app/chu_thich.php' ?>
+    <p class="muted">Nghỉ bù ngày lễ chỉ xếp trong tháng của ngày lễ. Giờ lấy từ lịch cố định, trỏ vào ô để xem. Ca trực sửa ở <a href="?page=lich_truc" x-show="can('calendar.view')">Lịch trực</a><span x-show="!can('calendar.view')">Lịch trực</span>; nghỉ phép chọn ngay trên ô hoặc làm đơn.</p>
     <template x-if="week.changes.length">
       <div>
         <h2>Đã sửa sau khi khóa tuần</h2>
@@ -51,9 +52,23 @@
         <header><h2 id="day-title" x-text="pick.name"></h2><span class="muted" x-text="pick.label"></span></header>
         <div class="body">
           <template x-for="e in errors"><p class="msg error" x-text="e" role="alert"></p></template>
+          <p class="day-duty"><b>Ca trực</b><template x-if="pick.duty && pick.duty !== 'leader'"><span class="tag" :class="tint(markOf(pick.duty === 'ward' ? 'ward' : 'duty').color)" :style="paint(markOf(pick.duty === 'ward' ? 'ward' : 'duty').color)" x-text="markOf(pick.duty === 'ward' ? 'ward' : 'duty').text"></span></template><span x-text="[pick.duty ? week.roles[pick.duty] : 'Không trực', pick.afterDuty && 'hôm nay ra trực'].filter(Boolean).join(', ')"></span><small class="muted">Lấy từ Lịch trực</small></p>
+          <h3>Làm việc</h3>
           <p class="choices">
-            <template x-for="[key, label, hint] in options" :key="key"><label><input type="radio" name="mark" :value="key" x-model="pick.mark"><span><b x-text="label"></b><small x-text="hint"></small></span></label></template>
+            <template x-for="o in options" :key="o.key"><label><input type="radio" name="mark" :value="o.key" x-model="pick.mark"><span><b :class="o.color && ['tag', tint(o.color)]" :style="paint(o.color)" x-text="o.text"></b><small x-text="o.hint"></small></span></label></template>
           </p>
+          <template x-if="rests.length"><div>
+            <h3>Nghỉ</h3>
+            <p class="muted" x-show="restBlocked" x-text="restBlocked"></p>
+            <p class="choices">
+              <template x-for="m in rests" :key="m.key"><label :class="{ off: restBlocked }"><input type="radio" name="mark" :value="`leave:${m.key}`" x-model="pick.mark" :disabled="restBlocked"><span><b class="tag" :class="tint(m.color)" :style="paint(m.color)" x-text="m.code"></b><small x-text="m.name"></small></span></label></template>
+            </p>
+            <div class="tools rest-span" x-show="rest && pick.sessions === 2">
+              <template x-for="[key, label] in [['all', 'Cả ngày'], ['am', 'Buổi sáng'], ['pm', 'Buổi chiều']]" :key="key"><label class="check"><input type="radio" name="span" :value="key" x-model="pick.span"> <span x-text="`${label} (${markOf(rest, key !== 'all').text})`"></span></label></template>
+              <label x-show="pick.span !== 'all'"><span x-text="pick.span === 'am' ? 'Buổi chiều' : 'Buổi sáng'"></span><select x-model="pick.other"><option value="">Không nghỉ</option><template x-for="m in rests" :key="m.key"><option :value="m.key" :selected="m.key === pick.other" x-text="`${m.code}/2 ${m.name}`"></option></template></select></label>
+            </div>
+            <p class="muted" x-show="rest">Lưu là ghi nhận nghỉ ngay, web tự tạo đơn đã duyệt ở trang Đơn từ. Đổi sang ký hiệu khác thì đơn đó bị hủy.</p>
+          </div></template>
           <template x-if="pick.mark === 'custom'"><div>
 <?php foreach (['am' => 'Sáng', 'pm' => 'Chiều'] as $session => $label) { ?>
             <p class="tools"><b class="session"><?= $label ?></b><input type="time" x-model="pick.s.<?= $session ?>.from" aria-label="<?= $label ?>, từ"> – <input type="time" x-model="pick.s.<?= $session ?>.to" aria-label="<?= $label ?>, đến"></p>
