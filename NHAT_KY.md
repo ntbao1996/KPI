@@ -4,6 +4,19 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Thông báo và phản hồi đi trễ, về sớm**
+
+- Trang mới "Thông báo" dưới Trễ, sớm, có số trên menu: lần bị tính lỗi chưa xem, kết quả xử lý mới và phản hồi chờ mình xử lý.
+- Nhân viên thấy các lần bị tính lỗi từ 01/01/2027, bấm Phản hồi và ghi lý do; chưa ai xử lý thì sửa hoặc rút được. Không giới hạn số ngày, đến khi chốt tháng.
+- Trưởng khoa phòng, nhân sự, quản trị xử lý, một người là đủ: Không ghi nhận hoặc Vẫn ghi nhận, đều phải ghi lý do. Ở trang Trễ, sớm không ghi nhận được ngay, không cần chờ phản hồi. Hủy kết quả thì tính lại như cũ.
+- Không ghi nhận: không tính lỗi, không trừ điểm; giờ chấm, số phút và tên mức giữ nguyên. Lần về sớm không ghi nhận cũng không trừ vào làm thêm.
+- Trưởng khoa phòng chọn ở trang Khoa phòng, mỗi khoa một người. Người này xem được bảng công và xử lý người trong khoa mình. Không ai xử lý cho mình; tài khoản chưa gắn nhân viên thì không xử lý được.
+- Quyền mới "Xử lý phản hồi, không ghi nhận trễ sớm", nhân sự và quản trị có sẵn.
+- Khi kiểm tra trước lúc chốt tháng, web nhắc số phản hồi chưa xử lý nhưng không chặn chốt.
+- MySQL: thêm bảng `fault_feedbacks` và cột `departments.head_id`. Quay lại: `php artisan migrate:rollback --step=1`, sẽ mất phản hồi và trưởng khoa đã chọn.
+- Ngày bắt đầu thông báo là `notice_from` trong `config/cham_cong.php`.
+- Kiểm tra: 221 test đạt, gồm 5 test mới, thử đủ luồng trên trình duyệt với dữ liệu giả.
+
 **Quy tắc về sớm**
 
 - Trang Đi trễ, về sớm có hai nút: Quy tắc trễ và Quy tắc sớm. Mỗi loại cài riêng tên mức, từ phút, đến phút, màu, cách tính điểm và ngày áp dụng.

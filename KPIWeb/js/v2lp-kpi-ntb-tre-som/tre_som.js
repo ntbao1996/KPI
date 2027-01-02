@@ -1,7 +1,7 @@
 function view() {
   const SESSIONS = { am: 'Sáng', pm: 'Chiều' };
   const KINDS = { late: 'Đi trễ', early: 'Về sớm' };
-  const LEVELS = { ignored: 'Bỏ qua', exempt: 'Được miễn', unknown: 'Chưa kết luận' };
+  const LEVELS = { ignored: 'Bỏ qua', exempt: 'Được miễn', unknown: 'Chưa kết luận', waived: 'Không ghi nhận' };
   const counted = (level) => level === 'light' || level === 'heavy';
   const iso = (d) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   /** Khoảng ngày chọn nhanh, không vượt quá hôm nay. */
@@ -17,22 +17,32 @@ function view() {
   };
   const [, first, last] = ranges().month;
   return page({
+    ...faultBox(),
     f: { from: param('from') || first, to: param('to') || last, q: param('q') }, kind: param('kind'), level: param('level'), mode: param('mode') === 'each' ? 'each' : 'people', person: null,
     data: null, all: [], rules: null, ruleKind: 'late', form: null, KINDS, SESSIONS, RANGES: ranges(),
     init() { this.load(); },
     load() { return this.run(() => this.fetch()); },
     async fetch() {
-      const [data, late, early] = await Promise.all([api('GET', '/timesheets' + query(this.f)), api('GET', '/timesheets/late-rule'), api('GET', '/timesheets/early-rule')]);
+      const [data, late, early, feedback] = await Promise.all([api('GET', '/timesheets' + query(this.f)), api('GET', '/timesheets/late-rule'), api('GET', '/timesheets/early-rule'), api('GET', '/timesheets/notices/between' + query({ from: this.f.from, to: this.f.to }))]);
+      const replies = Object.fromEntries(feedback.rows.map((x) => [`${x.employee_id}-${x.date}-${x.session}-${x.kind}`, x]));
       this.rules = { late, early };
       this.all = data.rows.flatMap((r) => Object.entries(r.sessions).flatMap(([session, s]) => Object.keys(KINDS).filter((kind) => s[kind]).map((kind) => ({
         key: `${r.employee_id}-${r.date}-${session}-${kind}`, employee_id: r.employee_id, code: r.code, name: r.name, group: r.group, date: r.date, session, kind,
-        due: kind === 'late' ? s.from : s.to, at: kind === 'late' ? s.in : s.out, minutes: s[kind], level: s[`${kind}_level`], label: s[`${kind}_name`] ?? LEVELS[s[`${kind}_level`]], color: s[`${kind}_color`] ?? 'xam', edits: r.edits ?? [],
+        due: kind === 'late' ? s.from : s.to, at: kind === 'late' ? s.in : s.out, minutes: s[kind], level: s[`${kind}_level`], label: (s[`${kind}_level`] !== 'waived' && s[`${kind}_name`]) || LEVELS[s[`${kind}_level`]], color: (s[`${kind}_level`] !== 'waived' && s[`${kind}_color`]) || 'xam', edits: r.edits ?? [],
+        decidable: feedback.decidable.includes(r.employee_id), ...replies[`${r.employee_id}-${r.date}-${session}-${kind}`],
       }))));
       this.data = data;
       this.f = { from: data.from, to: data.to, q: data.q };
       this.person = null;
       this.shown();
     },
+    /** Sau khi xử lý một lần: tải lại mà giữ nguyên người và trang đang xem. */
+    async refetch() {
+      const kept = [this.person, { ...this.pageNo }];
+      await this.fetch();
+      [this.person, this.pageNo] = kept;
+    },
+    counted: (x) => counted(x.level),
     /** Quy tắc của loại đang mở trong hộp thoại. */
     get rule() { return this.rules[this.ruleKind]; },
     openRule(kind) {
@@ -64,13 +74,6 @@ function view() {
       if (i === 0) list[1].from = list[0].from;
       list.splice(i, 1);
       list.at(-1).to = '';
-    },
-    /** Màu có sẵn thì dùng class, màu tự chọn #rrggbb thì tô trực tiếp và lấy chữ đen hoặc trắng cho dễ đọc. */
-    tint: (color) => (color[0] === '#' ? '' : `mau-${color}`),
-    paint(color) {
-      if (color[0] !== '#') return { 'background-color': '', color: '' };
-      const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
-      return { 'background-color': color, color: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#000' : '#fff' };
     },
     span: (l) => (l.to === null ? `từ ${l.from} phút` : l.to === l.from ? `${l.from} phút` : `${l.from}–${l.to} phút`),
     pick(key) { [, this.f.from, this.f.to] = this.RANGES[key]; return this.load(); },

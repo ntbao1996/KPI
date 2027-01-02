@@ -74,8 +74,14 @@ abstract class DanhMucController extends Controller
         is_string($request->input('name')) && $request->merge(['name' => Str::squish($request->input('name'))]);
         $unique = Rule::unique((new (static::TABLE_MODEL))->getTable())->ignore($id);
 
-        return $request->validate(['name' => ['required', 'string', 'max:120', $unique], 'punches_per_day' => 'nullable|in:2,4'],
+        return $request->validate(['name' => ['required', 'string', 'max:120', $unique], 'punches_per_day' => 'nullable|in:2,4'] + $this->moreRules(),
             ['name.unique' => 'Tên này đã có trong danh mục.'], ['name' => 'tên', 'punches_per_day' => 'số lượt chấm']);
+    }
+
+    /** Ô riêng của từng danh mục. */
+    protected function moreRules(): array
+    {
+        return [];
     }
 
     private function fail(string $message): never

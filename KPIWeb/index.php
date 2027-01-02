@@ -20,13 +20,14 @@ $pages = [
     'tai_khoan' => 'Tài khoản',
     'ket_noi_api' => 'Kết nối API',
     'tre_som' => 'Đi trễ, về sớm',
+    'thong_bao' => 'Thông báo trễ, sớm',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
-$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'tre_som' => 'v2lp-kpi-ntb-tre-som', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api', 'khoa_phong' => 'v2lp-kpi-ntb-danh-muc', 'chuc_danh' => 'v2lp-kpi-ntb-danh-muc'];
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'tre_som' => 'v2lp-kpi-ntb-tre-som', 'thong_bao' => 'v2lp-kpi-ntb-thong-bao', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api', 'khoa_phong' => 'v2lp-kpi-ntb-danh-muc', 'chuc_danh' => 'v2lp-kpi-ntb-danh-muc'];
 // Hai trang giống nhau thì dùng chung một file.
 $files = ['khoa_phong' => 'danh_muc', 'chuc_danh' => 'danh_muc'];
 $menu = [
-    'Chấm công' => ['bang_cong' => 'Bảng công', 'tre_som' => 'Trễ, sớm', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
+    'Chấm công' => ['bang_cong' => 'Bảng công', 'tre_som' => 'Trễ, sớm', 'thong_bao' => 'Thông báo', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
     'Nhân sự' => ['nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ'],
     'Danh mục' => ['khoa_phong' => 'Khoa phòng', 'chuc_danh' => 'Chức danh'],
     'Hệ thống' => ['may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản', 'ket_noi_api' => 'Kết nối API'],
@@ -35,7 +36,7 @@ $menu = [
 $parents = ['sua_nhan_vien' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
 // Quyền cần có để thấy mục trên menu. API mới là nơi chặn thật.
 $needs = [
-    'bang_cong' => 'employee', 'tre_som' => 'employee', 'don_tu' => 'employee', 'luot_cham' => 'punches.view', 'nhan_vien' => 'employees.view', 'lich_lam_viec' => 'schedules.view', 'lich_truc' => 'calendar.view',
+    'bang_cong' => 'employee', 'tre_som' => 'employee', 'thong_bao' => 'employee', 'don_tu' => 'employee', 'luot_cham' => 'punches.view', 'nhan_vien' => 'employees.view', 'lich_lam_viec' => 'schedules.view', 'lich_truc' => 'calendar.view',
     'ngoai_le' => 'exemptions.view', 'khoa_phong' => 'departments.view', 'chuc_danh' => 'units.view', 'may_cham_cong' => 'devices.view', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin',
 ];
 // Tên nhóm hiện khi thấy được ít nhất một mục trong nhóm.
@@ -84,7 +85,7 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
     <?php if ($group !== 'Chấm công') { ?><div class="group" x-show="<?= $canAny(array_keys($items)) ?>" x-cloak><span class="name"><?= $group ?></span></div><?php } ?>
 
 <?php foreach ($items as $key => $label) { ?>
-    <a href="?page=<?= $key ?>" x-show="<?= $canAny([$key]) ?>" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $icon($key) ?><span class="name"><?= $label ?></span></a>
+    <a href="?page=<?= $key ?>" x-show="<?= $canAny([$key]) ?>" x-cloak<?= $key === ($parents[$page] ?? $page) ? ' aria-current="page"' : '' ?>><?= $icon($key) ?><span class="name"><?= $label ?></span><?php if ($key === 'thong_bao') { ?><span class="badge" x-show="notices" x-text="notices > 99 ? '99+' : notices" x-cloak></span><?php } ?></a>
 <?php } ?>
 <?php } ?>
     <span class="account" x-show="account" x-cloak><span class="who" x-text="account?.name"></span><a href="?page=dang_nhap"<?= $page === 'dang_nhap' ? ' aria-current="page"' : '' ?>><?= $icon('doi_mat_khau') ?><span class="name">Đổi mật khẩu</span></a><button type="button" class="alt" @click="logout()"><?= $icon('dang_xuat') ?><span class="name">Đăng xuất</span></button></span>

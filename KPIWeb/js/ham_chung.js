@@ -123,8 +123,20 @@ function allowed(user, need) {
 /** Phần chung quanh mọi trang: menu theo quyền và đăng xuất. */
 function session() {
   return {
-    account: keptAccount(), tip: '', mini: document.documentElement.classList.contains('mini'),
-    async init() { this.account = await whoami; },
+    account: keptAccount(), notices: 0, tip: '', mini: document.documentElement.classList.contains('mini'),
+    async init() {
+      this.account = await whoami;
+      addEventListener('notices', () => this.countNotices());
+      this.countNotices();
+    },
+    /** Số cạnh mục Thông báo: lần trễ, sớm chưa xem và phản hồi chờ mình xử lý. */
+    async countNotices() {
+      if (!this.can('employee')) return;
+      try {
+        const { mine, todo } = await api('GET', '/timesheets/notices/count');
+        this.notices = mine + todo;
+      } catch {}
+    },
     can(need) { return allowed(this.account, need); },
     toggleMenu() {
       this.mini = !this.mini;
@@ -153,6 +165,39 @@ function session() {
     },
   };
 }
+
+/** Phản hồi và xử lý một lần đi trễ, về sớm, dùng với app/hop_tre_som.php. Trang gọi phải có refetch() để tải lại dữ liệu. */
+const faultBox = () => ({
+  box: null,
+  /** Màu có sẵn thì dùng class, màu tự chọn #rrggbb thì tô trực tiếp và lấy chữ đen hoặc trắng cho dễ đọc. */
+  tint: (color) => (color[0] === '#' ? '' : `mau-${color}`),
+  paint(color) {
+    if (color[0] !== '#') return { 'background-color': '', color: '' };
+    const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+    return { 'background-color': color, color: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#000' : '#fff' };
+  },
+  faultLine: (x) => `${x.kind === 'late' ? 'Đi trễ' : 'Về sớm'} ${x.minutes} phút, buổi ${x.session === 'am' ? 'sáng' : 'chiều'} ${dmy(x.date)}`,
+  /** Ai, lúc nào: "Trần A, 08:05 06/01/2027". */
+  signed: (name, at) => `${name}, ${at.slice(11)} ${dmy(at)}`,
+  /** act: reply (nhân viên phản hồi) hoặc decide (xử lý). */
+  openBox(x, act) {
+    this.errors = [];
+    this.box = { ...x, act, text: act === 'reply' ? x.reason ?? '' : '' };
+    this.$nextTick(() => this.$refs.box.showModal());
+  },
+  sendFault(action, x, extra = {}) {
+    return this.run(async () => {
+      const { employee_id, date, session, kind } = x;
+      const { message } = await api('POST', `/timesheets/notices/${action}`, { employee_id, date, session, kind, ...extra });
+      this.$refs.box.close();
+      await this.refetch();
+      dispatchEvent(new Event('notices'));
+      return message;
+    });
+  },
+  withdraw(x) { if (confirm(`Rút phản hồi?\n${this.faultLine(x)}`)) return this.sendFault('withdraw', x); },
+  undo(x) { if (confirm(`Hủy kết quả xử lý của ${x.name}?\n${this.faultLine(x)}\n\nLần này trở lại như chưa xử lý.`)) return this.sendFault('decide', x, { decision: 'undo' }); },
+});
 
 /** Giữ bộ lọc trên thanh địa chỉ để tải lại hoặc bấm Quay lại không mất. */
 function remember(name, values) {

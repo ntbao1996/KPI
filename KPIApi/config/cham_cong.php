@@ -12,6 +12,9 @@ return [
     // Thứ Hai đầu tiên phải chốt lịch tuần. Các tuần trước tính theo lịch cố định.
     'weekly_from' => '2027-01-04',
 
+    // Báo đi trễ, về sớm cho nhân viên từ ngày này.
+    'notice_from' => '2027-01-01',
+
     // File nguồn cho lệnh hr:import.
     'hr_sql' => env('ATTENDANCE_HR_SQL') ?: base_path('../Dữ liệu phân tích/quan_ly_nhan_su.sql'),
     'hr_codes' => env('ATTENDANCE_HR_CODES') ?: base_path('../Dữ liệu phân tích/Bang_doi_chieu_ma_cham_cong.csv'),

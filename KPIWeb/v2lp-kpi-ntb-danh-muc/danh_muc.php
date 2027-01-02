@@ -23,11 +23,16 @@ $need = $page === 'khoa_phong' ? 'departments' : 'units';
     <template x-if="form"><form class="row" @submit.prevent="save()">
       <label>Tên <?= $one ?><input x-ref="name" x-model="form.name" required maxlength="120" size="40"></label>
       <label>Số lượt chấm mỗi ngày<select x-model="form.punches_per_day"><option value="">Không đặt</option><option value="2">2 lượt</option><option value="4">4 lượt</option></select></label>
+<?php if ($page === 'khoa_phong') { ?>
+      <label>Trưởng khoa phòng<select x-model="form.head_id"><option value="">Chưa chọn</option>
+        <template x-for="[label, people] in heads" :key="label"><optgroup :label="label"><template x-for="p in people" :key="p.id"><option :value="p.id" :selected="p.id == form.head_id" x-text="p.name"></option></template></optgroup></template>
+      </select></label>
+<?php } ?>
       <button :disabled="busy" x-text="form?.id ? 'Lưu' : 'Thêm'" :data-icon="form?.id ? 'luu' : 'them'"></button>
       <button type="button" class="alt" @click="form = null" data-icon="dong">Hủy</button>
     </form></template>
     <div class="table"><table>
-      <thead><tr><th><input type="checkbox" aria-label="Chọn cả trang này" title="Chọn cả trang này" x-effect="$el.checked = allChosen(cut(rows, 'list').map((r) => r.id), chosen)" @change="chosen = choosePage(cut(rows, 'list').map((r) => r.id), chosen, $el.checked)"></th><th>Tên</th><th>Lượt chấm mỗi ngày</th><th>Số nhân viên</th><th></th></tr></thead>
+      <thead><tr><th><input type="checkbox" aria-label="Chọn cả trang này" title="Chọn cả trang này" x-effect="$el.checked = allChosen(cut(rows, 'list').map((r) => r.id), chosen)" @change="chosen = choosePage(cut(rows, 'list').map((r) => r.id), chosen, $el.checked)"></th><th>Tên</th><th>Lượt chấm mỗi ngày</th><th>Số nhân viên</th><?php if ($page === 'khoa_phong') { ?><th>Trưởng khoa phòng</th><?php } ?><th></th></tr></thead>
       <tbody>
         <template x-for="r in cut(rows, 'list')" :key="r.id">
           <tr>
@@ -35,10 +40,12 @@ $need = $page === 'khoa_phong' ? 'departments' : 'units';
             <td><strong x-text="r.name"></strong></td>
             <td><span :class="{ muted: !r.punches_per_day }" x-text="r.punches_per_day ? `${r.punches_per_day} lượt` : 'không đặt'"></span></td>
             <td><?php if ($page === 'khoa_phong') { ?><a x-show="r.employees_count" :href="can('employees.view') && `?page=nhan_vien&dept=${encodeURIComponent(r.name)}`" x-text="`${r.employees_count} người`"></a><span class="muted" x-show="!r.employees_count">0</span><?php } else { ?><span :class="{ muted: !r.employees_count }" x-text="r.employees_count"></span><?php } ?></td>
+            <?php if ($page === 'khoa_phong') { ?><td><span :class="{ muted: !r.head_name }" x-text="r.head_name ?? 'chưa chọn'"></span></td><?php } ?>
+
             <td><button type="button" class="link" x-show="can('<?= $need ?>.edit')" :disabled="busy" @click="edit(r)" data-icon="sua">Sửa</button></td>
           </tr>
         </template>
-        <tr x-show="!rows.length"><td></td><td colspan="4" x-text="data.rows.length ? 'Không có <?= $one ?> phù hợp.' : 'Chưa có <?= $one ?> nào.'"></td></tr>
+        <tr x-show="!rows.length"><td></td><td colspan="5" x-text="data.rows.length ? 'Không có <?= $one ?> phù hợp.' : 'Chưa có <?= $one ?> nào.'"></td></tr>
       </tbody>
     </table></div>
 <?php phan_trang('rows', 'list') ?>

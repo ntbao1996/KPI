@@ -11,6 +11,7 @@ use App\Models\LuotCham;
 use App\Models\NgayLich;
 use App\Models\NgoaiLe;
 use App\Models\NhanVien;
+use App\Models\PhanHoi;
 use App\TinhCong\TinhNgay;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -79,6 +80,8 @@ final readonly class BangCongService
         $added = ChamBu::active()->whereNull('punch_id')->whereIn('employee_id', $ids)->where('punched_at', '>=', $start)->where('punched_at', '<', $end->copy()->addDay())
             ->toBase()->get(['employee_id', 'punched_at'])->groupBy('employee_id')->map->pluck('punched_at');
 
+        $waived = PhanHoi::where('decision', 'waived')->whereIn('employee_id', $ids)->whereBetween('date', $range)->toBase()->get(['employee_id', 'date', 'session', 'kind'])->groupBy('employee_id');
+
         $faultRules = ['late' => $this->faultRules->history('late'), 'early' => $this->faultRules->history('early')];
         $calculator = new TinhNgay(config('cham_cong.rules'));
         $now = now()->toDateTimeString();
@@ -121,6 +124,12 @@ final readonly class BangCongService
             foreach ($rows as $date => $row) {
                 $rows[$date]['corrections'] = $extra->filter(fn ($at) => str_starts_with($at, $date))->map(fn ($at) => substr($at, 11, 5))->values()->all();
                 $rows[$date]['edits'] = $edits->filter(fn ($p) => str_starts_with($p->fixed_at, $date))->map(fn ($p) => substr($p->original_at, 11, 5).' → '.substr($p->fixed_at, 11, 5))->values()->all();
+            }
+            // Lần được không ghi nhận vẫn giữ số phút và tên mức, chỉ không tính lỗi.
+            foreach ($waived[$e->id] ?? [] as $w) {
+                if (in_array($rows[$w->date]['sessions'][$w->session]["{$w->kind}_level"] ?? null, ['light', 'heavy'], true)) {
+                    $rows[$w->date]['sessions'][$w->session]["{$w->kind}_level"] = 'waived';
+                }
             }
             $rows = $this->dropUnearned($rows, $mine['comp'] ?? collect());
             $result[$e->id] = array_filter($rows, fn ($r, $date) => $inRange($date) && ($r['sessions'] || $r['duty'] || $r['punches'] || $r['overtime']), ARRAY_FILTER_USE_BOTH);

@@ -45,8 +45,8 @@ class PhanQuyenTest extends TestCase
             $this->assertSame(403, $this->signIn($users["-{$need}"])->json($method, $path)->getStatusCode(), "{$method} {$path} thiếu {$need}");
             $this->assertNotContains($this->signIn($users[$need])->json($method, $path)->getStatusCode(), [401, 403, 500], "{$method} {$path} có {$need}");
         }
-        // Quyền trong đơn từ xét theo từng đơn nên không nằm ở đường dẫn.
-        $this->assertEqualsCanonicalizing($all, [...array_keys($used), 'requests.view', 'requests.edit', 'requests.approve']);
+        // Quyền trong đơn từ xét theo từng đơn, quyền xử lý phản hồi xét theo từng người, nên không nằm ở đường dẫn.
+        $this->assertEqualsCanonicalizing($all, [...array_keys($used), 'requests.view', 'requests.edit', 'requests.approve', 'timesheets.waive']);
     }
 
     public function test_templates_keep_the_old_roles(): void

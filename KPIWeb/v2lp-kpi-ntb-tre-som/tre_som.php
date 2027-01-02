@@ -36,15 +36,18 @@
     <template x-if="mode === 'each'"><div>
       <p x-show="person"><span x-text="`Đang xem riêng ${person?.name}, mã ${person?.code}.`"></span> <button type="button" class="alt" @click="show('people')" data-icon="lui">Quay lại</button></p>
       <div class="table"><table>
-        <thead><tr><th>Ngày</th><th>Mã</th><th>Tên</th><th>Buổi</th><th>Loại</th><th>Giờ lịch</th><th>Giờ chấm</th><th class="num">Số phút</th><th>Mức</th><th x-show="can('punches.view')"></th></tr></thead>
+        <thead><tr><th>Ngày</th><th>Mã</th><th>Tên</th><th>Buổi</th><th>Loại</th><th>Giờ lịch</th><th>Giờ chấm</th><th class="num">Số phút</th><th>Mức</th><th>Phản hồi</th><th></th></tr></thead>
         <tbody>
           <template x-for="x in cut(each, 'each')" :key="x.key"><tr>
             <td x-text="`${weekday(x.date)} ${dmy(x.date)}`"></td><td x-text="x.code"></td><td x-text="x.name"></td><td x-text="SESSIONS[x.session]"></td><td x-text="KINDS[x.kind]"></td>
             <td x-text="x.due"></td><td><span x-text="x.at"></span><div class="muted" x-show="x.edits.length" x-text="`Chỉnh giờ: ${x.edits.join(', ')}`"></div></td><td class="num" x-text="x.minutes"></td>
             <td><span class="tag" :class="tint(x.color)" :style="paint(x.color)" x-text="x.label"></span></td>
-            <td x-show="can('punches.view')"><a :href="`?page=luot_cham&from=${x.date}&to=${x.date}&q=${encodeURIComponent(x.code)}`" title="Mở lượt chấm ngày này, chấm bù hoặc chỉnh giờ nếu cần">Lượt chấm</a></td>
+            <td class="wrap"><span x-show="x.reason" x-text="x.reason"></span><div class="muted" x-show="x.reason && !x.decision">Chờ xử lý</div><template x-if="x.decision"><div class="muted" x-text="`${x.decision === 'waived' ? 'Không ghi nhận' : 'Vẫn ghi nhận'}: ${x.note}. ${signed(x.decided_by, x.decided_at)}`"></div></template></td>
+            <td><button type="button" class="alt" x-show="x.decidable && !x.decision && counted(x)" :disabled="busy" @click="openBox(x, 'decide')" data-icon="duyet" x-text="x.reason ? 'Xử lý' : 'Không ghi nhận'" title="Không tính lỗi lần này, phải ghi lý do"></button>
+              <button type="button" class="alt" x-show="x.decidable && x.decision" :disabled="busy" @click="undo(x)" data-icon="lui" title="Hủy kết quả xử lý">Hủy</button>
+              <a x-show="can('punches.view')" :href="`?page=luot_cham&from=${x.date}&to=${x.date}&q=${encodeURIComponent(x.code)}`" title="Mở lượt chấm ngày này, chấm bù hoặc chỉnh giờ nếu cần">Lượt chấm</a></td>
           </tr></template>
-          <tr x-show="!each.length"><td colspan="10">Không có lần nào theo bộ lọc này.</td></tr>
+          <tr x-show="!each.length"><td colspan="11">Không có lần nào theo bộ lọc này.</td></tr>
         </tbody>
       </table></div>
 <?php phan_trang('each', 'each') ?>
@@ -85,3 +88,4 @@
   </form>
   </template>
 </dialog>
+<?php require __DIR__.'/../app/hop_tre_som.php' ?>

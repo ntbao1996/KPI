@@ -3,13 +3,20 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class KhoaPhong extends Model
 {
     protected $table = 'departments';
 
-    protected $fillable = ['name', 'punches_per_day'];
+    protected $fillable = ['name', 'punches_per_day', 'head_id'];
+
+    /** Trưởng khoa phòng. */
+    public function head(): BelongsTo
+    {
+        return $this->belongsTo(NhanVien::class, 'head_id');
+    }
 
     public function employees(): HasMany
     {

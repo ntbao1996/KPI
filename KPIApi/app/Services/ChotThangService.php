@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ChotThang;
 use App\Models\DonTu;
+use App\Models\PhanHoi;
 use App\Models\TuanThucTe;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -24,7 +25,7 @@ final readonly class ChotThangService
     public function people(Carbon $first, ?ChotThang $closing, ?User $viewer = null, string $q = ''): Collection
     {
         if ($closing) {
-            return $closing->results()->with('employee')->get()
+            return $closing->results()->with('employee.department')->get()
                 ->filter(fn ($r) => $viewer === null || $this->scope->allows($viewer, $r->employee))
                 ->filter(fn ($r) => $q === '' || $r->code === $q || Str::contains(Str::lower($r->name), Str::lower($q)))
                 ->map(fn ($r) => ['employee_id' => $r->employee_id, 'code' => $r->code, 'name' => $r->name, 'department' => $r->department, 'group' => $r->group_name, 'result' => $r->result, 'days' => $r->days ?? []])
@@ -58,7 +59,10 @@ final readonly class ChotThangService
             ...($people->whereNotNull('result')->isEmpty() ? ['Không có nhân viên nào tính được công.'] : []),
         ];
 
-        return ['blocking' => $blocking, 'warnings' => $this->warnings($people)];
+        $feedbacks = PhanHoi::waiting()->whereBetween('date', [$first->format('Y-m-d'), $last->format('Y-m-d')])->count();
+        $warnings = [...($feedbacks ? [['name' => 'Phản hồi trễ, sớm', 'text' => "Còn {$feedbacks} phản hồi chưa xử lý, chốt rồi thì không xử lý được nữa"]] : []), ...$this->warnings($people)];
+
+        return ['blocking' => $blocking, 'warnings' => $warnings];
     }
 
     /** @return list<array{name: string, text: string}> */

@@ -21,6 +21,7 @@ use App\Http\Controllers\MayChamCongController;
 use App\Http\Controllers\MocTreController;
 use App\Http\Controllers\NgoaiLeController;
 use App\Http\Controllers\NhanVienController;
+use App\Http\Controllers\PhanHoiController;
 use App\Http\Controllers\TaiKhoanController;
 use App\Http\Middleware\BatBuocAjax;
 use App\Http\Middleware\ChiMayChu;
@@ -49,6 +50,15 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/timesheets/early-rule', [MocTreController::class, 'show'])->defaults('kind', 'early');
         Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
         Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
+
+        // Ai xử lý được cho ai nằm ở PhanHoiService.
+        Route::get('/timesheets/notices', [PhanHoiController::class, 'index']);
+        Route::get('/timesheets/notices/count', [PhanHoiController::class, 'count']);
+        Route::get('/timesheets/notices/between', [PhanHoiController::class, 'between']);
+        Route::post('/timesheets/notices/seen', [PhanHoiController::class, 'seen']);
+        Route::post('/timesheets/notices/reply', [PhanHoiController::class, 'reply']);
+        Route::post('/timesheets/notices/withdraw', [PhanHoiController::class, 'withdraw']);
+        Route::post('/timesheets/notices/decide', [PhanHoiController::class, 'decide']);
 
         // Quyền theo từng đơn nằm ở DuyetDonService.
         Route::get('/requests', [DonTuController::class, 'index']);

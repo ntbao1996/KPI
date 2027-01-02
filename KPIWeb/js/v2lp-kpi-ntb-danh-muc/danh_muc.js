@@ -26,12 +26,17 @@ function view() {
       return this.external.departments.filter((d) => [d.name, d.code, d.short_code].some((v) => fold(v).includes(q)) && (!this.linked || (this.linked === 'yes') === Boolean(d.department_id)));
     },
     get linksChanged() { return this.external.departments.some((d) => String(d.department_id ?? '') !== this.links[d.id]); },
+    /** Người chọn làm trưởng: người trong khoa phòng đang sửa lên trước. */
+    get heads() {
+      const inside = (p) => p.department_id === this.form.id;
+      return [['Trong khoa phòng', this.data.people.filter(inside)], ['Khoa phòng khác', this.data.people.filter((p) => !inside(p))]].filter(([, list]) => list.length);
+    },
     async fetchRows() {
       this.data = await api('GET', path);
       this.chosen = [];
     },
     edit(row) {
-      this.form = row ? blanks({ id: row.id, name: row.name, punches_per_day: row.punches_per_day }) : { id: null, name: '', punches_per_day: '' };
+      this.form = { id: null, ...blanks({ name: row?.name, punches_per_day: row?.punches_per_day, ...(departments ? { head_id: row?.head_id } : {}) }), ...(row ? { id: row.id } : {}) };
       this.$nextTick(() => {
         this.$refs.name.focus({ preventScroll: true });
         this.$refs.name.form.scrollIntoView({ block: 'center' });

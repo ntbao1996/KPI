@@ -212,7 +212,7 @@ final class AnhXaService
     private function reasonsToKeep(Collection $employees, bool $schedules): array
     {
         $ids = $employees->modelKeys();
-        $tables = ['requests' => 'có đơn từ', 'month_results' => 'có công đã chốt', 'duties' => 'có lịch trực', 'punch_corrections' => 'có chấm bù', 'exemptions' => 'có ngoại lệ', 'actual_schedule_changes' => 'có sửa lịch tuần đã chốt'] + ($schedules ? [] : ['schedules' => 'có lịch làm việc', 'actual_schedules' => 'có lịch tuần']);
+        $tables = ['requests' => 'có đơn từ', 'month_results' => 'có công đã chốt', 'duties' => 'có lịch trực', 'punch_corrections' => 'có chấm bù', 'fault_feedbacks' => 'có thông báo trễ, sớm', 'exemptions' => 'có ngoại lệ', 'actual_schedule_changes' => 'có sửa lịch tuần đã chốt'] + ($schedules ? [] : ['schedules' => 'có lịch làm việc', 'actual_schedules' => 'có lịch tuần']);
         $used = array_map(fn ($table) => DB::table($table)->whereIn('employee_id', $ids)->distinct()->pluck('employee_id')->flip(), array_combine(array_keys($tables), array_keys($tables)));
         $evaluating = NhanVien::whereIn('evaluator_id', $ids)->whereKeyNot($ids)->pluck('evaluator_id')->countBy();
 
