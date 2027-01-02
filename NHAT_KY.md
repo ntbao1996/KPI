@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Làm đẹp các ô chọn ngày, tháng, giờ**
+
+- Mọi ô ngày, tháng, giờ trên web dùng chung một bảng chọn tiếng Việt, tuần bắt đầu từ thứ Hai. Code ở `KPIWeb/js/chon_ngay.js` và `KPIWeb/css/chon_ngay.css`, tự áp dụng cho ô mới, không cần gọi thêm.
+- Vẫn gõ tay được. Giới hạn ngày và ô bắt buộc giữ như cũ. Dùng được bằng bàn phím: F4 hoặc phím cách để mở, mũi tên để di chuyển, Esc để đóng.
+- Lịch tuần tô cả tuần đang xem. Ngày sinh để trống thì mở bảng chọn năm trước.
+- Điện thoại và trình duyệt cũ vẫn dùng bảng chọn có sẵn của máy.
+- Không đổi API, không đổi database.
+
 **Menu có nhóm đóng mở**
 - Bốn menu cha Chấm công, Nhân sự, Danh mục, Hệ thống có icon và mũi tên, bấm để mở hoặc đóng; trình duyệt nhớ nhóm đang mở, nhóm của trang đang xem tự mở.
 - Menu thu nhỏ hoặc màn hình hẹp: chỉ hiện menu cha, bấm thì danh sách con bung ra bên cạnh. Số thông báo hiện ở menu cha khi nhóm đang đóng.

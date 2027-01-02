@@ -9,7 +9,7 @@
     <div class="panel nopick schedule weekly">
       <div class="bar">
         <button type="button" class="alt" :disabled="busy" @click="openWeek(week.previous)" data-icon="truoc" title="Tuần trước">Trước</button>
-        <input type="date" :value="week.week" :disabled="busy" @change="$el.value && openWeek($el.value)" aria-label="Xem tuần có ngày">
+        <input type="date" data-week required :value="week.week" :disabled="busy" @change="$el.value && openWeek($el.value)" aria-label="Xem tuần có ngày">
         <button type="button" class="alt" :disabled="busy" @click="openWeek(week.next)" data-icon="sau" title="Tuần sau">Sau</button>
         <b x-text="`${dmy(week.week)} – ${dmy(week.days[6].date)}`"></b>
         <span class="tag" :class="week.finalized ? 'ok' : 'warn'" x-text="week.finalized ? 'Đã chốt' : 'Chưa chốt'" :title="week.finalized ? `${week.finalized.by} chốt lúc ${hms(week.finalized.at)} ${dmy(week.finalized.at)}` : 'Bảng công đang tạm tính theo lịch cố định'"></span>

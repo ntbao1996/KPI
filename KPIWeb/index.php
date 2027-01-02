@@ -91,8 +91,10 @@ $asset = fn (string $path) => $path.'?v='.filemtime(__DIR__.'/'.$path);
   <title><?= $pages[$page] ?> - Chấm công</title>
   <link rel="stylesheet" href="<?= $asset('css/giao_dien.css') ?>">
   <link rel="stylesheet" href="<?= $asset('css/bieu_tuong_nut.css') ?>">
+  <link rel="stylesheet" href="<?= $asset('css/chon_ngay.css') ?>">
   <script src="<?= $asset('js/ma_hoa.js') ?>"></script>
   <script src="<?= $asset('js/ham_chung.js') ?>"></script>
+  <script src="<?= $asset('js/chon_ngay.js') ?>"></script>
   <script src="<?= $asset("js/{$folder}/{$file}.js") ?>"></script>
   <script defer src="<?= $asset('lib/alpinejs/alpine.min.js') ?>"></script>
 </head>

@@ -1,0 +1,48 @@
+/* Ô chọn ngày, tháng, giờ. Điện thoại giữ kiểu của máy. */
+input:is([type="date"], [type="month"], [type="time"]) { font-variant-numeric: tabular-nums; }
+.chon-ngay input:is([type="date"], [type="month"], [type="time"]) {
+  --lich: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b5f8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'/%3E%3C/svg%3E");
+  min-width: 142px; padding-right: 34px; background: #fff var(--lich) right 10px center / 16px no-repeat; cursor: pointer;
+}
+.chon-ngay input[type="time"] {
+  --lich: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b5f8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'/%3E%3C/svg%3E");
+  min-width: 104px;
+}
+.chon-ngay input:is([type="date"], [type="month"], [type="time"]):disabled { background-color: #f3f6f8; cursor: default; }
+.chon-ngay input::-webkit-calendar-picker-indicator { display: none; }
+.chon-ngay input::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+.chon-ngay input::-webkit-datetime-edit-day-field:focus, .chon-ngay input::-webkit-datetime-edit-month-field:focus, .chon-ngay input::-webkit-datetime-edit-year-field:focus,
+.chon-ngay input::-webkit-datetime-edit-hour-field:focus, .chon-ngay input::-webkit-datetime-edit-minute-field:focus { background: var(--blue); color: #fff; }
+
+/* Bảng chọn */
+.picker { position: fixed; inset: auto; width: 288px; margin: 0; padding: 12px; overflow: visible; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgb(16 38 58 / .2); font-size: 14px; }
+.picker button { height: 36px; padding: 0; background: transparent; border: 1px solid transparent; border-radius: 8px; color: var(--ink); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.picker button:hover { background: var(--blue-tint); border-color: transparent; }
+.picker button:disabled { background: none; opacity: .35; }
+.picker .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.picker .head :is(b, .title) { flex: 1; height: 34px; line-height: 34px; text-align: center; font-size: 15px; font-weight: 600; }
+.picker .head .title::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 3px 8px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.picker .step { flex: none; display: grid; place-items: center; width: 34px; height: 34px; }
+.picker .step::before { content: ""; width: 8px; height: 8px; border: solid var(--blue-dark); border-width: 2px 2px 0 0; transform: translateX(-2px) rotate(45deg); }
+.picker .step.back::before { transform: translateX(2px) rotate(-135deg); }
+.picker .cells { display: grid; gap: 2px; }
+.picker .days { grid-template-columns: repeat(7, 1fr); }
+.picker .days span { padding: 4px 0; text-align: center; color: var(--soft); font-size: 12px; font-weight: 600; }
+.picker .wide { grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: none; overflow: visible; }
+.picker .wide button { height: 44px; }
+.picker .clock { grid-template-columns: repeat(6, 1fr); }
+.picker .clock button { height: 32px; }
+.picker .sunday { color: #b42318; }
+.picker .other { color: #93a1ad; }
+.picker .week { background: var(--blue-tint); border-radius: 0; }
+.picker .week:nth-child(7n + 1) { border-radius: 8px 0 0 8px; } .picker .week:nth-child(7n) { border-radius: 0 8px 8px 0; }
+.picker .today { border-color: var(--blue); font-weight: 700; }
+.picker button[aria-pressed="true"], .picker button[aria-pressed="true"]:hover { background: var(--blue); border-color: var(--blue); border-radius: 8px; color: #fff; font-weight: 600; }
+.picker h4 { margin: 8px 0 4px; color: var(--soft); font-size: 12px; font-weight: 600; }
+.picker .now b { height: auto; line-height: 1.3; font-size: 24px; font-variant-numeric: tabular-nums; color: var(--blue-dark); }
+.picker p { margin: 8px 0 0; color: var(--soft); font-size: 12px; }
+.picker .foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.picker .foot:empty { display: none; }
+.picker .foot button { height: 32px; padding: 0 12px; color: var(--blue-dark); font-weight: 600; }
+.picker .foot .clear { margin-left: auto; color: var(--bad); }
+.picker .foot .clear:hover { background: var(--bad-tint); }

@@ -4,7 +4,7 @@
     <label>Họ tên (bắt buộc)<input x-model="form.name" required maxlength="150"></label>
     <label>Tên gọi<input x-model="form.nickname" maxlength="50"></label>
     <label>Giới tính<select x-model="form.gender"><option value=""></option><option value="male">Nam</option><option value="female">Nữ</option></select></label>
-    <label>Ngày sinh<input type="date" x-model="form.birthday"></label>
+    <label>Ngày sinh<input type="date" data-from="1990" x-model="form.birthday"></label>
     <label>Điện thoại<input type="tel" x-model="form.phone" maxlength="11"></label>
     <label>Email (để gửi thông tin khi cần)<input type="email" x-model="form.email" maxlength="150" placeholder="ten@example.com"></label>
     <h2>Công việc</h2>
