@@ -230,7 +230,7 @@ class ChotThangTest extends TestCase
                 $this->assertEquals(round($r[$key] / 60, 2), $cell($title), $title);
             }
             $this->assertEquals(($r['leaves']['P'] ?? 0) / 2, $cell('Ngày phép'));
-            $this->assertEquals([$r['light'], $r['heavy'], $r['points']], [$cell('Lỗi nhẹ (lần)'), $cell('Lỗi trên 5 phút (lần)'), $cell('Điểm trừ gợi ý')]);
+            $this->assertEquals([$r['light'], $r['heavy'], $r['points']], [$cell('Lỗi nhẹ (lần)'), $cell('Lỗi nặng (lần)'), $cell('Điểm trừ gợi ý')]);
         }
         $this->assertEquals(2, $rows[1][$columns['Ngày phép']]);
 

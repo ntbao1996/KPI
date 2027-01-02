@@ -52,7 +52,7 @@ final readonly class TinhThang
                     isset($r[$s['status']]) && $r[$s['status']]++;
                 }
                 foreach (['late', 'early'] as $kind) {
-                    $fault = ['date' => $date, 'session' => $name, 'kind' => $kind, 'minutes' => $s[$kind], 'level' => $s["{$kind}_level"]];
+                    $fault = ['date' => $date, 'session' => $name, 'kind' => $kind, 'minutes' => $s[$kind], 'level' => $s["{$kind}_level"]] + (isset($s["{$kind}_name"]) ? ['name' => $s["{$kind}_name"]] : []);
                     match (true) {
                         $fault['level'] === 'unknown' => $r['unknown']++,
                         // Về sớm nhẹ còn được trừ vào làm thêm, nên để tính sau.

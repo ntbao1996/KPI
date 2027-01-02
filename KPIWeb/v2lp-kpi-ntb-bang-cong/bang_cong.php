@@ -90,7 +90,7 @@
     </details>
     <p class="muted" x-text="`${monthly.rows.length} người. Đơn vị là giờ; dấu … là chưa kết luận. Bấm vào tên để xem cách tính.`"></p>
     <div class="table wide"><table>
-      <thead><tr><th>Mã</th><th>Tên</th><th class="num">Mức chuẩn</th><th class="num">Tổng giờ</th><th class="num">Vượt mức</th><th class="num">Thiếu</th><th class="num">Làm thêm<br>ngoài lịch</th><th class="num">Làm thêm<br>ngày lễ</th><th>Ca trực</th><th class="num">Lỗi nhẹ</th><th class="num">Lỗi trên<br>5 phút</th><th class="num">Điểm trừ<br>gợi ý</th><th>Cần xử lý</th></tr></thead>
+      <thead><tr><th>Mã</th><th>Tên</th><th class="num">Mức chuẩn</th><th class="num">Tổng giờ</th><th class="num">Vượt mức</th><th class="num">Thiếu</th><th class="num">Làm thêm<br>ngoài lịch</th><th class="num">Làm thêm<br>ngày lễ</th><th>Ca trực</th><th class="num">Lỗi nhẹ</th><th class="num">Lỗi nặng</th><th class="num">Điểm trừ<br>gợi ý</th><th>Cần xử lý</th></tr></thead>
       <tbody>
         <template x-for="r in cut(monthly.rows, 'month')" :key="r.employee_id">
           <tr>

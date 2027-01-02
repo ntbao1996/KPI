@@ -4,6 +4,18 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Cài các mức đi trễ: từ phút, đến phút, tên, màu**
+
+- Nút Quy tắc ở trang Đi trễ, về sớm: tối đa 10 mức, mỗi mức có tên, từ phút, đến phút, màu nhãn và cách tính điểm trừ: như lỗi nhẹ, như lỗi nặng hoặc không tính.
+- Chọn màu: bấm một trong 8 ô màu có sẵn, hoặc bấm ô dài bên cạnh để chọn màu bất kỳ. Cột Xem trước đổi ngay; màu tự chọn thì chữ tự lấy đen hoặc trắng cho dễ đọc. Trước đó màu nằm trong danh sách chữ, khó nhận ra.
+- Các mức nối liền nhau: ô Từ phút của mức sau tự lấy theo mức trước, mức cuối tính trở lên. Trễ ít hơn mức đầu thì bỏ qua.
+- Chưa cài thì giữ như cũ: Trễ nhẹ 4–5 phút, Trễ nặng từ 6 phút. Ngày trước ngày áp dụng vẫn theo mức cũ, lần lưu sau cùng được ưu tiên, không chọn được ngày thuộc tháng đã chốt.
+- Trang Đi trễ, về sớm hiện nhãn màu, đếm và lọc theo từng mức. Bảng công hiện tên mức; số lỗi nhẹ, lỗi nặng, điểm trừ gợi ý và file Excel tính theo cột Tính điểm trừ. Về sớm và bảng điểm trừ không đổi.
+- Chữ "trên 5 phút" ở các trang và cột Excel đổi thành "nặng".
+- Quyền mới "Sửa các mức đi trễ", chỉ quản trị có sẵn. Mỗi lần đổi đều lưu ai đổi, lúc nào.
+- Lưu trong bảng `settings`, tên `late_rules`; không đổi cấu trúc MySQL. Muốn về mức ban đầu: `DELETE FROM settings WHERE name = "late_rules";`.
+- Kiểm tra: 215 test đạt, gồm 3 test mới, thử trên trình duyệt không lỗi. Khi chưa cài, số lần trễ, sớm tháng 12/2026 giữ nguyên 306.
+
 **Trang Đi trễ, về sớm**
 
 - Mục "Trễ, sớm" dưới Bảng công. Chọn nhanh Hôm qua, Hôm nay, Tuần này, Tháng này, Tháng trước hoặc tự chọn tối đa 31 ngày.

@@ -2,7 +2,7 @@ function view() {
   const SESSIONS = { am: 'Sáng', pm: 'Chiều' };
   const STATUS = { ok: '', missing: 'Thiếu lượt', absent: 'Vắng', holiday: 'Nghỉ lễ', pending: 'Chưa hết giờ', leave: 'Nghỉ' };
   const LEAVES = { P: 'nghỉ phép', CD: 'nghỉ chế độ', KL: 'nghỉ không lương', off: 'nghỉ tuần', comp_duty: 'nghỉ bù trực', comp_sunday: 'nghỉ bù Chủ nhật', comp_holiday: 'nghỉ bù lễ', comp_unearned: 'nghỉ bù không được tính' };
-  const LEVELS = { ignored: 'bỏ qua', light: 'nhẹ', heavy: 'trên 5 phút', exempt: 'được miễn', unknown: 'chưa kết luận', deducted: 'đã trừ vào làm thêm' };
+  const LEVELS = { ignored: 'bỏ qua', light: 'nhẹ', heavy: 'nặng', exempt: 'được miễn', unknown: 'chưa kết luận', deducted: 'đã trừ vào làm thêm' };
   const OPEN = { unfinished: 'Tháng chưa hết', no_schedule: 'Có ngày chưa có đợt lịch' };
   const DUTY = { normal: 'thường', surgery: 'ngày mổ', sunday: 'Chủ nhật', holiday: 'ngày lễ' };
   const NOTES = { friday_unmarked: 'Thứ Sáu chưa đánh dấu mổ', no_friday_schedule: 'Chưa có lịch thứ Sáu không mổ', continuous: 'Làm liên tục từ 24 giờ', comp_unearned: 'Nghỉ bù nhưng chưa làm ca được bù' };
@@ -72,7 +72,7 @@ function view() {
     faults(r) {
       const list = [];
       for (const s of this.parts(r)) {
-        if (s.late) list.push({ text: `${s.name} trễ ${s.late} phút (${LEVELS[s.late_level]})`, bad: counted(s.late_level) });
+        if (s.late) list.push({ text: `${s.name} trễ ${s.late} phút (${s.late_name ?? LEVELS[s.late_level]})`, bad: counted(s.late_level) });
         if (s.early) list.push({ text: `${s.name} về sớm ${s.early} phút (${LEVELS[s.early_level]})`, bad: counted(s.early_level) });
       }
       return list;
@@ -89,7 +89,7 @@ function view() {
     openText: (r) => r.open.map((o) => OPEN[o]).join('. '),
     todo: (r) => [[r.requests_pending, 'đơn chờ duyệt'], [r.leaves.comp_unearned, 'buổi nghỉ bù không được tính'], [r.missing, 'buổi thiếu lượt'], [r.absent, 'buổi vắng'], [r.review, 'ngày có lượt chưa rõ'], [r.duty_issues, 'ca trực thiếu lượt hoặc vắng'], [r.unknown, 'lần trễ, sớm chưa kết luận'], [r.holiday_unchosen, 'ngày lễ chưa chọn nghỉ bù hay làm thêm']]
       .filter(([n]) => n).map(([n, text]) => `${n} ${text}`),
-    faultText: (x) => `${SESSIONS[x.session]} ${x.kind === 'late' ? 'trễ' : 'về sớm'} ${x.minutes} phút (${LEVELS[x.level]})`,
+    faultText: (x) => `${SESSIONS[x.session]} ${x.kind === 'late' ? 'trễ' : 'về sớm'} ${x.minutes} phút (${x.name ?? LEVELS[x.level]})`,
     /** Từng bước ra kết quả của một người. */
     steps(r) {
       const h = this.h;
@@ -99,11 +99,11 @@ function view() {
         ...(r.credited ? [['Trong đó giờ nghỉ được hưởng', h(r.credited)]] : []),
         ['Vượt mức chuẩn', h(r.excess)], ['Thiếu so với mức chuẩn', h(r.shortage)],
         ['Làm thêm ngoài lịch được công nhận', h(r.outside)],
-        ['Trừ các lần về sớm 1–5 phút', r.outside_early ? `−${r.outside_early} phút` : '0'],
+        ['Trừ các lần về sớm nhẹ', r.outside_early ? `−${r.outside_early} phút` : '0'],
         ['Trừ giờ thiếu', r.outside_shortage ? `−${h(r.outside_shortage)}` : '0'],
         ['Làm thêm ngoài lịch còn lại', h(r.outside_left)], ['Giờ thiếu còn lại, chỉ thống kê', h(r.shortage_left)],
         ['Làm thêm ngày lễ', h(r.holiday_overtime)],
-        [`Lỗi nhẹ ${r.light} lần, trên 5 phút ${r.heavy} lần: điểm trừ gợi ý`, r.points ?? '…'],
+        [`Lỗi nhẹ ${r.light} lần, lỗi nặng ${r.heavy} lần: điểm trừ gợi ý`, r.points ?? '…'],
       ];
     },
     hours: (minutes) => (minutes ? Math.round((minutes / 60) * 100) / 100 : ''),

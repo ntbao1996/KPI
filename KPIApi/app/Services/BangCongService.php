@@ -18,6 +18,8 @@ use Illuminate\Support\Collection;
 /** Lấy dữ liệu từ database rồi tính công từng ngày. Không ghi gì vào database. */
 final readonly class BangCongService
 {
+    public function __construct(private MocTreService $lateRules) {}
+
     /** @return Collection<int, NhanVien> người còn làm việc trong khoảng này, gồm cả người chưa có mã */
     public function people(Carbon $from, Carbon $to, string $q = ''): Collection
     {
@@ -77,6 +79,7 @@ final readonly class BangCongService
         $added = ChamBu::active()->whereNull('punch_id')->whereIn('employee_id', $ids)->where('punched_at', '>=', $start)->where('punched_at', '<', $end->copy()->addDay())
             ->toBase()->get(['employee_id', 'punched_at'])->groupBy('employee_id')->map->pluck('punched_at');
 
+        $lateRules = $this->lateRules->history();
         $calculator = new TinhNgay(config('cham_cong.rules'));
         $now = now()->toDateTimeString();
         $result = [];
@@ -101,6 +104,7 @@ final readonly class BangCongService
                     'duty' => $working && ($duties[$e->id] ?? collect())->contains($date),
                     'exempt' => ($exemptions[$e->id] ?? collect())->filter->covers($date)->flatMap->sessions()
                         ->concat($on('exempt', $date)->where('fault', 'late')->pluck('session'))->unique()->values()->all(),
+                    'late_rules' => MocTreService::on($date, $lateRules),
                     'exempt_early' => $on('exempt', $date)->where('fault', 'early')->pluck('session')->all(),
                     'leaves' => $this->leaves($rests[$date] ?? collect(), $calendar[$date]->is_holiday ?? false ? null : $long->first(fn ($r) => $r->date <= $date && $r->ends_on >= $date)),
                     'overtimes' => $on('overtime', $date)->map(fn ($r) => [$r->starts_min, $r->ends_min])->values()->all(),

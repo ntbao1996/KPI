@@ -7,7 +7,7 @@ final class DanhMucQuyen
 {
     /** nhóm => [tên, quyền => cách gọi]. Tên quyền đầy đủ là "nhóm.quyền", dùng ở routes/api.php. */
     public const GROUPS = [
-        'timesheets' => ['Bảng công của mọi người', ['view' => 'Xem', 'close' => 'Chốt tháng', 'export' => 'Xuất Excel', 'reopen' => 'Mở lại tháng đã chốt']],
+        'timesheets' => ['Bảng công của mọi người', ['view' => 'Xem', 'close' => 'Chốt tháng', 'export' => 'Xuất Excel', 'reopen' => 'Mở lại tháng đã chốt', 'rules' => 'Sửa các mức đi trễ']],
         'requests' => ['Đơn từ của mọi người', ['view' => 'Xem', 'edit' => 'Nhập hộ', 'approve' => 'Duyệt cấp 2, hủy đơn đã duyệt']],
         'punches' => ['Dữ liệu chấm', ['view' => 'Xem', 'export' => 'Xuất CSV', 'correct' => 'Chấm bù, chỉnh giờ', 'sync' => 'Tải dữ liệu từ máy']],
         'employees' => ['Nhân viên', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa', 'import' => 'Nạp từ API, file', 'link' => 'Ghép mã', 'device' => 'Tạo mã trên máy chấm công']],
@@ -41,7 +41,7 @@ final class DanhMucQuyen
     {
         return match ($role) {
             'admin' => self::all(),
-            'hr' => array_values(array_filter(self::all(), fn ($p) => ! in_array($p, ['timesheets.reopen', 'employees.device', 'schedules.override'], true) && ! str_starts_with($p, 'devices.'))),
+            'hr' => array_values(array_filter(self::all(), fn ($p) => ! in_array($p, ['timesheets.reopen', 'timesheets.rules', 'employees.device', 'schedules.override'], true) && ! str_starts_with($p, 'devices.'))),
             default => [],
         };
     }

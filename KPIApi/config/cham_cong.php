@@ -22,7 +22,7 @@ return [
         'duty_minutes' => 840, // đến 07:00 hôm sau
         'match_window' => 120, // lượt chấm cách mốc quá mức này thì phải xem lại
         'repeat_minutes' => 5, // hai lượt cách nhau trong mức này là chấm lặp
-        'ignored_minutes' => 3, // trễ hoặc sớm đến mức này thì bỏ qua
+        'ignored_minutes' => 3, // trễ hoặc sớm đến mức này thì bỏ qua; đi trễ đổi được trên web (MocTreService)
         'light_minutes' => 5, // đến mức này là nhẹ, quá là nặng
         'continuous_minutes' => 1440, // làm liên tục từ mức này thì cảnh báo
         'break_minutes' => 180, // nghỉ giữa hai buổi đến mức này vẫn coi là liên tục

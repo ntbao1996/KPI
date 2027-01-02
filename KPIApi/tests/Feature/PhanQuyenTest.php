@@ -53,7 +53,7 @@ class PhanQuyenTest extends TestCase
     {
         $this->assertSame([], DanhMucQuyen::template('employee'));
         $this->assertSame([], DanhMucQuyen::template('root'));
-        $this->assertEqualsCanonicalizing(['timesheets.reopen', 'employees.device', 'schedules.override', 'devices.view', 'devices.edit', 'devices.delete', 'devices.sync'], array_values(array_diff(DanhMucQuyen::all(), DanhMucQuyen::template('hr'))));
+        $this->assertEqualsCanonicalizing(['timesheets.reopen', 'timesheets.rules', 'employees.device', 'schedules.override', 'devices.view', 'devices.edit', 'devices.delete', 'devices.sync'], array_values(array_diff(DanhMucQuyen::all(), DanhMucQuyen::template('hr'))));
         $this->signIn($this->account('hr'))->getJson('/api/auth/me')->assertJsonPath('permissions', DanhMucQuyen::template('hr'));
     }
 

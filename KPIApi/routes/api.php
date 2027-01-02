@@ -18,6 +18,7 @@ use App\Http\Controllers\LichTrucController;
 use App\Http\Controllers\LuotChamController;
 use App\Http\Controllers\MaChamCongController;
 use App\Http\Controllers\MayChamCongController;
+use App\Http\Controllers\MocTreController;
 use App\Http\Controllers\NgoaiLeController;
 use App\Http\Controllers\NhanVienController;
 use App\Http\Controllers\TaiKhoanController;
@@ -44,6 +45,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     // Chỉ trả người mà tài khoản được xem (PhamViXem).
     Route::middleware(DaDangNhap::class.':employee')->group(function () {
         Route::get('/timesheets', [BangCongController::class, 'index']);
+        Route::get('/timesheets/late-rule', [MocTreController::class, 'show']);
         Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
         Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
 
@@ -66,6 +68,9 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     });
     $need('timesheets.close', function () {
         Route::post('/closings/{month}', [ChotThangController::class, 'store']);
+    });
+    $need('timesheets.rules', function () {
+        Route::put('/timesheets/late-rule', [MocTreController::class, 'update']);
     });
     $need('timesheets.reopen', function () {
         Route::post('/closings/{month}/reopen', [ChotThangController::class, 'reopen']);

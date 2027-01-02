@@ -277,3 +277,14 @@ label.check { display: flex; align-items: center; gap: 8px; }
   .sheet :is(th, td) { padding: 5px 1px; border-color: #000; color: inherit; font-size: 10px; } .sheet tr > th:first-child { width: 74px; }
   .sheet tbody tr:last-child > * { border-bottom-color: #000; } .sheet td.holiday { color: #c00; }
 }
+
+/* Màu của các mức đi trễ, tên màu khai ở MocTreService */
+.tag.mau-vang { background: #fdf2d3; color: #6b4a00; } .tag.mau-cam { background: #ffe3cc; color: #8a3b00; } .tag.mau-do { background: #fbd9d5; color: #94231f; } .tag.mau-hong { background: #fde0ee; color: #96195a; }
+.tag.mau-tim { background: #ebe2fb; color: #55289a; } .tag.mau-xanh_duong { background: #dcebf9; color: #134f80; } .tag.mau-xanh_la { background: #e3f4e9; color: #14532d; } .tag.mau-xam { background: #e6eaee; color: #434f5b; }
+.levels .tag { margin: 1px 4px 1px 0; }
+.plan.rules :is(th, td) { padding-inline: 8px; }
+.swatches { display: grid; grid-template-columns: repeat(5, 26px); gap: 5px; }
+.swatches input { width: 26px; height: 26px; margin: 0; padding: 0; cursor: pointer; }
+.swatches input[type="radio"] { appearance: none; border: 2px solid currentColor; border-radius: 6px; }
+.swatches input[type="color"] { width: 57px; grid-column: span 2; padding: 2px; }
+.swatches input:is(:checked, .on) { outline: 2px solid var(--ink); outline-offset: 1px; }

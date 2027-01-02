@@ -34,7 +34,7 @@ final readonly class XuatBangCongService
             ['name' => 'Tổng hợp', 'titles' => $title('BẢNG TỔNG HỢP CÔNG'), 'rows' => $known->values()->map(fn ($p, $i) => $this->summary($i + 1, $p))->all(),
                 'columns' => ['STT' => 6, 'Mã' => 8, 'Họ và tên' => 28, 'Khoa/phòng' => 24, 'Chức danh' => 18, 'Mức chuẩn (giờ)' => 10, 'Tổng giờ' => 10, 'Vượt mức (giờ)' => 10, 'Thiếu (giờ)' => 10,
                     'Làm thêm ngoài lịch (giờ)' => 12, 'Làm thêm ngày lễ (giờ)' => 12, 'Ngày phép' => 9, 'Ngày chế độ' => 9, 'Ngày không lương' => 9,
-                    'Trực thường' => 9, 'Trực ngày mổ' => 9, 'Trực Chủ nhật' => 9, 'Trực ngày lễ' => 9, 'Lỗi nhẹ (lần)' => 9, 'Lỗi trên 5 phút (lần)' => 10, 'Điểm trừ gợi ý' => 9]],
+                    'Trực thường' => 9, 'Trực ngày mổ' => 9, 'Trực Chủ nhật' => 9, 'Trực ngày lễ' => 9, 'Lỗi nhẹ (lần)' => 9, 'Lỗi nặng (lần)' => 10, 'Điểm trừ gợi ý' => 9]],
             ['name' => 'Từng ngày', 'titles' => $title('CHI TIẾT TỪNG NGÀY'), 'rows' => $known->flatMap(fn ($p) => array_map(fn ($date) => $this->day($p, $date), array_keys($p['days'])))->values()->all(),
                 'columns' => ['Mã' => 8, 'Họ và tên' => 28, 'Ngày' => 12, 'Thứ' => 6, 'Buổi sáng' => 26, 'Buổi chiều' => 26, 'Lượt chấm' => 26, 'Trễ (phút)' => 8, 'Về sớm (phút)' => 8, 'Ca trực' => 28, 'Làm thêm (phút)' => 10, 'Giờ công' => 9]],
             ['name' => 'Cần lưu ý', 'titles' => $title('CẦN LƯU Ý'), 'rows' => array_map(fn ($w) => [$w['name'], $w['text']], $this->months->warnings($people)),
