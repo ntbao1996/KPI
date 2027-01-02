@@ -4,6 +4,15 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Trang Đi trễ, về sớm**
+
+- Mục "Trễ, sớm" dưới Bảng công. Chọn nhanh Hôm qua, Hôm nay, Tuần này, Tháng này, Tháng trước hoặc tự chọn tối đa 31 ngày.
+- Theo người: số lần, số phút trễ và sớm, số lần trên 5 phút, nhiều nhất lên đầu. Từng lần: giờ lịch, giờ chấm, số phút, mức; có liên kết sang lượt chấm để chấm bù hoặc chỉnh giờ.
+- Mặc định chỉ đếm lần bị tính lỗi. Lọc được lần bỏ qua, được miễn, chưa kết luận. Không gồm ca trực.
+- Chỉ thêm giao diện, dùng lại API bảng công nên quyền xem giống Bảng công. Sửa hai file chung: `index.php` và `bieu_tuong.php`. Không đổi MySQL.
+- Kiểm tra: cách đếm khớp bảng công tháng 12/2026, 306 lần, không ai lệch. 212 test đạt, thử trên trình duyệt không lỗi.
+- Cột Chức danh đang trống vì nhân viên chưa được gán chức danh trong danh mục.
+
 **Dữ liệu chấm: nút Chấm bù, Chỉnh giờ và Tải dữ liệu**
 
 Đã làm:

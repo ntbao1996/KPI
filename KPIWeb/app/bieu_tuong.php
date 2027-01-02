@@ -3,6 +3,7 @@
 // Icon của menu, khung 24x24, vẽ bằng nét. Trang mới trên menu thì thêm một dòng ở đây.
 return [
     'bang_cong' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
+    'tre_som' => 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v4l-3 2M5 3L2 6M19 3l3 3',
     'don_tu' => 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
     'luot_cham' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
     'nhan_vien' => 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6M17.5 14.5c2.2.8 3.5 2.8 3.5 5.5',

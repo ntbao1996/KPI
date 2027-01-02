@@ -19,13 +19,14 @@ $pages = [
     'don_tu' => 'Đơn từ',
     'tai_khoan' => 'Tài khoản',
     'ket_noi_api' => 'Kết nối API',
+    'tre_som' => 'Đi trễ, về sớm',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
-$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api', 'khoa_phong' => 'v2lp-kpi-ntb-danh-muc', 'chuc_danh' => 'v2lp-kpi-ntb-danh-muc'];
+$folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'tre_som' => 'v2lp-kpi-ntb-tre-som', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api', 'khoa_phong' => 'v2lp-kpi-ntb-danh-muc', 'chuc_danh' => 'v2lp-kpi-ntb-danh-muc'];
 // Hai trang giống nhau thì dùng chung một file.
 $files = ['khoa_phong' => 'danh_muc', 'chuc_danh' => 'danh_muc'];
 $menu = [
-    'Chấm công' => ['bang_cong' => 'Bảng công', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
+    'Chấm công' => ['bang_cong' => 'Bảng công', 'tre_som' => 'Trễ, sớm', 'don_tu' => 'Đơn từ', 'luot_cham' => 'Dữ liệu chấm'],
     'Nhân sự' => ['nhan_vien' => 'Nhân viên', 'lich_lam_viec' => 'Lịch làm việc', 'lich_truc' => 'Lịch trực', 'ngoai_le' => 'Ngoại lệ'],
     'Danh mục' => ['khoa_phong' => 'Khoa phòng', 'chuc_danh' => 'Chức danh'],
     'Hệ thống' => ['may_cham_cong' => 'Máy chấm công', 'tai_khoan' => 'Tài khoản', 'ket_noi_api' => 'Kết nối API'],
@@ -34,7 +35,7 @@ $menu = [
 $parents = ['sua_nhan_vien' => 'nhan_vien', 'lich_nhan_vien' => 'lich_lam_viec'];
 // Quyền cần có để thấy mục trên menu. API mới là nơi chặn thật.
 $needs = [
-    'bang_cong' => 'employee', 'don_tu' => 'employee', 'luot_cham' => 'punches.view', 'nhan_vien' => 'employees.view', 'lich_lam_viec' => 'schedules.view', 'lich_truc' => 'calendar.view',
+    'bang_cong' => 'employee', 'tre_som' => 'employee', 'don_tu' => 'employee', 'luot_cham' => 'punches.view', 'nhan_vien' => 'employees.view', 'lich_lam_viec' => 'schedules.view', 'lich_truc' => 'calendar.view',
     'ngoai_le' => 'exemptions.view', 'khoa_phong' => 'departments.view', 'chuc_danh' => 'units.view', 'may_cham_cong' => 'devices.view', 'tai_khoan' => 'admin', 'ket_noi_api' => 'admin',
 ];
 // Tên nhóm hiện khi thấy được ít nhất một mục trong nhóm.
