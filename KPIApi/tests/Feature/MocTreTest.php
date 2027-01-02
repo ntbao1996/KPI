@@ -70,6 +70,31 @@ class MocTreTest extends TestCase
         $this->getJson('/api/timesheets/late-rule')->assertJsonCount(3, 'history')->assertJsonPath('history.0.levels.0.name', 'Trễ')->assertJsonPath('today.0.from', 6)->assertJsonPath('today.0.color', '#7b1fa2');
     }
 
+    public function test_early_levels_are_separate_from_late_levels(): void
+    {
+        $names = fn () => array_map(fn ($r) => [$r['sessions']['am']['late_name'] ?? null, $r['sessions']['am']['early_name'] ?? null, $r['sessions']['am']['early_color'] ?? null, $r['sessions']['am']['early_level']],
+            $this->getJson('/api/timesheets?from=2026-12-02&to=2026-12-09')->assertOk()->json('rows'));
+        $this->assertSame(array_fill(0, 2, ['Trễ nhẹ', 'Về sớm nhẹ', 'vang', 'light']), $names());
+        $this->getJson('/api/timesheets/early-rule')->assertOk()->assertJsonPath('today.0.name', 'Về sớm nhẹ')->assertJsonPath('today.1.name', 'Về sớm nặng');
+
+        $save = fn (string $count) => $this->putJson('/api/timesheets/early-rule', ['from' => '2026-12-05', 'levels' => [
+            ['name' => 'Ra sớm', 'from' => 1, 'to' => 4, 'color' => 'xam', 'count' => 'none'], ['name' => 'Bỏ về', 'from' => 5, 'to' => null, 'color' => '#7b1fa2', 'count' => $count],
+        ]]);
+        $save('heavy')->assertOk()->assertJsonPath('message', 'Đã lưu 2 mức về sớm, áp dụng từ 05/12/2026.');
+        $this->assertSame([['Trễ nhẹ', 'Về sớm nhẹ', 'vang', 'light'], ['Trễ nhẹ', 'Bỏ về', '#7b1fa2', 'heavy']], $names());
+        $month = fn () => $this->getJson('/api/timesheets/monthly/1?month=2026-12')->assertOk()->json('result');
+        $this->assertSame([3, 1], [$month()['light'], $month()['heavy']]);
+        $this->assertSame('Bỏ về', collect($month()['faults'])->where('date', '2026-12-09')->firstWhere('kind', 'early')['name']);
+        $save('none')->assertOk();
+        $this->assertSame([3, 0], [$month()['light'], $month()['heavy']]);
+
+        $this->getJson('/api/timesheets/late-rule')->assertJsonCount(0, 'history');
+        $this->getJson('/api/timesheets/early-rule')->assertJsonCount(2, 'history');
+        $this->getJson('/api/timesheets/other-rule')->assertNotFound();
+        $this->signIn($this->account('hr'));
+        $save('heavy')->assertForbidden();
+    }
+
     public function test_bad_input_and_closed_month(): void
     {
         foreach ([

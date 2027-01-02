@@ -73,7 +73,7 @@ function view() {
       const list = [];
       for (const s of this.parts(r)) {
         if (s.late) list.push({ text: `${s.name} trễ ${s.late} phút (${s.late_name ?? LEVELS[s.late_level]})`, bad: counted(s.late_level) });
-        if (s.early) list.push({ text: `${s.name} về sớm ${s.early} phút (${LEVELS[s.early_level]})`, bad: counted(s.early_level) });
+        if (s.early) list.push({ text: `${s.name} về sớm ${s.early} phút (${s.early_name ?? LEVELS[s.early_level]})`, bad: counted(s.early_level) });
       }
       return list;
     },
@@ -89,7 +89,7 @@ function view() {
     openText: (r) => r.open.map((o) => OPEN[o]).join('. '),
     todo: (r) => [[r.requests_pending, 'đơn chờ duyệt'], [r.leaves.comp_unearned, 'buổi nghỉ bù không được tính'], [r.missing, 'buổi thiếu lượt'], [r.absent, 'buổi vắng'], [r.review, 'ngày có lượt chưa rõ'], [r.duty_issues, 'ca trực thiếu lượt hoặc vắng'], [r.unknown, 'lần trễ, sớm chưa kết luận'], [r.holiday_unchosen, 'ngày lễ chưa chọn nghỉ bù hay làm thêm']]
       .filter(([n]) => n).map(([n, text]) => `${n} ${text}`),
-    faultText: (x) => `${SESSIONS[x.session]} ${x.kind === 'late' ? 'trễ' : 'về sớm'} ${x.minutes} phút (${x.name ?? LEVELS[x.level]})`,
+    faultText: (x) => `${SESSIONS[x.session]} ${x.kind === 'late' ? 'trễ' : 'về sớm'} ${x.minutes} phút (${[x.name, x.level === 'deducted' || !x.name ? LEVELS[x.level] : ''].filter(Boolean).join(', ')})`,
     /** Từng bước ra kết quả của một người. */
     steps(r) {
       const h = this.h;

@@ -4,6 +4,15 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Quy tắc về sớm**
+
+- Trang Đi trễ, về sớm có hai nút: Quy tắc trễ và Quy tắc sớm. Mỗi loại cài riêng tên mức, từ phút, đến phút, màu, cách tính điểm và ngày áp dụng.
+- Chưa cài thì giữ như cũ: Về sớm nhẹ 4–5 phút, Về sớm nặng từ 6 phút.
+- Giữ cách tính công tháng: lần về sớm bị bỏ qua, không tính điểm hoặc tính như lỗi nhẹ được trừ vào làm thêm trước, đã trừ thì không tính lỗi. Mức tính như lỗi nặng không được trừ.
+- Bảng công hiện tên mức về sớm đã cài. Dùng chung quyền, nay tên là "Sửa các mức đi trễ, về sớm".
+- Lưu trong bảng `settings`, tên `early_rules`; không đổi cấu trúc MySQL. Muốn về mức ban đầu: `DELETE FROM settings WHERE name = "early_rules";`.
+- Kiểm tra: 216 test đạt, gồm 1 test mới, thử trên trình duyệt không lỗi.
+
 **Cài các mức đi trễ: từ phút, đến phút, tên, màu**
 
 - Nút Quy tắc ở trang Đi trễ, về sớm: tối đa 10 mức, mỗi mức có tên, từ phút, đến phút, màu nhãn và cách tính điểm trừ: như lỗi nhẹ, như lỗi nặng hoặc không tính.

@@ -29,7 +29,7 @@ final readonly class TinhNgay
      *  - normal, no_surgery: lịch của thứ đó, dạng [am => [phút, phút], pm => ...]
      *  - holiday (bool), surgery (bool, null = chưa đánh dấu), duty (bool)
      *  - exempt: danh sách buổi được miễn đi trễ; exempt_early: buổi được miễn về sớm, có thể bỏ trống
-     *  - late_rules: các mức đi trễ của ngày đó (MocTreService::on); bỏ trống thì theo rules
+     *  - late_rules, early_rules: các mức đi trễ, về sớm của ngày đó (MocTreService::on); bỏ trống thì theo rules
      *  - leaves: [am => loại nghỉ, ...]: P, CD, KL, off (nghỉ tuần), comp_duty, comp_sunday, comp_holiday; có thể bỏ trống
      *  - overtimes: [[phút, phút], ...] giờ làm thêm khai trong ngày; có thể bỏ trống
      *
@@ -80,7 +80,7 @@ final readonly class TinhNgay
                 if ($block['kind'] === 'duty') {
                     $row['duty'] = $this->duty($block, $offset, XepLoaiTruc::classify(new DateTimeImmutable($date), $day['holiday'], (bool) $day['surgery']));
                 } elseif ($block['kind'] === 'work') {
-                    $row['sessions'] += $this->sessions($block, $offset, $certain, $day['exempt'], $day['exempt_early'] ?? [], $day['late_rules'] ?? null);
+                    $row['sessions'] += $this->sessions($block, $offset, $certain, $day['exempt'], $day['exempt_early'] ?? [], $day['late_rules'] ?? null, $day['early_rules'] ?? null);
                 }
             }
             foreach ($plan[$date]['leaves'] as $name => [$start, $end]) {
@@ -155,7 +155,7 @@ final readonly class TinhNgay
         };
     }
 
-    private function sessions(array $block, int $offset, bool $certain, array $exempt, array $exemptEarly, ?array $lateRules = null): array
+    private function sessions(array $block, int $offset, bool $certain, array $exempt, array $exemptEarly, ?array $lateRules = null, ?array $earlyRules = null): array
     {
         $names = array_keys($block['sessions']);
         // Khối thiếu lượt thì lượt còn lại có thể là vào hoặc ra, nên chờ bổ sung rồi mới kết luận trễ, sớm.
@@ -172,8 +172,8 @@ final readonly class TinhNgay
                 'in' => $in === null ? null : $this->clock($in - $offset), 'out' => $out === null ? null : $this->clock($out - $offset),
                 'status' => $block['status'],
                 'minutes' => $block['status'] === 'ok' ? $end - $start : 0,
-                'late' => $late, ...$this->late($late, $this->level($late, $certain, in_array($name, $exempt, true)), $lateRules),
-                'early' => $early, 'early_level' => $this->level($early, $certain, in_array($name, $exemptEarly, true)),
+                'late' => $late, ...$this->graded('late', $late, $this->level($late, $certain, in_array($name, $exempt, true)), $lateRules),
+                'early' => $early, ...$this->graded('early', $early, $this->level($early, $certain, in_array($name, $exemptEarly, true)), $earlyRules),
             ];
         }
 
@@ -193,22 +193,22 @@ final readonly class TinhNgay
     }
 
     /**
-     * Xếp lần trễ vào mức cài trên web, trừ khi không trễ, được miễn hoặc chưa kết luận.
+     * Xếp lần trễ hoặc sớm vào mức cài trên web, trừ khi không có, được miễn hoặc chưa kết luận.
      *
-     * @return array{late_level: string|null, late_name?: string, late_color?: string}
+     * @return array<string, string|null> {kind}_level, và {kind}_name, {kind}_color nếu thuộc một mức
      */
-    private function late(int $minutes, ?string $level, ?array $rules): array
+    private function graded(string $kind, int $minutes, ?string $level, ?array $rules): array
     {
         if ($rules === null || ! in_array($level, ['ignored', 'light', 'heavy'], true)) {
-            return ['late_level' => $level];
+            return ["{$kind}_level" => $level];
         }
         foreach ($rules as $rule) {
             if ($minutes >= $rule['from'] && ($rule['to'] === null || $minutes <= $rule['to'])) {
-                return ['late_level' => $rule['count'] === 'none' ? 'ignored' : $rule['count'], 'late_name' => $rule['name'], 'late_color' => $rule['color']];
+                return ["{$kind}_level" => $rule['count'] === 'none' ? 'ignored' : $rule['count'], "{$kind}_name" => $rule['name'], "{$kind}_color" => $rule['color']];
             }
         }
 
-        return ['late_level' => 'ignored'];
+        return ["{$kind}_level" => 'ignored'];
     }
 
     /** null: không có gì; ignored: bỏ qua; light, heavy: được đếm; exempt: miễn; unknown: chưa rõ lịch hoặc thiếu lượt. */
