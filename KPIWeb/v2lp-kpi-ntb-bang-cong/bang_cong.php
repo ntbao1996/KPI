@@ -1,8 +1,10 @@
 <div class="view-bar"><p role="group" aria-label="Cách xem">
   <button type="button" :class="{ alt: mode !== 'day' }" :aria-pressed="mode === 'day'" :disabled="busy" @click="show('day')" data-icon="ds">Theo ngày</button>
   <button type="button" :class="{ alt: mode !== 'month' }" :aria-pressed="mode === 'month'" :disabled="busy" @click="show('month')" data-icon="lich">Theo tháng</button>
+  <button type="button" :class="{ alt: mode !== 'result' }" :aria-pressed="mode === 'result'" :disabled="busy" @click="show('result')" data-icon="chon">Kết quả tính công</button>
 </p>
-<button type="button" class="alt" :disabled="busy || !marks" @click="openMarks()" data-icon="ds" title="Ký hiệu dùng chung cho lịch làm việc và chấm công">Quy tắc ghi</button></div>
+<div class="views"><button type="button" :disabled="busy" @click="calculate()" data-icon="duyet" :title="`Tính công cả tháng ${my(monthInView())} từ lịch cố định, lịch tuần, lịch trực và lượt chấm`" x-text="`Tính công tháng ${my(monthInView())}`"></button>
+<button type="button" class="alt" :disabled="busy || !marks" @click="openMarks()" data-icon="ds" title="Ký hiệu dùng chung cho lịch làm việc và chấm công">Quy tắc ghi</button></div></div>
 <div x-show="mode === 'day'">
 <form class="row" @submit.prevent="load()">
   <label>Từ ngày<input type="date" x-model="f.from"></label>
@@ -130,4 +132,71 @@
   </div>
 </template>
 </div>
+<div x-show="mode === 'result'" x-cloak>
+<template x-if="result">
+  <div>
+    <p class="msg ok" x-show="result.closing" x-text="result.closing && `Tháng ${my(result.month)} đã chốt lần ${result.closing.version} lúc ${result.closing.at.slice(11)} ${dmy(result.closing.at)}, người chốt: ${result.closing.by}. Đây là số liệu đã chốt, không tính lại.`"></p>
+    <template x-if="result.sources"><div>
+      <dl class="sources">
+        <div><dt>Lịch cố định</dt><dd x-text="result.sources.periods.map((p) => `${p.name} (từ ${dmy(p.from)})`).join(', ') || 'Chưa có đợt lịch'"></dd></div>
+        <div><dt>Lịch làm việc</dt><dd x-text="`${result.sources.weeks} tuần đã chốt${result.sources.open_weeks.length ? `, ${result.sources.open_weeks.length} tuần chưa chốt` : ''}`"></dd></div>
+        <div><dt>Lịch trực</dt><dd x-text="`${result.sources.duties} ca`"></dd></div>
+        <div><dt>Lượt chấm</dt><dd x-text="`${result.sources.punches} lượt`"></dd></div>
+        <div><dt>Tính lúc</dt><dd x-text="`${result.at.slice(11)} ${dmy(result.at)}`"></dd></div>
+      </dl>
+      <p class="msg warn" x-show="!result.sources.punches">Tháng này chưa có lượt chấm nào, nên các buổi phải làm sẽ hiện là vắng hoặc chưa hết giờ. <a x-show="can('punches.view')" :href="pageUrl({ page: 'luot_cham' })">Mở dữ liệu chấm</a></p>
+      <p class="msg warn" x-show="result.sources.open_weeks.length"><span x-text="`Chưa chốt lịch tuần bắt đầu ${result.sources.open_weeks.map((d) => dmy(d).slice(0, 5)).join(', ')}, đang tạm tính theo lịch cố định.`"></span> <a x-show="can('schedules.view')" :href="pageUrl({ page: 'lich_lam_viec', tab: 'actual', date: result.sources.open_weeks[0] })">Mở lịch tuần</a></p>
+      <p class="msg warn" x-show="result.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${result.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('calendar.edit')" :href="pageUrl({ page: 'lich_truc', month: result.month })">Đánh dấu</a></p>
+    </div></template>
+    <p class="msg warn" x-show="result.open.length" x-text="`${openText(result)}, nên cột Vượt, Thiếu để dấu …`"></p>
+    <details class="msg warn" x-show="result.no_code.length">
+      <summary x-text="`${result.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>
+      <p x-text="result.no_code.join(', ')"></p>
+    </details>
+    <details class="msg warn" x-show="idle().length">
+      <summary x-text="`${idle().length} người không có lịch làm việc trong tháng, nên không có buổi nào để tính`"></summary>
+      <p x-text="idle().map((r) => r.name).join(', ')"></p>
+    </details>
+    <div class="panel nopick schedule weekly">
+      <div class="bar">
+        <input type="month" required :value="result.month" :disabled="busy" @change="$el.value && calculate($el.value)" aria-label="Tính công tháng">
+        <input type="search" x-model="find" maxlength="150" placeholder="Tìm mã, tên, chức danh" aria-label="Tìm mã, tên, chức danh">
+        <select x-model="department" aria-label="Khoa phòng"><option value="">Mọi khoa phòng</option><template x-for="d in departments" :key="d"><option :value="d" :selected="d === department" x-text="d"></option></template></select>
+        <span class="end">
+          <button type="button" class="alt" :disabled="busy || !found.length" @click="print()" data-icon="in" title="In kết quả của những người đang lọc, khổ A4 ngang">In</button>
+          <button type="button" class="alt" x-show="can('timesheets.export')" :disabled="busy || !found.length" @click="exportResult()" data-icon="xuat" :title="result.closing ? 'Xuất số liệu đã chốt của những người đang lọc' : 'Số liệu tạm tính, tháng chưa chốt'">Xuất Excel</button>
+        </span>
+      </div>
+      <div class="table wide"><table class="week monthly">
+        <thead><tr><th>Tên</th><template x-for="d in result.days" :key="d.date"><th :class="{ holiday: d.is_holiday || d.weekday === 7, monday: d.weekday === 1 }"><small x-text="DAYS[d.weekday]"></small><span x-text="+d.date.slice(8)"></span></th></template><template x-for="c in result.columns" :key="c.key"><th class="sum" x-text="c.name" :title="c.hint"></th></template></tr></thead>
+        <tbody>
+          <template x-for="r in cut(found, 'result')" :key="r.employee_id">
+            <tr>
+              <td><button type="button" class="link" :disabled="busy" @click="openPerson(r)" x-text="r.name" title="Xem từng ngày của người này"></button><small x-text="[r.code, r.group].filter(Boolean).join(', ')"></small></td>
+              <template x-for="d in result.days" :key="d.date"><td :class="{ monday: d.weekday === 1, free: d.weekday === 7 || d.is_holiday, fault: r.days[d.date]?.fault }"><template x-for="(line, i) in r.days[d.date]?.lines ?? []" :key="i"><div><template x-for="(p, j) in line" :key="j"><span :class="p.bad ? 'error tag' : colorOf(p.key) && ['tag', tint(colorOf(p.key))]" :style="paint(p.bad ? '' : colorOf(p.key))" x-text="p.text"></span></template></div></template></td></template>
+              <template x-for="c in result.columns" :key="c.key"><td class="sum" x-text="total(r, c.key)"></td></template>
+            </tr>
+          </template>
+          <tr x-show="!found.length"><td :colspan="result.days.length + result.columns.length + 1">Không có nhân viên phù hợp.</td></tr>
+        </tbody>
+      </table></div>
+<?php phan_trang('found', 'result') ?>
+    </div>
+    <p class="muted" x-text="`${result.legend} Ô có gạch đỏ ở dưới là ô có dấu *. Trên màn hình, cột tổng bằng 0 để trống.`"></p>
+  </div>
+</template>
+</div>
+<?php // Bản in: đủ mọi người đang lọc, không theo trang; chỉ có lúc bấm In.?>
+<template x-if="paper && result">
+  <section class="paper month result">
+    <h2 x-text="`Kết quả tính công tháng ${my(result.month)}`"></h2>
+    <p x-show="department" x-text="department"></p>
+    <p x-text="result.closing ? `Đã chốt lần ${result.closing.version} lúc ${result.closing.at.slice(11)} ${dmy(result.closing.at)}` : `Tạm tính lúc ${result.at.slice(11)} ${dmy(result.at)}, tháng chưa chốt`"></p>
+    <table>
+      <thead><tr><th>TT</th><th>Họ và tên</th><template x-for="d in result.days" :key="d.date"><th :class="{ holiday: d.is_holiday || d.weekday === 7 }"><div x-text="DAYS[d.weekday]"></div><div x-text="+d.date.slice(8)"></div></th></template><template x-for="c in result.columns" :key="c.key"><th class="sum" x-text="c.name"></th></template></tr></thead>
+      <tbody><template x-for="(r, i) in found" :key="r.employee_id"><tr><td x-text="i + 1"></td><td x-text="r.name"></td><template x-for="d in result.days" :key="d.date"><td x-text="paperCell(r.days[d.date])"></td></template><template x-for="c in result.columns" :key="c.key"><td x-text="total(r, c.key)"></td></template></tr></template></tbody>
+    </table>
+    <p class="key" x-text="result.legend"></p>
+  </section>
+</template>
 <?php require __DIR__.'/../app/quy_tac_ghi.php' ?>

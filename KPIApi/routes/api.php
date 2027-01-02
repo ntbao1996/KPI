@@ -11,6 +11,7 @@ use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
 use App\Http\Controllers\FileLichTrucController;
 use App\Http\Controllers\KetNoiApiController;
+use App\Http\Controllers\KetQuaCongController;
 use App\Http\Controllers\KhoaPhongController;
 use App\Http\Controllers\KhoaPhongNgoaiController;
 use App\Http\Controllers\KyHieuController;
@@ -54,6 +55,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
         Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
 
+        Route::get('/timesheets/result', [KetQuaCongController::class, 'show']);
         Route::get('/timesheets/marks', [KyHieuController::class, 'show']);
         Route::get('/timesheets/mine', CongCuaToiController::class);
         // Ai xử lý được cho ai nằm ở PhanHoiService.
@@ -81,6 +83,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     });
     $need('timesheets.export', function () {
         Route::get('/closings/{month}/export', [ChotThangController::class, 'export']);
+        Route::get('/timesheets/result/export', [KetQuaCongController::class, 'export']);
     });
     $need('timesheets.close', function () {
         Route::post('/closings/{month}', [ChotThangController::class, 'store']);

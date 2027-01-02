@@ -87,37 +87,56 @@ final readonly class XuatLichLamViecService
      */
     public function write(string $name, array $titles, Collection $people, array $schedule, array $days, bool $short): string
     {
+        $rows = $people->values()->map(fn ($e) => [
+            'name' => $e->name, 'group' => $e->workGroup?->name ?? '',
+            'cells' => array_map(function ($d) use ($schedule, $e, $short) {
+                $day = $schedule[$e->id][$d['date']] ?? null;
+
+                return $day ? implode("\n", array_filter(array_map(fn ($parts) => implode(' ', array_column($parts, 'text')), self::parts($day, $short)))) : '';
+            }, $days),
+            'tail' => [self::hours($schedule[$e->id])],
+        ])->all();
+
+        return $this->excel->write([['name' => $name, 'xml' => $this->sheet($titles, $days, $rows, $short, ['Giờ'])]]);
+    }
+
+    /**
+     * Trang Excel mỗi người một dòng, mỗi ngày một cột, in vừa khổ A4 ngang.
+     *
+     * @param  list<string>  $titles  tên bảng, rồi các dòng ghi chú bên dưới
+     * @param  list<array{date: string, weekday: int, is_holiday: bool}>  $days
+     * @param  list<array{name: string, group: string, cells: list<string>, tail: list<string|int|float>}>  $people
+     * @param  bool  $short  cả tháng: cột ngày hẹp, tên cột chỉ ghi ngày
+     * @param  list<string>  $tail  tên các cột tổng ở cuối
+     */
+    public function sheet(array $titles, array $days, array $people, bool $short, array $tail): string
+    {
         $rows = '';
         $line = 0;
-        $last = $this->excel->column(count($days) + 3);
+        $n = count($days);
+        $last = $this->excel->column($n + count($tail) + 2);
         $merges = '';
         foreach ($titles as $i => $title) {
-            $rows .= $this->row(++$line, [[$title, $i === 0 ? self::TITLE : self::CELL]], $i === 0 ? 30 : null);
+            $rows .= $this->row(++$line, [[$title, $i === 0 ? self::TITLE : self::CELL]], $i === 0 || mb_strlen($title) > 150 ? 30 : null);
             $merges .= "<mergeCell ref=\"A{$line}:{$last}{$line}\"/>";
         }
         $head = [['TT', self::HEADER], ['Họ và tên', self::HEADER], ['Chức danh', self::HEADER]];
         foreach ($days as $d) {
             $head[] = [self::WEEKDAYS[$d['weekday']]."\n".Carbon::parse($d['date'])->format($short ? 'd' : 'd/m'), $d['is_holiday'] || $d['weekday'] === 7 ? self::HOLIDAY : self::HEADER];
         }
-        $rows .= $this->row(++$line, [...$head, ['Giờ', self::HEADER]], 32);
+        $rows .= $this->row(++$line, [...$head, ...array_map(fn ($name) => [$name, self::HEADER], $tail)], 32);
         $header = $line;
-        foreach ($people->values() as $i => $e) {
-            $cells = [[$i + 1, self::CELL], [$e->name, self::NAME], [$e->workGroup?->name ?? '', self::NAME]];
-            foreach ($days as $d) {
-                $day = $schedule[$e->id][$d['date']] ?? null;
-                $cells[] = [$day ? implode("\n", array_filter(array_map(fn ($parts) => implode(' ', array_column($parts, 'text')), self::parts($day, $short)))) : '', self::CELL];
-            }
-            $rows .= $this->row(++$line, [...$cells, [self::hours($schedule[$e->id]), self::CELL]]);
+        foreach ($people as $i => $p) {
+            $rows .= $this->row(++$line, [[$i + 1, self::CELL], [$p['name'], self::NAME], [$p['group'], self::NAME], ...array_map(fn ($v) => [$v, self::CELL], [...$p['cells'], ...$p['tail']])]);
         }
-        $n = count($days);
         $cols = '<col min="1" max="1" width="5" customWidth="1"/><col min="2" max="2" width="25" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/>'
-            .'<col min="4" max="'.($n + 3).'" width="'.($short ? 6.5 : 15).'" customWidth="1"/><col min="'.($n + 4).'" max="'.($n + 4).'" width="8" customWidth="1"/>';
+            .'<col min="4" max="'.($n + 3).'" width="'.($short ? 6.5 : 15).'" customWidth="1"/><col min="'.($n + 4).'" max="'.($n + 3 + count($tail)).'" width="8" customWidth="1"/>';
         $below = $header + 1;
 
-        return $this->excel->write([['name' => $name, 'xml' => '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+        return '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
             ."<sheetViews><sheetView workbookViewId=\"0\"><pane xSplit=\"3\" ySplit=\"{$header}\" topLeftCell=\"D{$below}\" activePane=\"bottomRight\" state=\"frozen\"/></sheetView></sheetViews>"
             ."<cols>{$cols}</cols><sheetData>{$rows}</sheetData><mergeCells count=\"".count($titles)."\">{$merges}</mergeCells>"
-            .'<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>']]);
+            .'<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
     }
 
     /** @param list<array{string|int|float, int}> $cells giá trị và kiểu ô */

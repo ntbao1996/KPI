@@ -11,16 +11,66 @@ function view() {
   return page({
     ...markBox(),
     f: { from: param('from'), to: param('to'), q: param('q') }, only: param('only'), data: null, NOTES,
-    mode: param('mode') === 'month' ? 'month' : 'day', m: { month: param('month'), q: param('q') }, monthly: null, detail: null, check: null, note: '', reason: '', sure: false,
+    result: null, find: '', department: '', paper: false, DAYS: ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'],
+    mode: ['month', 'result'].includes(param('mode')) ? param('mode') : 'day', m: { month: param('month'), q: param('q') }, monthly: null, detail: null, check: null, note: '', reason: '', sure: false,
     async init() {
+      addEventListener('afterprint', () => { this.paper = false; });
       await this.run(() => this.loadMarks());
       this.show(this.mode);
     },
-    remarked() { return this.mode === 'month' ? this.fetchMonth() : this.fetchDays(); },
+    remarked() { return this.mode === 'result' ? this.fetchResult(this.result.month) : this.mode === 'month' ? this.fetchMonth() : this.fetchDays(); },
     show(mode) {
+      if (mode === 'result') return this.calculate();
       this.mode = mode;
       this.title = mode === 'month' ? 'Bảng công theo tháng' : '';
       return mode === 'month' ? this.loadMonth() : this.load();
+    },
+    /** Tháng đang xem ở tab hiện tại, là tháng mà nút Tính công sẽ tính. */
+    monthInView() {
+      const now = new Date().toLocaleDateString('sv').slice(0, 7);
+      return (this.mode === 'result' ? this.result?.month : this.mode === 'month' ? this.m.month : (this.f.from || '').slice(0, 7)) || this.m.month || now;
+    },
+    /** Tính công cả tháng rồi chuyển sang tab kết quả. */
+    calculate(month = this.monthInView()) {
+      return this.run(async () => {
+        await this.fetchResult(month);
+        this.pageNo.result = 1;
+        this.mode = 'result';
+        this.title = 'Kết quả tính công';
+        return this.result.closing ? undefined : `Đã tính công tháng ${this.my(month)} cho ${this.result.rows.length} người.`;
+      });
+    },
+    async fetchResult(month) {
+      const result = await api('GET', '/timesheets/result' + query({ month }));
+      result.rows.forEach((r) => { r.find = fold(`${r.code} ${r.name} ${r.group ?? ''}`); });
+      this.result = result;
+      this.m.month = month;
+      remember('bang_cong', { mode: 'result', month });
+    },
+    get departments() { return [...new Set(this.result.rows.map((r) => r.department).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi')); },
+    get found() {
+      const q = fold(this.find.trim());
+      return this.result.rows.filter((r) => r.find.includes(q) && (!this.department || r.department === this.department));
+    },
+    /** Người không có buổi nào phải làm trong tháng, thường là chưa nhập lịch. */
+    idle() { return this.result.rows.filter((r) => !Object.values(r.days).some((d) => d.lines[0].length)); },
+    colorOf(key) { return this.marks?.items.find((m) => m.key === key)?.color ?? ''; },
+    /** Chưa kết luận thì …, bằng 0 thì để trống cho dễ nhìn. */
+    total: (r, key) => (r.totals[key] === null ? '…' : r.totals[key] || ''),
+    paperCell: (d) => (d ? d.lines.filter((line) => line.length).map((line) => line.map((p) => p.text).join(' ')).join('\n') + (d.fault ? '*' : '') : ''),
+    print() {
+      this.paper = true;
+      this.$nextTick(() => window.print());
+    },
+    exportResult() {
+      const all = this.found.length === this.result.rows.length;
+      location.href = API_URL + '/timesheets/result/export' + query({ month: this.result.month, ...(all ? {} : { ids: this.found.map((r) => r.employee_id).join(',') }) });
+    },
+    /** Từ bảng kết quả xem lượt chấm từng ngày của một người. */
+    openPerson(r) {
+      this.f = { from: `${this.result.month}-01`, to: this.result.days.at(-1).date, q: r.code };
+      this.only = '';
+      return this.show('day');
     },
     loadMonth() { this.pageNo.month = 1; return this.run(() => this.fetchMonth()); },
     async fetchMonth() {

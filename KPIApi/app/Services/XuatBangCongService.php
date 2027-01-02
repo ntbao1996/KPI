@@ -25,15 +25,26 @@ final readonly class XuatBangCongService
     /** @return string đường dẫn file tạm */
     public function export(Carbon $first, ?ChotThang $closing, Collection $people): string
     {
-        $state = $closing
+        return $this->writer->write($this->sheets($first, $closing, $people));
+    }
+
+    public static function state(?ChotThang $closing): string
+    {
+        return $closing
             ? "Đã chốt lần {$closing->version} lúc {$closing->closed_at->format('H:i d/m/Y')}, người chốt: {$closing->closer->name}"
             : 'TẠM TÍNH, xuất lúc '.now()->format('H:i d/m/Y').'. Số liệu còn thay đổi cho đến khi chốt tháng.';
+    }
+
+    /** @return list<array> các trang cho GhiExcelService::write() */
+    public function sheets(Carbon $first, ?ChotThang $closing, Collection $people): array
+    {
+        $state = self::state($closing);
         $title = fn (string $name) => ["{$name} THÁNG {$first->format('m/Y')}", $state];
         $known = $people->whereNotNull('result');
         // Loại nghỉ thêm trong Quy tắc ghi: mỗi loại một cột ở cuối.
         $more = array_filter(KyHieuService::items(), fn ($i) => $i['custom']);
 
-        return $this->writer->write([
+        return [
             ['name' => 'Tổng hợp', 'titles' => $title('BẢNG TỔNG HỢP CÔNG'), 'rows' => $known->values()->map(fn ($p, $i) => [...$this->summary($i + 1, $p), ...array_map(fn ($key) => ($p['result']['leaves'][$key] ?? 0) / 2, array_keys($more))])->all(),
                 'columns' => ['STT' => 6, 'Mã' => 8, 'Họ và tên' => 28, 'Khoa/phòng' => 24, 'Chức danh' => 18, 'Mức chuẩn (giờ)' => 10, 'Tổng giờ' => 10, 'Vượt mức (giờ)' => 10, 'Thiếu (giờ)' => 10,
                     'Làm thêm ngoài lịch (giờ)' => 12, 'Làm thêm ngày lễ (giờ)' => 12, 'Ngày phép' => 9, 'Ngày chế độ' => 9, 'Ngày không lương' => 9,
@@ -44,7 +55,7 @@ final readonly class XuatBangCongService
                 'columns' => ['Họ và tên' => 28, 'Nội dung' => 90]],
             ['name' => 'Quy tắc ghi', 'titles' => ['QUY TẮC GHI', 'Thêm /2 là một buổi.'], 'rows' => array_values(array_map(fn ($i) => [$i['code'], $i['name'], $i['note']], KyHieuService::items())),
                 'columns' => ['Ký hiệu' => 10, 'Tên' => 28, 'Ghi chú' => 80]],
-        ]);
+        ];
     }
 
     private function summary(int $number, array $p): array

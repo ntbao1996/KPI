@@ -4,6 +4,15 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Bảng công: nút Tính công và tab Kết quả tính công**
+
+- Nút Tính công tính cả tháng đang xem rồi chuyển sang tab Kết quả tính công. Mỗi người một dòng, mỗi ngày một ô ký hiệu, cuối dòng là các cột tổng.
+- Dữ liệu dùng để tính: lịch cố định, lịch làm việc đã chốt tuần, lịch trực, đơn đã duyệt và lượt chấm. Đầu trang ghi rõ đã dùng bao nhiêu dữ liệu, còn thiếu gì.
+- Ký hiệu: X làm cả ngày, ? thiếu lượt chấm, V vắng chưa có đơn, … chưa hết giờ, * có trễ hoặc sớm bị tính lỗi; còn lại theo Quy tắc ghi. Web không tự điền buổi thiếu lượt.
+- Công thức không đổi, số liệu khớp với tab Theo tháng. Không lưu kết quả; muốn giữ số liệu thì chốt tháng. Tháng đã chốt thì hiện số liệu đã chốt.
+- Có In (A4 ngang) và Xuất Excel theo những người đang lọc. Excel cần quyền xuất bảng công.
+- API: `GET /timesheets/result`, `GET /timesheets/result/export`. Không đổi database.
+
 **Lịch làm việc: xem tháng, in, xuất Excel**
 
 - Tab Thực tế có hai nút Lịch tuần, Lịch tháng. Lịch tháng chỉ để xem: X là làm cả ngày, LĐ là trực lãnh đạo; bấm vào một ngày thì mở tuần đó để sửa.
