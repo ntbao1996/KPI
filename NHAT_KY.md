@@ -4,6 +4,23 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Menu có nhóm đóng mở**
+- Bốn menu cha Chấm công, Nhân sự, Danh mục, Hệ thống có icon và mũi tên, bấm để mở hoặc đóng; trình duyệt nhớ nhóm đang mở, nhóm của trang đang xem tự mở.
+- Menu thu nhỏ hoặc màn hình hẹp: chỉ hiện menu cha, bấm thì danh sách con bung ra bên cạnh. Số thông báo hiện ở menu cha khi nhóm đang đóng.
+
+**Mã hóa tham số trên địa chỉ trang**
+- Hàm dùng chung maHoa, giaiMa và pageUrl, có ở KPIWeb/app/ma_hoa.php và KPIWeb/js/ma_hoa.js, cùng thuật toán ChaCha20-Poly1305. Mọi link trang có dạng ?d=...; link cũ ?page=... vẫn mở được và tự đổi sang dạng mới. Chuỗi bị sửa thì báo link không hợp lệ.
+- Trang mới tạo link bằng pageUrl, không viết ?page=... trực tiếp. Tham số gọi API vẫn dùng query, không mã hóa.
+- Khóa nằm ở KPIWeb/app/khoa_url.php, web tự tạo ở lần chạy đầu, không đưa lên Git. Đổi máy hoặc xóa file này thì link đã lưu hết dùng được. Có thể đặt khóa qua biến môi trường CHAMCONG_URL_KEY.
+- Giới hạn: trình duyệt phải có khóa để tạo link, nên cách này chỉ che và chống sửa tay. Quyền xem dữ liệu vẫn do KPIApi kiểm tra.
+
+**Nhập lịch cố định từ Excel**
+- Trang Lịch làm việc, tab Cố định có nút File mẫu và Nhập Excel. File mẫu có sẵn nhân viên đang làm và lịch của đợt đang chọn.
+- Chỉ cần đúng tên cột: Mã chấm công, Mã nhân viên hoặc Họ và tên, và các buổi như T2 sáng, CN chiều, T6 không mổ sáng. Thứ tự cột, dòng tiêu đề, cột thừa tùy ý; đọc được tên cột hai tầng, một cột cho cả ngày, cột giờ vào và giờ ra riêng.
+- Có bước xem lại trước khi lưu. Ô để trống là không làm; cột và người không có trong file giữ nguyên. Dòng trống hết mọi buổi thì không tự đánh dấu lưu.
+- Cần quyền schedules.edit. Code: DocLichCoDinh, NhapLichCoDinhService, NhapLichCoDinhController.
+- Cả ba phần không đổi cấu trúc MySQL. Kiểm tra: 243 test đạt, gồm 5 test mới, thử trên trình duyệt ở máy tính và khổ điện thoại.
+
 **Quy tắc ghi: thêm các ký hiệu buổi làm**
 - Bảng có thêm bốn dòng đầu: Cả ngày, S (chỉ làm sáng), Chiều (chỉ làm chiều), Nghỉ. Đổi được chữ, tên, ghi chú và màu, được để không màu; không xóa được.
 - Lịch tuần, hộp chọn ngày và chú thích lấy chữ từ bảng này. Lịch sử sửa đã lưu giữ nguyên chữ cũ.

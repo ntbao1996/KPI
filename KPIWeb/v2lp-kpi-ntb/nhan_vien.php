@@ -14,8 +14,8 @@
         <select x-model="f.dept" aria-label="Khoa phòng"><option value="">Mọi khoa phòng</option><template x-for="[name, count] in departments" :key="name"><option :value="name" :selected="name === f.dept" x-text="`${name} (${count})`"></option></template></select>
         <select x-model="f.show" aria-label="Tình trạng"><template x-for="[key, label] in Object.entries(data.filters)" :key="key"><option :value="key" :selected="key === f.show" x-text="label"></option></template></select>
         <span class="muted" x-text="rows.length === data.employees.length ? `${rows.length} người` : `${rows.length}/${data.employees.length} người`"></span>
-        <span class="end"><button type="button" x-show="can('employees.edit')" :disabled="busy" @click="location.href = '?page=sua_nhan_vien'" data-icon="them" title="Thêm nhân viên">Thêm</button>
-        <button type="button" class="alt" x-show="can('employees.edit')" :disabled="busy || chosen.length !== 1" @click="location.href = `?page=sua_nhan_vien&id=${chosen[0]}`" data-icon="sua" title="Sửa nhân viên đang chọn">Sửa</button>
+        <span class="end"><button type="button" x-show="can('employees.edit')" :disabled="busy" @click="location.href = pageUrl({ page: 'sua_nhan_vien' })" data-icon="them" title="Thêm nhân viên">Thêm</button>
+        <button type="button" class="alt" x-show="can('employees.edit')" :disabled="busy || chosen.length !== 1" @click="location.href = pageUrl({ page: 'sua_nhan_vien', id: chosen[0] })" data-icon="sua" title="Sửa nhân viên đang chọn">Sửa</button>
         <button type="button" class="alt" x-show="can('employees.delete')" :disabled="busy || !chosen.length" @click="deleteChosen()" x-text="chosen.length ? `Xóa (${chosen.length})` : 'Xóa'" data-icon="xoa" title="Xóa các nhân viên đang chọn"></button></span>
       </div>
       <div class="table"><table>
@@ -24,12 +24,12 @@
           <template x-for="e in cut(rows, 'list')" :key="e.id">
             <tr>
               <td><input type="checkbox" :value="e.id" x-model.number="chosen" :aria-label="`Chọn ${e.name}`"></td>
-              <td><a class="name" :href="can('employees.edit') ? `?page=sua_nhan_vien&id=${e.id}` : null" x-text="e.name || '(không tên)'"></a> <span :class="e.left ? 'tag error' : 'tag warn'" x-show="e.left_on" x-text="e.left ? 'Nghỉ việc' : `Làm đến ${dmy(e.left_on)}`" :title="`Ngày làm cuối cùng: ${dmy(e.left_on)}`"></span><div class="muted" x-text="[e.staff_code, e.job_title, e.email].filter(Boolean).join(', ')"></div></td>
+              <td><a class="name" :href="can('employees.edit') ? pageUrl({ page: 'sua_nhan_vien', id: e.id }) : null" x-text="e.name || '(không tên)'"></a> <span :class="e.left ? 'tag error' : 'tag warn'" x-show="e.left_on" x-text="e.left ? 'Nghỉ việc' : `Làm đến ${dmy(e.left_on)}`" :title="`Ngày làm cuối cùng: ${dmy(e.left_on)}`"></span><div class="muted" x-text="[e.staff_code, e.job_title, e.email].filter(Boolean).join(', ')"></div></td>
               <td><span :class="{ 'tag warn': !e.code }" x-text="e.code ?? 'chưa có'"></span></td>
               <td x-text="e.department"></td><td x-text="e.group"></td>
               <td><span :class="{ 'tag warn': !e.has_schedule }" x-text="e.has_schedule ? 'đã xếp' : 'chưa có'"></span></td>
               <td x-text="e.daily_punches"></td><td x-text="e.evaluator"></td>
-              <td><a x-show="can('employees.edit')" :href="`?page=sua_nhan_vien&id=${e.id}`" data-icon="sua">Sửa</a></td>
+              <td><a x-show="can('employees.edit')" :href="pageUrl({ page: 'sua_nhan_vien', id: e.id })" data-icon="sua">Sửa</a></td>
             </tr>
           </template>
           <tr x-show="!rows.length"><td></td><td colspan="8" x-text="data.employees.length ? 'Không có nhân viên phù hợp.' : 'Chưa có nhân viên. Thêm từng người, hoặc nạp từ API hay file.'"></td></tr>

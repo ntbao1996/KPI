@@ -2,6 +2,11 @@
 
 // Icon của menu, khung 24x24, vẽ bằng nét. Trang mới trên menu thì thêm một dòng ở đây.
 return [
+    'nhom_cham_cong' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
+    'nhom_nhan_su' => 'M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.5 20c0-3 2.3-5 5.5-5s5.5 2 5.5 5M5 12a2 2 0 1 0 0-4M19 12a2 2 0 1 1 0-4M2 17c.3-1.5 1.200-2.500 3-3M22 17c-.3-1.500-1.200-2.500-3-3',
+    'nhom_danh_muc' => 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    'nhom_he_thong' => 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4M4 12h16',
+    'mui_ten' => 'M9 6l6 6-6 6',
     'bang_cong' => 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
     'tre_som' => 'M12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9v4l-3 2M5 3L2 6M19 3l3 3',
     'thong_bao' => 'M6 17v-6a6 6 0 0 1 12 0v6l2 2H4zM10 21h4M12 3v2',

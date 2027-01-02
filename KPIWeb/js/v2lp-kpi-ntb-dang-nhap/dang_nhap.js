@@ -2,7 +2,7 @@
 function view() {
   const apiHost = new URL(API_URL).hostname;
   // Chỉ quay lại trang trong web này.
-  const back = () => { location.href = '?' + (param('next') || 'page=bang_cong'); };
+  const back = () => { location.href = param('next') ? '?' + param('next') : pageUrl({ page: 'bang_cong' }); };
   return page({
     mode: '', f: { username: '', password: '' }, p: { current_password: '', password: '', password_confirmation: '' },
     async init() {

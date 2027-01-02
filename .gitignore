@@ -14,3 +14,5 @@ appsettings.Local.json
 # Tài liệu và dữ liệu có tên nhân viên, chỉ giữ trên máy
 /Dữ liệu phân tích/
 /Nguồn tài liệu/
+# Khóa mã hóa địa chỉ trang, mỗi máy một khóa
+KPIWeb/app/khoa_url.php

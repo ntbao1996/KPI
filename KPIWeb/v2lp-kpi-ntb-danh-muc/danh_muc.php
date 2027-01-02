@@ -39,7 +39,7 @@ $need = $page === 'khoa_phong' ? 'departments' : 'units';
             <td><input type="checkbox" :value="r.id" x-model.number="chosen" :aria-label="`Chọn ${r.name}`"></td>
             <td><strong x-text="r.name"></strong></td>
             <td><span :class="{ muted: !r.punches_per_day }" x-text="r.punches_per_day ? `${r.punches_per_day} lượt` : 'không đặt'"></span></td>
-            <td><?php if ($page === 'khoa_phong') { ?><a x-show="r.employees_count" :href="can('employees.view') && `?page=nhan_vien&dept=${encodeURIComponent(r.name)}`" x-text="`${r.employees_count} người`"></a><span class="muted" x-show="!r.employees_count">0</span><?php } else { ?><span :class="{ muted: !r.employees_count }" x-text="r.employees_count"></span><?php } ?></td>
+            <td><?php if ($page === 'khoa_phong') { ?><a x-show="r.employees_count" :href="can('employees.view') && pageUrl({ page: 'nhan_vien', dept: r.name })" x-text="`${r.employees_count} người`"></a><span class="muted" x-show="!r.employees_count">0</span><?php } else { ?><span :class="{ muted: !r.employees_count }" x-text="r.employees_count"></span><?php } ?></td>
             <?php if ($page === 'khoa_phong') { ?><td><span :class="{ muted: !r.head_name }" x-text="r.head_name ?? 'chưa chọn'"></span></td><?php } ?>
 
             <td><button type="button" class="link" x-show="can('<?= $need ?>.edit')" :disabled="busy" @click="edit(r)" data-icon="sua">Sửa</button></td>

@@ -18,7 +18,7 @@
       <template x-for="[label, value, bad] in facts()" :key="label"><p class="fact"><span class="muted" x-text="label"></span><span :class="{ error: bad }" x-text="value"></span></p></template>
       <p class="acts">
         <template x-for="x in data.rows.filter((x) => x.date === day && !x.decision && !x.reason)" :key="x.session + x.kind"><button type="button" class="alt" :disabled="busy" @click="openBox(x, 'reply')" data-icon="gui" x-text="`Phản hồi ${x.kind === 'late' ? 'trễ' : 'sớm'} ${x.session === 'am' ? 'sáng' : 'chiều'}`"></button></template>
-        <a x-show="incomplete" :href="`?page=don_tu&month=${me.month}`" data-icon="ds" title="Gửi đơn bổ sung giờ hoặc đơn nghỉ">Gửi đơn</a>
+        <a x-show="incomplete" :href="pageUrl({ page: 'don_tu', month: me.month })" data-icon="ds" title="Gửi đơn bổ sung giờ hoặc đơn nghỉ">Gửi đơn</a>
       </p>
     </section>
   </div>

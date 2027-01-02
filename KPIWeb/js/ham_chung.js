@@ -6,6 +6,16 @@ try {
   document.documentElement.classList.toggle('mini', localStorage.getItem(MENU_KEY) === '1');
 } catch {} // trình duyệt chặn lưu thì menu mở rộng
 
+const GROUP_KEY = 'menu_mo';
+/** Các menu cha đang mở, trình duyệt nhớ; nhóm của trang đang xem luôn mở lúc tải trang. */
+function keptGroups() {
+  let kept = [];
+  try {
+    kept = JSON.parse(localStorage.getItem(GROUP_KEY)) ?? [];
+  } catch {}
+  return Array.isArray(kept) ? kept : [];
+}
+
 /** Gọi API. Lỗi được ném ra dạng { errors: [câu báo lỗi] }. */
 async function api(method, path, body) {
   const form = body instanceof FormData;
@@ -28,7 +38,7 @@ async function api(method, path, body) {
   // Hết phiên hoặc còn mật khẩu tạm: sang trang đăng nhập, làm xong thì quay lại đây.
   if ((response.status === 401 || data.must_change_password) && param('page') !== 'dang_nhap' && !response.ok) {
     keepAccount(null);
-    location.replace(query({ page: 'dang_nhap', next: location.search.slice(1) }));
+    location.replace(pageUrl({ page: 'dang_nhap', next: location.search.slice(1) }));
     return new Promise(() => {});
   }
   if (response.status === 404) throw { errors: ['Không tìm thấy dữ liệu này.'] };
@@ -92,7 +102,15 @@ function page(own) {
   });
 }
 
-const param = (name) => new URLSearchParams(location.search).get(name) ?? '';
+/** Tham số của trang đang mở, giải mã từ ?d=... */
+function param(name) {
+  const code = new URLSearchParams(location.search).get('d');
+  if (param.code !== code) Object.assign(param, { code, values: new URLSearchParams((code && giaiMa(code)) ?? '') });
+  return param.values?.get(name) ?? '';
+}
+/** Địa chỉ một trang với tham số đã mã hóa, ví dụ pageUrl({ page: 'sua_nhan_vien', id: 5 }). */
+const pageUrl = (values) => '?d=' + maHoa(new URLSearchParams(values).toString());
+/** Tham số gọi API, không mã hóa. */
 const query = (values) => '?' + new URLSearchParams(values);
 
 /** Người đăng nhập ở lần tải trang trước trong tab này, chỉ để vẽ menu ngay. Quyền thật do API kiểm tra. */
@@ -124,7 +142,12 @@ function allowed(user, need) {
 function session() {
   return {
     account: keptAccount(), notices: 0, tip: '', mini: document.documentElement.classList.contains('mini'),
+    // Menu thu nhỏ hoặc màn hình hẹp thì danh sách con bung ra cạnh menu cha, mỗi lúc một nhóm.
+    groups: [], fly: '', flyAt: {}, narrow: matchMedia('(max-width: 900px)').matches,
     async init() {
+      const here = document.querySelector('nav').dataset.group;
+      this.groups = [...new Set([...keptGroups(), ...(here ? [here] : [])])];
+      matchMedia('(max-width: 900px)').addEventListener('change', (e) => { this.narrow = e.matches; this.closeFly(); });
       this.account = await whoami;
       addEventListener('notices', () => this.countNotices());
       this.countNotices();
@@ -138,8 +161,27 @@ function session() {
       } catch {}
     },
     can(need) { return allowed(this.account, need); },
+    get floating() { return this.mini || this.narrow; },
+    groupOpen(key) { return this.floating ? this.fly === key : this.groups.includes(key); },
+    closeFly() { Object.assign(this, { fly: '', flyAt: { top: '', left: '' } }); },
+    toggleGroup(key, button) {
+      this.tip = '';
+      if (!this.floating) {
+        this.groups = this.groups.includes(key) ? this.groups.filter((g) => g !== key) : [...this.groups, key];
+        try {
+          localStorage.setItem(GROUP_KEY, JSON.stringify(this.groups));
+        } catch {}
+        return;
+      }
+      if (this.fly === key) return this.closeFly();
+      const { top, bottom, left, right } = button.getBoundingClientRect();
+      const count = document.getElementById(button.getAttribute('aria-controls')).children.length;
+      this.fly = key;
+      this.flyAt = this.narrow ? { top: `${bottom + 6}px`, left: `${Math.max(8, Math.min(left, innerWidth - 220))}px` } : { top: `${Math.max(8, Math.min(top, innerHeight - count * 40 - 24))}px`, left: `${right + 12}px` };
+    },
     toggleMenu() {
       this.mini = !this.mini;
+      this.closeFly();
       this.tip = '';
       document.documentElement.classList.toggle('mini', this.mini);
       try {
@@ -149,7 +191,7 @@ function session() {
     /** Menu thu nhỏ: hiện tên chức năng cạnh icon đang trỏ vào. */
     showTip(event) {
       const item = this.mini && matchMedia('(min-width: 901px)').matches ? event.target.closest('a, button') : null;
-      if (!item) return;
+      if (!item || this.fly || item.closest('.items')) return;
       const { top, height, right } = item.getBoundingClientRect();
       Object.assign(this.$refs.tip.style, { top: `${top + height / 2}px`, left: `${right + 10}px` });
       this.tip = item.querySelector('.name').textContent;
@@ -161,7 +203,7 @@ function session() {
         return alert(`Chưa đăng xuất được. ${e.errors?.[0] ?? ''}`);
       }
       keepAccount(null);
-      location.href = '?page=dang_nhap';
+      location.href = pageUrl({ page: 'dang_nhap' });
     },
   };
 }
@@ -239,7 +281,7 @@ const faultBox = () => ({
 /** Giữ bộ lọc trên thanh địa chỉ để tải lại hoặc bấm Quay lại không mất. */
 function remember(name, values) {
   const kept = Object.entries(values).filter(([, v]) => v !== '' && v != null);
-  history.replaceState(null, '', query({ page: name, ...Object.fromEntries(kept) }));
+  history.replaceState(null, '', pageUrl({ page: name, ...Object.fromEntries(kept) }));
 }
 
 /** "2026-12-25 07:01:02" hoặc "2026-12-25" sang 25/12/2026. */

@@ -5,7 +5,7 @@ function view() {
     ...markBox(),
     tab: param('tab') || (param('period') ? 'fixed' : 'actual'), WEEKDAYS,
     data: null, periodId: param('period'), form: { name: '', starts_on: '', copy_from: '' },
-    week: null, date: param('date'), q: '', department: '', pick: { s: { am: empty(), pm: empty() } },
+    week: null, date: param('date'), q: '', department: '', pick: { s: { am: empty(), pm: empty() } }, file: null,
     init() { this.run(async () => { await this.loadMarks(); await this.open(); }); },
     remarked() { return this.open(); },
     open() { return this.tab === 'fixed' ? this.load() : this.loadWeek(); },
@@ -113,6 +113,58 @@ function view() {
       this.periodId = this.data.period_id ?? '';
       this.form = { name: '', starts_on: '', copy_from: this.periodId };
       remember('lich_lam_viec', { tab: 'fixed', period: this.periodId });
+    },
+    template() { location.href = `${API_URL}/schedules/${this.data.period_id}/template`; },
+    /** 1-normal-am thành "T2 sáng", 5-no_surgery-pm thành "T6 không mổ chiều". */
+    slotName(key) {
+      const [weekday, kind, session] = key.split('-');
+      return `${WEEKDAYS[weekday]}${kind === 'no_surgery' ? ' không mổ' : ''} ${session === 'am' ? 'sáng' : 'chiều'}`;
+    },
+    openImport() {
+      this.errors = [];
+      this.file = { rows: null, columns: [], only: true };
+      this.$nextTick(() => this.$refs.import.showModal());
+    },
+    /** Gửi file lên đọc thử, chưa lưu. */
+    readFile(input) {
+      const [picked] = input.files;
+      if (!picked) return;
+      return this.run(async () => {
+        this.file.rows = null;
+        const form = new FormData();
+        form.append('file', picked);
+        try {
+          const { columns, rows } = await api('POST', '/schedules/import/preview', form);
+          rows.forEach((r) => { r.employee_id ??= ''; r.on = this.savable(r) && !this.clears(r); });
+          Object.assign(this.file, { columns, rows });
+        } finally {
+          input.value = '';
+        }
+      });
+    },
+    personOf(r) { return this.data.employees.find((e) => e.id == r.employee_id); },
+    /** Các buổi trong file khác với lịch đang có. */
+    changes(r) {
+      const now = this.personOf(r)?.slots;
+      return now ? Object.entries(r.slots).map(([key, after]) => ({ key, before: now[key] ?? '', after })).filter((c) => c.before !== c.after).sort((x, y) => x.key.localeCompare(y.key)) : [];
+    },
+    savable(r) { return Boolean(r.employee_id) && !r.errors.length && this.changes(r).length > 0; },
+    clears: (r) => Object.values(r.slots).every((s) => !s),
+    chosen() { return this.file.rows?.filter((r) => r.on && this.savable(r)) ?? []; },
+    problems() { return this.file.rows.filter((r) => r.errors.length || (r.note && !r.employee_id)); },
+    summary() {
+      const { rows } = this.file;
+      const [bad, same] = [this.problems().length, rows.filter((r) => r.employee_id && !r.errors.length && !this.changes(r).length).length];
+      return `Đọc được ${rows.length} dòng: ${rows.filter((r) => this.savable(r)).length} người có thay đổi, ${same} người giống lịch đang có${bad ? `, ${bad} dòng cần xem lại` : ''}.`;
+    },
+    saveImport() {
+      return this.run(async () => {
+        const rows = this.chosen().map((r) => ({ employee_id: +r.employee_id, slots: r.slots }));
+        const { message } = await api('POST', `/schedules/${this.data.period_id}/import`, { rows });
+        this.$refs.import.close();
+        await this.load();
+        return message;
+      });
     },
     get period() { return this.data.periods.find((p) => p.id === this.data.period_id); },
     add() {

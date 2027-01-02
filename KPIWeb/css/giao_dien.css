@@ -10,7 +10,7 @@ a { color: var(--blue); text-underline-offset: 2px; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* Menu */
-nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; background: var(--navy); color: #fff; }
+nav { position: sticky; top: 0; z-index: 4; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 20px 12px; background: var(--navy); color: #fff; }
 nav .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 nav strong { padding: 0 12px; font-size: 18px; }
 nav svg { flex: none; display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -18,13 +18,22 @@ nav .brand button { width: 36px; padding: 0; display: grid; place-items: center;
 nav .brand button:hover { background: rgb(255 255 255 / .12); }
 nav .brand .out { display: none; }
 nav .brand .name, .mini nav .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-nav .group { padding: 16px 12px 4px; font-size: 12px; color: #a9c3d6; }
+nav .group { position: relative; flex: none; display: flex; align-items: center; gap: 10px; width: 100%; height: auto; margin-top: 4px; padding: 8px 12px; background: transparent; border: 0; color: #fff; font-size: 15px; text-align: left; }
+nav .group:hover { background: rgb(255 255 255 / .08); }
+nav .group .name { flex: 1; }
+nav .group .arrow { transition: transform .15s; } nav .group .arrow svg { width: 16px; height: 16px; }
+nav .group[aria-expanded="true"] .arrow { transform: rotate(90deg); }
+nav .group.here[aria-expanded="false"] { background: rgb(255 255 255 / .14); }
+nav .items { flex: none; display: grid; gap: 2px; margin-left: 12px; padding-left: 8px; border-left: 1px solid rgb(255 255 255 / .2); }
+nav .items a { padding: 6px 10px; font-size: 14.5px; } nav .items svg { width: 18px; height: 18px; }
+nav .items.fly { position: fixed; z-index: 9; min-width: 200px; margin: 0; padding: 8px; background: var(--navy); border: 1px solid rgb(255 255 255 / .25); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+@media (prefers-reduced-motion: reduce) { nav .group .arrow { transition: none; } }
 nav a { position: relative; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 6px; color: #dfeaf2; text-decoration: none; }
 nav a:hover { background: rgb(255 255 255 / .08); }
 nav a[aria-current] { background: #fff; color: var(--navy); font-weight: 600; }
 nav :focus-visible { outline-color: #fff; }
 nav .badge { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 99px; background: #c0362c; color: #fff; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
-.mini nav .badge { position: absolute; top: 2px; right: 2px; }
+.mini nav .group .badge { position: absolute; top: 2px; right: 2px; }
 nav .account { display: grid; gap: 2px; margin-top: auto; padding-top: 16px; border-top: 1px solid rgb(255 255 255 / .18); }
 nav .account .who { padding: 0 12px 4px; font-weight: 600; }
 nav .account button { position: relative; display: flex; align-items: center; gap: 8px; justify-self: start; margin: 4px 12px 0; background: transparent; border-color: rgb(255 255 255 / .45); color: #fff; }
@@ -39,8 +48,9 @@ nav .account button:hover { background: rgb(255 255 255 / .12); }
   .mini nav .brand { justify-content: center; }
   .mini nav strong, .mini nav .who, .mini nav .brand .in { display: none; }
   .mini nav .brand .out { display: block; }
-  .mini nav a { justify-content: center; padding: 10px 0; }
-  .mini nav .group { margin: 8px 6px; padding: 0; border-top: 1px solid rgb(255 255 255 / .18); }
+  .mini nav .account a, .mini nav .group { justify-content: center; padding: 10px 0; }
+  .mini nav .group .arrow { display: none; }
+  .mini nav .items .name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   .mini nav .account button { justify-self: stretch; justify-content: center; margin: 4px 0 0; padding: 0; }
 }
 
@@ -160,8 +170,9 @@ body.guest form.row :is(input, button) { width: 100%; height: 42px; }
 
 @media (max-width: 900px) {
   body { display: block; }
-  nav { position: static; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; white-space: nowrap; }
-  nav strong { padding: 0 8px 0 0; } nav .group, nav .account .who, nav svg, nav .brand button { display: none; }
+  nav { position: relative; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: 8px 12px; white-space: nowrap; }
+  nav strong { padding: 0 8px 0 0; } nav .account .who, nav .account svg, nav .brand button { display: none; }
+  nav .group { width: auto; margin: 0; padding: 7px 10px; gap: 6px; } nav .group .name { flex: none; } .mini nav .group .badge { position: static; }
   nav .brand { margin: 0; }
   .mini nav .name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   nav .account { display: flex; align-items: center; margin-left: auto; padding: 0; border: 0; }

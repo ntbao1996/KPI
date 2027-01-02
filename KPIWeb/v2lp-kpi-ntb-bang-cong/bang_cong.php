@@ -14,8 +14,8 @@
 <template x-if="data">
   <div>
     <p class="msg warn" x-show="!data.has_schedule">Ngày bắt đầu chưa có đợt lịch nào áp dụng, nên chưa tính được công.</p>
-    <p class="msg warn" x-show="data.open_weeks.length"><span x-text="`Chưa chốt lịch tuần bắt đầu ${data.open_weeks.map(dmy).join(', ')}. Đang tạm tính theo lịch cố định.`"></span> <a x-show="can('schedules.view')" :href="`?page=lich_lam_viec&tab=actual&date=${data.open_weeks[0]}`">Mở lịch tuần</a></p>
-    <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('calendar.edit')" :href="`?page=lich_truc&month=${(data.unmarked_fridays[0] ?? '').slice(0, 7)}`">Đánh dấu</a></p>
+    <p class="msg warn" x-show="data.open_weeks.length"><span x-text="`Chưa chốt lịch tuần bắt đầu ${data.open_weeks.map(dmy).join(', ')}. Đang tạm tính theo lịch cố định.`"></span> <a x-show="can('schedules.view')" :href="pageUrl({ page: 'lich_lam_viec', tab: 'actual', date: data.open_weeks[0] })">Mở lịch tuần</a></p>
+    <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('calendar.edit')" :href="pageUrl({ page: 'lich_truc', month: (data.unmarked_fridays[0] ?? '').slice(0, 7) })">Đánh dấu</a></p>
     <p class="msg ok" x-show="data.closed_months.length" x-text="`Tháng ${data.closed_months.map(my).join(', ')} đã chốt, nên hiện số liệu tại lúc chốt.`"></p>
     <details class="msg warn" x-show="data.no_code.length">
       <summary x-text="`${data.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>
@@ -85,7 +85,7 @@
       </section>
     </template>
     <p class="msg warn" x-show="!monthly.closing">Số liệu còn thay đổi cho đến khi chốt tháng. Chỉ tính đơn đã duyệt đủ cấp; buổi nghỉ chưa có đơn được duyệt vẫn hiện là vắng.</p>
-    <p class="msg warn" x-show="monthly.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${monthly.unmarked_fridays.map(dmy).join(', ')}.`"></span> <a x-show="can('calendar.edit')" :href="`?page=lich_truc&month=${monthly.month}`">Đánh dấu</a></p>
+    <p class="msg warn" x-show="monthly.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${monthly.unmarked_fridays.map(dmy).join(', ')}.`"></span> <a x-show="can('calendar.edit')" :href="pageUrl({ page: 'lich_truc', month: monthly.month })">Đánh dấu</a></p>
     <details class="msg warn" x-show="monthly.no_code.length">
       <summary x-text="`${monthly.no_code.length} người chưa có mã chấm công nên chưa tính được`"></summary>
       <p x-text="monthly.no_code.join(', ')"></p>
@@ -123,7 +123,7 @@
           <ul><template x-for="x in detail.result.faults" :key="`${x.date}-${x.session}-${x.kind}`"><li x-text="`${weekday(x.date)} ${dmy(x.date)}: ${faultText(x)}`"></li></template></ul>
           <h2>Giờ công từng ngày</h2>
           <p><template x-for="d in detail.days" :key="d.date"><span x-text="`${d.date.slice(8)}: ${h(d.work_minutes)}${d.overtime_minutes ? ` (+${d.overtime_minutes} phút làm thêm)` : ''}; `"></span></template></p>
-          <p><a :href="`?page=bang_cong&from=${detail.month}-01&to=${detail.days.at(-1)?.date ?? detail.month + '-01'}&q=${encodeURIComponent(detail.employee.code)}`">Xem lượt chấm từng ngày</a></p>
+          <p><a :href="pageUrl({ page: 'bang_cong', from: `${detail.month}-01`, to: detail.days.at(-1)?.date ?? detail.month + '-01', q: detail.employee.code })">Xem lượt chấm từng ngày</a></p>
         </div>
       </template>
     </section>

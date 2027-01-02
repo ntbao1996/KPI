@@ -23,6 +23,7 @@ use App\Http\Controllers\MayChamCongController;
 use App\Http\Controllers\MocTreController;
 use App\Http\Controllers\NgoaiLeController;
 use App\Http\Controllers\NhanVienController;
+use App\Http\Controllers\NhapLichCoDinhController;
 use App\Http\Controllers\PhanHoiController;
 use App\Http\Controllers\TaiKhoanController;
 use App\Http\Middleware\BatBuocAjax;
@@ -174,6 +175,12 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::post('/units/delete', [DonViController::class, 'destroyMany']);
     });
 
+    // Đứng trước /schedules/{period}/{employee} để không bị hiểu thành mã nhân viên.
+    $need('schedules.edit', function () {
+        Route::get('/schedules/{period}/template', [NhapLichCoDinhController::class, 'template']);
+        Route::post('/schedules/import/preview', [NhapLichCoDinhController::class, 'preview']);
+        Route::post('/schedules/{period}/import', [NhapLichCoDinhController::class, 'import']);
+    });
     $need('schedules.view', function () {
         Route::get('/schedules', [LichLamViecController::class, 'index']);
         Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);

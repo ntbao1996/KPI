@@ -12,7 +12,7 @@
 <template x-if="data">
   <div>
     <p class="msg warn" x-show="!data.has_schedule">Ngày bắt đầu chưa có đợt lịch nào áp dụng, nên chưa tính được.</p>
-    <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('calendar.edit')" :href="`?page=lich_truc&month=${(data.unmarked_fridays[0] ?? '').slice(0, 7)}`">Đánh dấu</a></p>
+    <p class="msg warn" x-show="data.unmarked_fridays.length"><span x-text="`Thứ Sáu chưa đánh dấu mổ hay không mổ: ${data.unmarked_fridays.map(dmy).join(', ')}. Chưa kết luận trễ, sớm các ngày này.`"></span> <a x-show="can('calendar.edit')" :href="pageUrl({ page: 'lich_truc', month: (data.unmarked_fridays[0] ?? '').slice(0, 7) })">Đánh dấu</a></p>
     <p class="msg warn" x-show="unknown() && !['all', 'Chưa kết luận'].includes(level)"><span x-text="`Còn ${unknown()} lần chưa kết luận, thường vì buổi đó thiếu lượt chấm. Chưa tính vào bảng dưới.`"></span> <button type="button" class="link" @click="level = 'Chưa kết luận'; shown()" data-icon="xem">Xem các lần này</button></p>
     <p role="group" aria-label="Cách xem">
       <button type="button" :class="{ alt: mode !== 'people' }" :aria-pressed="mode === 'people'" @click="show('people')" data-icon="nguoi">Theo người</button>
@@ -45,7 +45,7 @@
             <td class="wrap"><span x-show="x.reason" x-text="x.reason"></span><div class="muted" x-show="x.reason && !x.decision">Chờ xử lý</div><template x-if="x.decision"><div class="muted" x-text="`${x.decision === 'waived' ? 'Không ghi nhận' : 'Vẫn ghi nhận'}: ${x.note}. ${signed(x.decided_by, x.decided_at)}`"></div></template></td>
             <td><button type="button" class="alt" x-show="x.decidable && !x.decision && counted(x)" :disabled="busy" @click="openBox(x, 'decide')" data-icon="duyet" x-text="x.reason ? 'Xử lý' : 'Không ghi nhận'" title="Không tính lỗi lần này, phải ghi lý do"></button>
               <button type="button" class="alt" x-show="x.decidable && x.decision" :disabled="busy" @click="undo(x)" data-icon="lui" title="Hủy kết quả xử lý">Hủy</button>
-              <a x-show="can('punches.view')" :href="`?page=luot_cham&from=${x.date}&to=${x.date}&q=${encodeURIComponent(x.code)}`" title="Mở lượt chấm ngày này, chấm bù hoặc chỉnh giờ nếu cần">Lượt chấm</a></td>
+              <a x-show="can('punches.view')" :href="pageUrl({ page: 'luot_cham', from: x.date, to: x.date, q: x.code })" title="Mở lượt chấm ngày này, chấm bù hoặc chỉnh giờ nếu cần">Lượt chấm</a></td>
           </tr></template>
           <tr x-show="!each.length"><td colspan="11">Không có lần nào theo bộ lọc này.</td></tr>
         </tbody>
