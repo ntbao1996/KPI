@@ -4,6 +4,14 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Lịch làm việc: xem tháng, in, xuất Excel**
+
+- Tab Thực tế có hai nút Lịch tuần, Lịch tháng. Lịch tháng chỉ để xem: X là làm cả ngày, LĐ là trực lãnh đạo; bấm vào một ngày thì mở tuần đó để sửa.
+- Nút In và Xuất Excel làm theo tuần hoặc tháng đang xem, gồm đủ mọi người đang lọc, không chỉ trang đang hiện. Khổ A4 ngang, tên cột lặp lại ở mỗi trang in.
+- Tuần chưa chốt thì bản in và Excel ghi rõ là lịch dự kiến.
+- API: `GET /actual-schedules?month=2027-01` và `GET /actual-schedules/export`, dùng quyền xem lịch làm việc. Không đổi database, không đổi cách tính công.
+- Chữ trong lịch tháng, bản in và Excel lấy từ `XuatLichLamViecService`; đổi cách ghi ô của lịch tuần thì sửa cả ở đó.
+
 **Làm đẹp các ô chọn ngày, tháng, giờ**
 
 - Mọi ô ngày, tháng, giờ trên web dùng chung một bảng chọn tiếng Việt, tuần bắt đầu từ thứ Hai. Code ở `KPIWeb/js/chon_ngay.js` và `KPIWeb/css/chon_ngay.css`, tự áp dụng cho ô mới, không cần gọi thêm.

@@ -364,3 +364,28 @@ label.check { display: flex; align-items: center; gap: 8px; }
 .fact { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; } .acts a { margin: 0; }
 @media (max-width: 1000px) { .my-month { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .tiles { grid-template-columns: 1fr 1fr; } .month-grid { gap: 4px; } .month-grid button { height: 48px; padding: 4px; } .month-grid small { display: none; } .month-grid i { top: auto; bottom: 3px; right: 4px; font-size: 11px; } }
+
+/* Lịch làm việc: lịch tháng và bản in */
+.views { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.week.monthly { font-size: 12.5px; }
+.week.monthly :is(th, td):not(:first-child, .num) { min-width: 27px; padding: 4px 1px; }
+.week.monthly td div > span { display: block; width: fit-content; margin: 1px auto; font-size: 12px; line-height: 1.5; } .week.monthly td .tag { padding: 0 3px; font-weight: 600; }
+@media (max-width: 1499px) { .panel.schedule.weekly .table:has(.monthly) { max-height: calc(100vh - 48px); overflow: auto; } }
+.week.monthly thead button { display: grid; justify-items: center; width: 100%; height: auto; padding: 2px 0; background: none; border: 0; color: inherit; font-size: 13px; line-height: 1.3; }
+.week.monthly thead button:hover { background: var(--blue-tint); } .week.monthly thead button:disabled { opacity: 1; }
+.week.monthly .holiday, .week.monthly .holiday small { color: #b42318; }
+.week.monthly td.free { background: #f6f8fa; } .week.monthly .monday { border-left: 1px solid #cbd6de; }
+.paper { display: none; }
+@media print {
+  body:has(.paper) { page: lich-truc; display: block; min-height: 0; background: #fff; }
+  body:has(.paper) :is(nav, h1, form, .msg, .busy, .tip, .view-bar, .panel, .marks-key, main .muted, h2:not(.paper h2), main .table) { display: none !important; }
+  body:has(.paper) main { padding: 0; }
+  body .paper { display: block; color: #000; }
+  body .paper h2 { margin: 0 0 4px; text-align: center; font-size: 16px; text-transform: uppercase; }
+  .paper p { margin: 0 0 4px; text-align: center; font-size: 11px; } .paper p.key { margin-top: 6px; text-align: left; }
+  .paper table { font-size: 10.5px; } .paper tr { break-inside: avoid; }
+  .paper :is(th, td) { padding: 3px 2px; border: 1px solid #000 !important; text-align: center; vertical-align: middle; white-space: pre-line; color: inherit; background: none; font-size: inherit; }
+  .paper td:nth-child(2), .paper.month td:nth-child(2) { padding-left: 4px; text-align: left; white-space: normal; } .paper th.holiday { color: #c00; }
+  .paper.month table { table-layout: fixed; font-size: 8px; } .paper.month :is(th, td) { padding: 2px 0; overflow-wrap: anywhere; }
+  .paper.month th:nth-child(1) { width: 18px; } .paper.month th:nth-child(2) { width: 104px; } .paper.month th:nth-child(3) { width: 50px; } .paper.month th:last-child { width: 30px; }
+}

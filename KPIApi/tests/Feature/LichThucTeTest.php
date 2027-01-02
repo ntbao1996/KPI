@@ -12,6 +12,7 @@ use App\Models\LuotCham;
 use App\Models\MayChamCong;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
+use App\NhanSu\DocBangExcel;
 use App\Services\BangCongThangService;
 use App\Services\ChotThangService;
 use App\Services\NghiBuService;
@@ -358,5 +359,50 @@ class LichThucTeTest extends TestCase
         $this->mark('2027-01-13', 'full', ['leave' => []])->assertJsonValidationErrors('leave');
         $this->mark('2027-01-14', 'full', ['leave' => []])->assertJsonValidationErrors('leave');
         $this->assertSame(0, DonTu::where('status', 'cancelled')->count());
+    }
+
+    /** @return list<list<string>> các ô trong file Excel tải về */
+    private function export(string $query): array
+    {
+        $response = $this->get("/api/actual-schedules/export?{$query}")->assertOk();
+
+        return DocBangExcel::grids(file_get_contents($response->baseResponse->getFile()->getPathname()))[0];
+    }
+
+    public function test_month_view_matches_the_weeks(): void
+    {
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-12', 'role' => 'nurse']);
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-20', 'role' => 'leader']);
+        DonTu::create(['employee_id' => $this->person->id, 'kind' => 'leave', 'leave_type' => 'P', 'date' => '2027-01-14', 'session' => 'pm', 'reason' => 'Việc nhà', 'status' => 'approved', 'created_by' => $this->account('hr')->id]);
+        $this->finalize()->assertOk();
+        $month = $this->getJson('/api/actual-schedules?month=2027-01')->assertOk()->assertJsonPath('month', '2027-01')->assertJsonPath('previous', '2026-12')->assertJsonPath('next', '2027-02')
+            ->assertJsonCount(31, 'days')->assertJsonPath('open_weeks', ['2026-12-28', '2027-01-04', '2027-01-18', '2027-01-25']);
+        $text = fn (string $date) => array_map(fn ($line) => array_column($line, 'text'), $month->json("people.0.days.{$date}.parts"));
+        $this->assertSame([['X'], ['T']], $text('2027-01-12'));
+        $this->assertSame([['S'], []], $text('2027-01-13')); // hôm ra trực
+        $this->assertSame([['S', 'P/2'], []], $text('2027-01-14'));
+        $this->assertSame([['-'], []], $text('2027-01-17'));
+        $this->assertSame([['X'], ['LĐ']], $text('2027-01-20'));
+        $this->assertSame('ra trực', $this->day('2027-01-13')['parts'][1][0]['text']);
+    }
+
+    public function test_export_week_and_month(): void
+    {
+        CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-12', 'role' => 'nurse']);
+        $other = NhanVien::create(['name' => '=Lê B & C', 'code' => '12']);
+        $this->mark('2027-01-15', 'off')->assertOk();
+        $week = $this->export('date=2027-01-13');
+        $this->assertSame(['LỊCH LÀM VIỆC TUẦN 11/01/2027 – 17/01/2027', 'Lịch dự kiến, tuần chưa chốt'], [$week[0][0], $week[1][0]]);
+        $this->assertSame(['TT', 'Họ và tên', 'Chức danh', "T2\n11/01"], array_slice($week[2], 0, 4));
+        $this->assertSame(['Trần A', "Cả ngày\nT", "S\nra trực", 'Nghỉ', '-'], [$week[3][1], $week[3][4], $week[3][5], $week[3][7], $week[3][9]]);
+        $this->assertSame('=Lê B & C', $week[4][1]);
+
+        $month = $this->export("month=2027-01&department=Khoa A&ids={$other->id}");
+        $this->assertSame(['LỊCH LÀM VIỆC THÁNG 01/2027', 'Khoa A'], [$month[0][0], $month[1][0]]);
+        $this->assertSame("CN\n31", $month[3][33]);
+        $this->assertCount(5, $month); // chỉ người đang lọc
+        $this->getJson('/api/actual-schedules/export?ids=1;2')->assertJsonValidationErrors('ids');
+        $this->getJson('/api/actual-schedules?month=2027-13')->assertJsonValidationErrors('month');
+        $this->signIn($this->account('employee', 1, ['permissions' => []]))->getJson('/api/actual-schedules/export?month=2027-01')->assertForbidden();
     }
 }

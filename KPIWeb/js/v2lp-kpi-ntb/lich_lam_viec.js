@@ -5,13 +5,66 @@ function view() {
     ...markBox(),
     tab: param('tab') || (param('period') ? 'fixed' : 'actual'), WEEKDAYS,
     data: null, periodId: param('period'), form: { name: '', starts_on: '', copy_from: '' },
+    span: param('month') ? 'month' : 'week', month: null, monthAt: param('month'), paper: false,
     week: null, date: param('date'), q: '', department: '', pick: { s: { am: empty(), pm: empty() } }, file: null,
-    init() { this.run(async () => { await this.loadMarks(); await this.open(); }); },
+    init() {
+      addEventListener('afterprint', () => { this.paper = false; });
+      this.run(async () => { await this.loadMarks(); await this.open(); });
+    },
     remarked() { return this.open(); },
-    open() { return this.tab === 'fixed' ? this.load() : this.loadWeek(); },
+    open() { return this.tab === 'fixed' ? this.load() : this.span === 'month' ? this.loadMonth() : this.loadWeek(); },
     show(tab) { return this.run(() => { this.tab = tab; return this.open(); }); },
 
     // Lịch thực tế
+    /** Tuần hoặc tháng đang xem. */
+    get sheet() { return this.span === 'month' ? this.month : this.week; },
+    /** Đổi giữa lịch tuần và lịch tháng, giữ quanh ngày đang xem. */
+    see(span) {
+      if (span === this.span) return;
+      return this.run(async () => {
+        if (span === 'month') {
+          this.monthAt = this.week.days[3].date.slice(0, 7); // tuần vắt hai tháng thì theo tháng có nhiều ngày hơn
+          await this.loadMonth();
+        } else {
+          if (this.date?.slice(0, 7) !== this.monthAt) this.date = `${this.monthAt}-01`;
+          await this.loadWeek();
+        }
+        this.span = span;
+      });
+    },
+    async loadMonth() {
+      const month = await api('GET', '/actual-schedules' + query({ month: this.monthAt }));
+      month.people.forEach((e) => { e.find = fold(`${e.name} ${e.group ?? ''}`); });
+      this.month = month;
+      remember('lich_lam_viec', { tab: 'actual', month: month.month });
+    },
+    openMonth(month) { return this.run(() => { this.monthAt = month; return this.loadMonth(); }); },
+    /** Từ lịch tháng mở tuần có ngày này. */
+    openDay(date) { return this.run(async () => { this.date = date; await this.loadWeek(); this.span = 'week'; }); },
+    colorOf(key) { return this.marks.items.find((m) => m.key === key)?.color ?? ''; },
+    nameOf(p) { return this.marks.items.find((m) => m.key === p.key)?.name ?? (p.text === 'LĐ' ? 'Trực lãnh đạo' : ''); },
+    /** In đủ mọi người đang lọc; lịch dài thì tên cột lặp lại ở mỗi trang. */
+    print() {
+      this.paper = true;
+      this.$nextTick(() => window.print());
+    },
+    paperTitle() { return this.span === 'month' ? `Lịch làm việc tháng ${this.month.month.split('-').reverse().join('/')}` : `Lịch làm việc tuần ${dmy(this.week.week)} – ${dmy(this.week.days[6].date)}`; },
+    paperNote() {
+      if (this.span === 'week') return this.week.finalized ? '' : 'Lịch dự kiến, tuần chưa chốt';
+      return this.month.open_weeks.length ? `Lịch dự kiến ở các tuần chưa chốt, bắt đầu: ${this.month.open_weeks.map((d) => dmy(d).slice(0, 5)).join(', ')}` : '';
+    },
+    paperCell: (d) => d?.parts.filter((line) => line.length).map((line) => line.map((p) => p.text).join(' ')).join('\n') ?? '',
+    /** Chú thích các ký hiệu có trong bản in. */
+    paperKey() {
+      const used = new Set(this.shown.flatMap((e) => Object.values(e.days).flatMap((d) => d.parts.flat().map((p) => p.key))));
+      const month = this.span === 'month';
+      const text = this.marks.items.filter((m) => used.has(m.key) && (month || m.code !== m.name)).map((m) => `${month && m.key === 'full' ? 'X' : m.code}: ${m.name}`);
+      return [...text, month && 'LĐ: Trực lãnh đạo', 'thêm /2 là một buổi'].filter(Boolean).join('; ') + '.';
+    },
+    download() {
+      const all = this.shown.length === this.sheet.people.length;
+      location.href = API_URL + '/actual-schedules/export' + query({ ...(this.span === 'month' ? { month: this.month.month } : { date: this.week.week }), ...(all ? {} : { ids: this.shown.map((e) => e.id).join(',') }), ...(this.department ? { department: this.department } : {}) });
+    },
     async loadWeek() {
       const week = await api('GET', '/actual-schedules' + query(this.date ? { date: this.date } : {}));
       week.days.forEach((d) => {
@@ -51,10 +104,10 @@ function view() {
       return { ...d, date, label, working: true, parts, subs, look, title: [times.length ? times.join(', ') : 'Không làm', ...[...parts, ...subs].map((p) => p.title)].filter(Boolean).join('. ') };
     },
     openWeek(date) { return this.run(() => { this.date = date; return this.loadWeek(); }); },
-    get departments() { return [...new Set(this.week.people.map((e) => e.department).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi')); },
+    get departments() { return [...new Set(this.sheet.people.map((e) => e.department).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi')); },
     get shown() {
       const q = fold(this.q.trim());
-      return this.week.people.filter((e) => e.find.includes(q) && (!this.department || e.department === this.department));
+      return this.sheet.people.filter((e) => e.find.includes(q) && (!this.department || e.department === this.department));
     },
     /** Ký hiệu chọn được: ngày không có lịch cố định thì chỉ nhập giờ riêng. */
     get options() {

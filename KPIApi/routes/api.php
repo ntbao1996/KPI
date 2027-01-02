@@ -185,6 +185,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/schedules', [LichLamViecController::class, 'index']);
         Route::get('/schedules/{period}/{employee}', [LichLamViecController::class, 'show']);
         Route::get('/actual-schedules', [LichThucTeController::class, 'index']);
+        Route::get('/actual-schedules/export', [LichThucTeController::class, 'export']);
     });
     $need('schedules.edit', function () {
         Route::post('/schedules', [LichLamViecController::class, 'store']);
