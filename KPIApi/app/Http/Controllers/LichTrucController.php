@@ -7,6 +7,7 @@ use App\Models\CaTruc;
 use App\Models\NgayLich;
 use App\Models\NhanVien;
 use App\Models\NhomTruc;
+use App\Services\DoiTheoCaTrucService;
 use App\Services\KhoaThangService;
 use App\Services\LichMoService;
 use App\Services\TaoLichTrucService;
@@ -14,13 +15,12 @@ use App\TinhCong\XepLoaiTruc;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /** Lịch tháng: ngày lễ, ngày mổ và người trực. */
 class LichTrucController extends Controller
 {
-    public function __construct(private readonly KhoaThangService $lock) {}
+    public function __construct(private readonly KhoaThangService $lock, private readonly DoiTheoCaTrucService $week) {}
 
     public function index(Request $request, LichMoService $surgery): JsonResponse
     {
@@ -83,9 +83,9 @@ class LichTrucController extends Controller
             'employee_id' => ['required', 'exists:employees,id', Rule::unique('duties')->where('date', $request->string('date')->value())],
         ], ['employee_id.unique' => 'Người này đã có ca trực ngày đó.'], ['date' => 'ngày trực', 'employee_id' => 'người trực', 'role' => 'loại trực']);
         $this->lock->assertOpen($data['date']);
-        $duty = CaTruc::create($data);
+        [$duty, $note] = $this->week->run($request->user(), $data['date'], $data['date'], fn () => CaTruc::create($data));
 
-        return response()->json(['message' => "Đã thêm ca trực của {$duty->employee->name}."], 201);
+        return response()->json(['message' => "Đã thêm ca trực của {$duty->employee->name}.{$note}"], 201);
     }
 
     /** Các nhóm trực và nhóm trực ngày 1 của từng loại. */
@@ -106,7 +106,7 @@ class LichTrucController extends Controller
         $replace = $request->boolean('replace');
         abort_if($replace && ! $request->user()->mayDo('calendar.delete'), 403, 'Xếp lại từ đầu phải có quyền xóa lịch trực.');
         $first = Carbon::createFromFormat('!Y-m', $data['month']);
-        [$done, $marked] = DB::transaction(fn () => [
+        [[$done, $marked], $note] = $this->week->run($request->user(), $first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d'), fn () => [
             $data['mode'] === 'manual' ? $service->create($first, $data['starts'], $replace) : $service->auto($first, $replace, $data['mode'] === 'continue'),
             $surgery->mark($first),
         ]);
@@ -119,7 +119,7 @@ class LichTrucController extends Controller
             $message .= ' Chưa có nhóm nên không xếp: '.implode(', ', $done['missing']).'.';
         }
 
-        return response()->json(['message' => $message]);
+        return response()->json(['message' => $message.$note]);
     }
 
     /** Thay toàn bộ nhóm của một loại trực. */
@@ -132,11 +132,11 @@ class LichTrucController extends Controller
         return response()->json(['message' => "Đã lưu {$count} nhóm trực ".CaTruc::ROLES[$data['role']].'.']);
     }
 
-    public function destroyDuty(CaTruc $duty): JsonResponse
+    public function destroyDuty(Request $request, CaTruc $duty): JsonResponse
     {
         $this->lock->assertOpen($duty->date);
-        $duty->delete();
+        [, $note] = $this->week->run($request->user(), $duty->date, $duty->date, fn () => $duty->delete());
 
-        return response()->json(['message' => "Đã xóa ca trực của {$duty->employee->name}."]);
+        return response()->json(['message' => "Đã xóa ca trực của {$duty->employee->name}.{$note}"]);
     }
 }

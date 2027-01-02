@@ -173,8 +173,8 @@ final readonly class LichThucTeService
             $finalized = TuanThucTe::where('starts_on', $day->copy()->startOfWeek(Carbon::MONDAY)->format('Y-m-d'))->exists();
             LichThucTe::updateOrCreate(['employee_id' => $employee->id, 'date' => $date], ['mark' => $mark, 'custom' => $custom, 'fixed' => $finalized ? $now['fixed'] : null]);
             if ($reason !== null) {
-                DB::table('actual_schedule_changes')->insert(['employee_id' => $employee->id, 'date' => $date, 'before' => $this->describe($now['mark'], $now['custom']),
-                    'after' => $this->describe($mark, $custom), 'reason' => $reason, 'user_id' => $user->id, 'created_at' => now()]);
+                DB::table('actual_schedule_changes')->insert(['employee_id' => $employee->id, 'date' => $date, 'before' => $this->describe($now['mark'], $now['custom'], count($now['fixed']['normal'])),
+                    'after' => $this->describe($mark, $custom, count($now['fixed']['normal'])), 'reason' => $reason, 'user_id' => $user->id, 'created_at' => now()]);
             }
         });
     }
@@ -257,8 +257,13 @@ final readonly class LichThucTeService
         }
     }
 
-    public function describe(string $mark, ?array $custom): string
+    /** @param int $sessions số buổi của ngày trong lịch cố định; ngày một buổi thì nghỉ bù lễ là nửa ngày */
+    public function describe(string $mark, ?array $custom, int $sessions = 2): string
     {
+        if ($mark === 'holiday' && $sessions === 1) {
+            return 'LỄ/2';
+        }
+
         return $mark === 'custom' ? implode(', ', array_map(fn ($s) => LichLamViec::clock($s[0]).'–'.LichLamViec::clock($s[1]), $custom ?? [])) : self::MARKS[$mark];
     }
 

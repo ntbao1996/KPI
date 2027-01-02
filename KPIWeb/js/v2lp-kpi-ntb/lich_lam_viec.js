@@ -30,7 +30,7 @@ function view() {
       const label = `${WEEKDAYS[weekday]} ${dmy(date)}`;
       if (!d) return { date, label, working: false, text: '', sub: '', look: '', title: 'Chưa vào làm hoặc đã nghỉ việc' };
       const times = [d.slots.am, d.slots.pm].filter(Boolean).map((s) => `${s.from}–${s.to}`);
-      const text = d.mark === 'custom' ? times.join(', ') : d.mark === 'full' ? (d.sessions === 2 ? 'Cả ngày' : d.slots.am ? 'Sáng' : d.slots.pm ? 'Chiều' : '-') : week.marks[d.mark];
+      const text = d.mark === 'custom' ? times.join(', ') : d.mark === 'full' ? (d.sessions === 2 ? 'Cả ngày' : d.slots.am ? 'Sáng' : d.slots.pm ? 'Chiều' : '-') : d.mark === 'holiday' && d.sessions === 1 ? 'LỄ/2' : week.marks[d.mark];
       const sub = [d.duty && (d.duty === 'leader' ? 'trực lãnh đạo' : 'trực'), d.after_duty && 'ra trực', ...d.leave.map((l) => LEAVES[l] ?? l)].filter(Boolean).join(', ');
       const look = d.leave.length ? 'leave' : { am: 'half', am_holiday: 'rest', holiday: 'rest', off: 'rest', custom: 'half' }[d.mark] ?? '';
       return { ...d, date, label, working: true, text, sub, look: [look, d.duty && 'duty'].filter(Boolean).join(' '), title: times.length ? times.join(', ') : 'Không làm' };

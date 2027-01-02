@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\LichTruc\FileLichTruc;
 use App\Models\CaTruc;
+use App\Services\DoiTheoCaTrucService;
 use App\Services\NapLichTrucService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,7 @@ class FileLichTrucController extends Controller
         return response()->json($service->preview($first, $data['file']->getContent()));
     }
 
-    public function import(Request $request, NapLichTrucService $service): JsonResponse
+    public function import(Request $request, NapLichTrucService $service, DoiTheoCaTrucService $week): JsonResponse
     {
         $first = $this->month($request);
         $data = $request->validate([
@@ -42,7 +43,7 @@ class FileLichTrucController extends Controller
         ], [], ['duties' => 'người trực', 'duties.*.date' => 'ngày trực', 'duties.*.role' => 'loại trực', 'duties.*.employee_id' => 'người trực']);
         $replace = $request->boolean('replace');
         abort_if($replace && ! $request->user()->mayDo('calendar.delete'), 403, 'Thay người trực đã có phải có quyền xóa lịch trực.');
-        $done = $service->save($first, $data['duties'], $replace);
+        [$done, $note] = $week->run($request->user(), $first->format('Y-m-d'), $first->copy()->endOfMonth()->format('Y-m-d'), fn () => $service->save($first, $data['duties'], $replace));
 
         $message = "Đã nạp {$done['added']} ca trực tháng {$first->format('m/Y')}.";
         $done['kept'] && $message .= " Giữ nguyên những ô đã có người trực, bỏ qua {$done['kept']} ca trong file.";
@@ -51,7 +52,7 @@ class FileLichTrucController extends Controller
             $message .= " Không nạp được {$n} ca, vì người đó đã có ca cùng đêm, chưa vào làm hoặc đã nghỉ: ".implode('; ', array_slice($done['skipped'], 0, 5)).($n > 5 ? '…' : '').'.';
         }
 
-        return response()->json(['message' => $message]);
+        return response()->json(['message' => $message.$note]);
     }
 
     private function month(Request $request): Carbon

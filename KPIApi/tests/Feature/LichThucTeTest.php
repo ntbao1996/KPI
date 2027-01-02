@@ -184,6 +184,79 @@ class LichThucTeTest extends TestCase
         $this->assertSame([['type' => 'duty', 'date' => '2027-01-12', 'earned' => 1, 'used' => 1]], $sources);
     }
 
+    private function addDuty(int $id, string $date, string $role = 'nurse')
+    {
+        return $this->postJson('/api/duties', ['employee_id' => $id, 'date' => $date, 'role' => $role])->assertCreated();
+    }
+
+    private function markOf(int $id, string $date): string
+    {
+        return LichThucTe::where('employee_id', $id)->where('date', $date)->value('mark');
+    }
+
+    public function test_finalized_week_follows_duty_changes(): void
+    {
+        $other = NhanVien::create(['name' => 'Lê B', 'code' => '12']);
+        LichLamViec::insert(LichLamViec::where('employee_id', $this->person->id)->toBase()->get()->map(fn ($s) => ['id' => null, 'employee_id' => $other->id] + (array) $s)->all());
+        $id = $this->addDuty($this->person->id, '2027-01-12') ? CaTruc::value('id') : null;
+        $this->assertSame(0, DB::table('actual_schedule_changes')->count()); // tuần chưa chốt thì chưa có gì để đổi
+        $this->finalize()->assertOk();
+
+        // Chuyển ca trực từ người này sang người kia.
+        $this->assertStringContainsString('13/01 Trần A thành Cả ngày', $this->postJson("/api/duties/{$id}/delete")->assertOk()->json('message'));
+        $this->assertStringContainsString('13/01 Lê B thành S', $this->addDuty($other->id, '2027-01-12')->json('message'));
+        $this->assertSame(['full', 'am'], [$this->markOf($this->person->id, '2027-01-13'), $this->markOf($other->id, '2027-01-13')]);
+        $this->getJson('/api/actual-schedules?date=2027-01-12')->assertJsonPath('changes.0.after', 'S')->assertJsonPath('changes.0.reason', 'Tự đổi theo ca trực ngày 12/01');
+
+        // Trực lãnh đạo và trực đêm trước Chủ nhật không đổi gì.
+        $this->assertSame('Đã thêm ca trực của Trần A.', $this->addDuty($this->person->id, '2027-01-13', 'leader')->json('message'));
+        $this->assertSame('Đã thêm ca trực của Trần A.', $this->addDuty($this->person->id, '2027-01-16')->json('message'));
+        $this->assertSame(2, DB::table('actual_schedule_changes')->count());
+    }
+
+    public function test_duty_change_keeps_days_edited_by_hand(): void
+    {
+        $this->mark('2027-01-13', 'off')->assertOk();
+        $this->finalize()->assertOk();
+        $this->override('2027-01-15', 'am')->assertOk();
+        $this->assertStringContainsString('cần xem lại ở Lịch làm việc: 13/01 Trần A', $this->addDuty($this->person->id, '2027-01-12')->json('message'));
+        $this->assertSame('Đã thêm ca trực của Trần A.', $this->addDuty($this->person->id, '2027-01-14')->json('message')); // đã là S sẵn
+        $this->postJson('/api/duties/'.CaTruc::where('date', '2027-01-14')->value('id').'/delete')->assertOk();
+        $this->assertSame(['off', 'am'], [$this->markOf($this->person->id, '2027-01-13'), $this->markOf($this->person->id, '2027-01-15')]);
+
+        // Ngày hôm sau thuộc tháng đã chốt thì giữ nguyên.
+        NgayLich::create(['date' => '2027-02-05', 'has_surgery' => true]);
+        $this->finalize('2027-02-01')->assertOk();
+        ChotThang::forceCreate(['month' => '2027-02', 'version' => 1, 'closed_by' => auth()->id(), 'closed_at' => now()]);
+        $this->assertStringContainsString('01/02 Trần A', $this->addDuty($this->person->id, '2027-01-31')->json('message'));
+        $this->assertSame('full', $this->markOf($this->person->id, '2027-02-01'));
+    }
+
+    public function test_importing_duties_updates_finalized_week(): void
+    {
+        $this->finalize()->assertOk();
+        $body = ['month' => '2027-01', 'duties' => [['date' => '2027-01-12', 'role' => 'nurse', 'employee_id' => $this->person->id]]];
+        $this->assertStringContainsString('13/01 Trần A thành S', $this->postJson('/api/duties/import', $body)->assertOk()->json('message'));
+        $this->assertSame('am', $this->markOf($this->person->id, '2027-01-13'));
+    }
+
+    public function test_creating_month_updates_finalized_week(): void
+    {
+        $this->finalize()->assertOk();
+        DB::table('duty_group_members')->insert(['group_no' => 1, 'role' => 'nurse', 'employee_id' => $this->person->id]);
+        $this->assertStringContainsString('Lịch tuần đã chốt đổi theo', $this->postJson('/api/duties/month', ['month' => '2027-01', 'mode' => 'auto'])->assertOk()->json('message'));
+        $this->assertSame('am', $this->markOf($this->person->id, '2027-01-13'));
+    }
+
+    public function test_half_day_holiday_is_named_half(): void
+    {
+        NgayLich::create(['date' => '2027-01-01', 'is_holiday' => true]);
+        LichLamViec::where('weekday', 6)->where('session', 'pm')->delete();
+        $this->finalize()->assertOk();
+        $this->override('2027-01-16', 'holiday')->assertOk();
+        $this->getJson('/api/actual-schedules?date=2027-01-12')->assertJsonPath('changes.0.after', 'LỄ/2');
+    }
+
     public function test_leader_duty_is_only_counted(): void
     {
         CaTruc::create(['employee_id' => $this->person->id, 'date' => '2027-01-12', 'role' => 'leader']);

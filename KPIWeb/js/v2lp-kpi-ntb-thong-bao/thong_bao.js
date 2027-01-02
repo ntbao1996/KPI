@@ -33,7 +33,7 @@ function view() {
     h: (minutes) => String(Math.round((minutes / 60) * 100) / 100).replace('.', ','),
     weekday: (date) => ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(`${date}T00:00:00`).getDay()],
     /** Bảng trễ, sớm trống: tháng trước ngày bắt đầu báo thì nói rõ, vì ô số liệu vẫn đếm lỗi. */
-    emptyText() { return this.view === 'mine' && this.data.month < this.data.from.slice(0, 7) ? `Web chỉ báo để phản hồi từ ${dmy(this.data.from)}. Các lần trước đó xem ở lịch tháng bên dưới.` : this.EMPTY[this.view]; },
+    emptyText() { return this.view === 'mine' && this.data.month < this.data.from.slice(0, 7) ? `Web chỉ báo để phản hồi từ ${dmy(this.data.from)}. Các lần trước đó xem ở lịch tháng bên trên.` : this.EMPTY[this.view]; },
     /** Các ô số liệu tháng; ô làm thêm và ô nghỉ chỉ hiện khi có. */
     tiles() {
       const r = this.me.result;

@@ -9,6 +9,7 @@
   <div>
     <p class="msg warn" x-show="!data.linked" x-text="data.reviewer ? 'Tài khoản này chưa gắn với nhân viên nào nên không xử lý được phản hồi. Gắn ở trang Tài khoản.' : 'Tài khoản này chưa gắn với nhân viên nào nên không có thông báo. Nhờ quản trị gắn ở trang Tài khoản.'"></p>
 <?php require __DIR__.'/cong_cua_toi.php' ?>
+<?php require __DIR__.'/lich_thang.php' ?>
     <h2 x-show="view === 'mine'">Đi trễ, về sớm</h2>
     <p class="muted" x-show="view === 'mine'" x-text="`Các lần đi trễ, về sớm bị tính lỗi từ ${dmy(data.from)}. Có lý do thì bấm Phản hồi trước khi tháng được chốt.`"></p>
     <div class="table"><table>
@@ -33,7 +34,6 @@
       </tbody>
     </table></div>
 <?php phan_trang('data.rows', 'list') ?>
-<?php require __DIR__.'/lich_thang.php' ?>
   </div>
 </template>
 <?php require __DIR__.'/../app/hop_tre_som.php' ?>

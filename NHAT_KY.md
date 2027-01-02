@@ -4,12 +4,23 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Gộp hai hồ sơ của cùng một nhân viên**
+- Chuyển mã chấm công 231 và 15 buổi lịch cố định sang hồ sơ có chức danh, khoa và tài khoản, rồi xóa hồ sơ trùng. Còn 70 nhân viên.
+- Bảng công tháng 12/2026 của người này giống hệt trước khi gộp. Khôi phục: bản sao lưu `chamcong_2027-01-02_133514.sql.gz`.
+
+**Lịch thực tế: đổi theo ca trực sau khi chốt tuần**
+- Lỗi cũ: tuần đã chốt mà đổi ca trực thì ngày hôm sau không đổi theo, người bớt ca mất công buổi chiều, người thêm ca bị tính vắng. Nay web tự đổi: người bớt ca về Cả ngày, người thêm ca thành S, và ghi vào bảng Đã sửa sau khi khóa tuần.
+- Áp dụng cho thêm, xóa ca, tạo lịch tháng và nạp từ file. Ngày đã sửa tay hoặc thuộc tháng đã chốt thì giữ nguyên, web báo tên để xem lại.
+- Người có quyền sửa lịch trực đổi ca là lịch tuần đổi theo, không cần quyền Sửa tuần đã chốt.
+- Ngày chỉ có một buổi, nghỉ bù lễ nay hiện LỄ/2 thay vì LỄ.
+- Không đổi cấu trúc dữ liệu. Code: `DoiTheoCaTrucService`.
+
 **Trang Thông báo: công của tôi**
 
 - Thẻ "Của tôi" có thêm thông tin chấm công của người đang đăng nhập, xem được từng tháng. Không ai xem được của người khác ở đây.
 - Ô Hôm nay: lịch làm, ca trực, các lượt đã chấm và giờ lấy dữ liệu từ máy gần nhất.
 - Các ô số liệu: giờ công so với mức chuẩn, lần trễ, sớm bị tính lỗi, buổi thiếu lượt hoặc vắng, ca trực; làm thêm và nghỉ chỉ hiện khi có.
-- Lịch tháng tô màu từng ngày, gồm cả lịch sắp tới. Bấm vào ngày để xem giờ vào, ra, các lượt chấm; có nút Phản hồi và Gửi đơn khi cần.
+- Lịch tháng nằm trên bảng trễ, sớm, tô màu từng ngày, gồm cả lịch sắp tới. Bấm vào ngày để xem giờ vào, ra, các lượt chấm; có nút Phản hồi và Gửi đơn khi cần.
 - Số liệu lấy từ cách tính của Bảng công tháng; tháng đã chốt thì đọc bản đã lưu. Không đổi MySQL. Đường dẫn mới: `/timesheets/mine`.
 - Kiểm tra: 222 test đạt, gồm 1 test mới, thử trên trình duyệt ở máy tính và khổ điện thoại.
 
