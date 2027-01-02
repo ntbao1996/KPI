@@ -4,6 +4,15 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Trang Thông báo: công của tôi**
+
+- Thẻ "Của tôi" có thêm thông tin chấm công của người đang đăng nhập, xem được từng tháng. Không ai xem được của người khác ở đây.
+- Ô Hôm nay: lịch làm, ca trực, các lượt đã chấm và giờ lấy dữ liệu từ máy gần nhất.
+- Các ô số liệu: giờ công so với mức chuẩn, lần trễ, sớm bị tính lỗi, buổi thiếu lượt hoặc vắng, ca trực; làm thêm và nghỉ chỉ hiện khi có.
+- Lịch tháng tô màu từng ngày, gồm cả lịch sắp tới. Bấm vào ngày để xem giờ vào, ra, các lượt chấm; có nút Phản hồi và Gửi đơn khi cần.
+- Số liệu lấy từ cách tính của Bảng công tháng; tháng đã chốt thì đọc bản đã lưu. Không đổi MySQL. Đường dẫn mới: `/timesheets/mine`.
+- Kiểm tra: 222 test đạt, gồm 1 test mới, thử trên trình duyệt ở máy tính và khổ điện thoại.
+
 **Thông báo và phản hồi đi trễ, về sớm**
 
 - Trang mới "Thông báo" dưới Trễ, sớm, có số trên menu: lần bị tính lỗi chưa xem, kết quả xử lý mới và phản hồi chờ mình xử lý.

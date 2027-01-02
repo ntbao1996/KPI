@@ -20,7 +20,7 @@ $pages = [
     'tai_khoan' => 'Tài khoản',
     'ket_noi_api' => 'Kết nối API',
     'tre_som' => 'Đi trễ, về sớm',
-    'thong_bao' => 'Thông báo trễ, sớm',
+    'thong_bao' => 'Thông báo và công của tôi',
 ];
 // Trang mới nằm trong thư mục riêng; các trang còn lại ở v2lp-kpi-ntb.
 $folders = ['bang_cong' => 'v2lp-kpi-ntb-bang-cong', 'tre_som' => 'v2lp-kpi-ntb-tre-som', 'thong_bao' => 'v2lp-kpi-ntb-thong-bao', 'lich_truc' => 'v2lp-kpi-ntb-lich-truc', 'ngoai_le' => 'v2lp-kpi-ntb-ngoai-le', 'dang_nhap' => 'v2lp-kpi-ntb-dang-nhap', 'don_tu' => 'v2lp-kpi-ntb-don-tu', 'tai_khoan' => 'v2lp-kpi-ntb-tai-khoan', 'ket_noi_api' => 'v2lp-kpi-ntb-ket-noi-api', 'khoa_phong' => 'v2lp-kpi-ntb-danh-muc', 'chuc_danh' => 'v2lp-kpi-ntb-danh-muc'];

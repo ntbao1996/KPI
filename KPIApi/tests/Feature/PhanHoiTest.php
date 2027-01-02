@@ -171,6 +171,20 @@ class PhanHoiTest extends TestCase
         $this->decide($this->head, 'waived')->assertUnprocessable();
     }
 
+    public function test_own_month_shows_only_the_signed_in_person(): void
+    {
+        $mine = fn (User $user, string $month = '2027-01') => $this->as($user)->getJson("/api/timesheets/mine?month={$month}&employee_id=2")->assertOk();
+        $mine($this->staff)->assertJsonPath('employee', ['name' => 'Người 1', 'code' => '11', 'job_title' => null, 'department' => 'Khoa A'])->assertJsonPath('result.heavy', 2)->assertJsonPath('closed', false)
+            ->assertJsonPath('days.2027-01-06.punches', ['07:20', '11:00'])->assertJsonPath('days.2027-01-27.sessions.am.status', 'pending')->assertJsonMissingPath('result.faults');
+        $mine($this->account('employee'))->assertJsonPath('employee', null)->assertJsonPath('result', null);
+        NhanVien::create(['name' => 'Người 4']);
+        $mine($this->account('employee', 4))->assertJsonPath('employee.name', 'Người 4')->assertJsonPath('result', null);
+        $closing = ChotThang::create(['month' => '2027-01', 'version' => 1, 'closed_by' => 1, 'closed_at' => now()]);
+        $closing->results()->create(['employee_id' => 1, 'code' => '11', 'name' => 'Người 1', 'result' => ['total' => 99, 'faults' => []], 'days' => []]);
+        $mine($this->staff)->assertJsonPath('closed', true)->assertJsonPath('result', ['total' => 99]);
+        $mine($this->hr)->assertJsonPath('result', null);
+    }
+
     public function test_department_head_is_chosen_in_departments(): void
     {
         $this->as($this->hr)->getJson('/api/departments')->assertOk()->assertJsonPath('rows.0.head_name', 'Người 2')->assertJsonCount(3, 'people');

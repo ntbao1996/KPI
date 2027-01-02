@@ -8,6 +8,8 @@
 <template x-if="data">
   <div>
     <p class="msg warn" x-show="!data.linked" x-text="data.reviewer ? 'Tài khoản này chưa gắn với nhân viên nào nên không xử lý được phản hồi. Gắn ở trang Tài khoản.' : 'Tài khoản này chưa gắn với nhân viên nào nên không có thông báo. Nhờ quản trị gắn ở trang Tài khoản.'"></p>
+<?php require __DIR__.'/cong_cua_toi.php' ?>
+    <h2 x-show="view === 'mine'">Đi trễ, về sớm</h2>
     <p class="muted" x-show="view === 'mine'" x-text="`Các lần đi trễ, về sớm bị tính lỗi từ ${dmy(data.from)}. Có lý do thì bấm Phản hồi trước khi tháng được chốt.`"></p>
     <div class="table"><table>
       <thead><tr><th x-show="view !== 'mine'">Nhân viên</th><th>Ngày</th><th>Nội dung</th><th x-show="view !== 'done'">Giờ lịch</th><th x-show="view !== 'done'">Giờ chấm</th><th x-show="view !== 'done'">Mức</th><th>Phản hồi</th><th x-show="view !== 'todo'">Kết quả</th><th></th></tr></thead>
@@ -27,10 +29,11 @@
             <button type="button" class="alt" x-show="view === 'done'" :disabled="busy" @click="undo(x)" data-icon="lui" title="Hủy kết quả xử lý">Hủy</button>
           </td>
         </tr></template>
-        <tr x-show="!data.rows.length"><td colspan="9" x-text="EMPTY[view]"></td></tr>
+        <tr x-show="!data.rows.length"><td colspan="9" x-text="emptyText()"></td></tr>
       </tbody>
     </table></div>
 <?php phan_trang('data.rows', 'list') ?>
+<?php require __DIR__.'/lich_thang.php' ?>
   </div>
 </template>
 <?php require __DIR__.'/../app/hop_tre_som.php' ?>

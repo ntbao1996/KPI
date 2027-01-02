@@ -5,6 +5,7 @@ use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\BangCongThangController;
 use App\Http\Controllers\ChamBuController;
 use App\Http\Controllers\ChotThangController;
+use App\Http\Controllers\CongCuaToiController;
 use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonTuController;
 use App\Http\Controllers\DonViController;
@@ -51,6 +52,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
         Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
 
+        Route::get('/timesheets/mine', CongCuaToiController::class);
         // Ai xử lý được cho ai nằm ở PhanHoiService.
         Route::get('/timesheets/notices', [PhanHoiController::class, 'index']);
         Route::get('/timesheets/notices/count', [PhanHoiController::class, 'count']);
