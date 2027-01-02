@@ -5,7 +5,7 @@
 <template x-if="tab === 'actual' && week">
   <div>
     <p class="msg warn" x-show="week.remind && week.remind !== week.week"><span x-text="`Chưa chốt lịch tuần sau, bắt đầu ${dmy(week.remind)}.`"></span> <button type="button" class="link" :disabled="busy" @click="openWeek(week.remind)" data-icon="lich">Mở tuần sau</button></p>
-    <div class="panel nopick">
+    <div class="panel nopick schedule weekly">
       <div class="bar">
         <button type="button" class="alt" :disabled="busy" @click="openWeek(week.previous)" data-icon="truoc" title="Tuần trước">Trước</button>
         <input type="date" :value="week.week" :disabled="busy" @change="$el.value && openWeek($el.value)" aria-label="Xem tuần có ngày">
@@ -19,7 +19,7 @@
         </span>
       </div>
       <div class="table wide"><table class="week">
-        <thead><tr><th>Tên</th><template x-for="d in week.days" :key="d.date"><th><span x-text="`${WEEKDAYS[d.weekday]} ${dmy(d.date).slice(0, 5)}`"></span><small x-text="d.note"></small></th></template><th>Giờ</th></tr></thead>
+        <thead><tr><th>Tên</th><template x-for="d in week.days" :key="d.date"><th><span x-text="`${WEEKDAYS[d.weekday]} ${dmy(d.date).slice(0, 5)}`"></span><small x-text="d.note"></small></th></template><th class="num">Giờ</th></tr></thead>
         <tbody>
           <template x-for="e in cut(shown, 'week')" :key="e.id">
             <tr>
@@ -31,8 +31,8 @@
           <tr x-show="!shown.length"><td colspan="9">Không có nhân viên nào.</td></tr>
         </tbody>
       </table></div>
-    </div>
 <?php phan_trang('shown', 'week') ?>
+    </div>
     <p class="muted">S: chỉ làm sáng. LỄ: nghỉ bù ngày lễ, trong tháng của ngày lễ. Giờ lấy từ lịch cố định, trỏ vào ô để xem. Ca trực sửa ở <a href="?page=lich_truc" x-show="can('calendar.view')">Lịch trực</a><span x-show="!can('calendar.view')">Lịch trực</span>; nghỉ phép thì làm đơn.</p>
     <template x-if="week.changes.length">
       <div>
@@ -72,24 +72,27 @@
   <div>
     <template x-if="period">
       <div>
-        <form class="row" @submit.prevent="run(() => load())">
-          <label>Đợt lịch<select x-model="periodId"><template x-for="p in data.periods" :key="p.id"><option :value="p.id" :selected="p.id == periodId" x-text="`${dmy(p.starts_on)}: ${p.name}`"></option></template></select></label>
+        <p class="muted" x-text="`Lịch gốc của từng người, áp dụng từ ${dmy(period.starts_on)} đến khi có đợt sau. Tổng giờ tuần chưa trừ buổi nghỉ và không gồm thứ Sáu không mổ.`"></p>
+        <div class="panel nopick schedule">
+        <form class="bar" @submit.prevent="run(() => load())">
+          <b>Đợt lịch</b>
+          <select class="period" x-model="periodId" aria-label="Đợt lịch"><template x-for="p in data.periods" :key="p.id"><option :value="p.id" :selected="p.id == periodId" x-text="`${dmy(p.starts_on)}: ${p.name}`"></option></template></select>
           <button data-icon="tim">Xem</button>
         </form>
-        <p class="muted" x-text="`Lịch gốc của từng người, áp dụng từ ${dmy(period.starts_on)} đến khi có đợt sau. Tổng giờ tuần chưa trừ buổi nghỉ và không gồm thứ Sáu không mổ.`"></p>
         <div class="table wide"><table>
-          <thead><tr><th>Tên</th><th>Chức danh</th><template x-for="r in data.rows" :key="r.key"><th x-text="r.label"></th></template><th>Giờ/tuần</th></tr></thead>
+          <thead><tr><th>Tên</th><th>Chức danh</th><template x-for="r in data.rows" :key="r.key"><th x-text="r.label"></th></template><th class="num">Giờ/tuần</th></tr></thead>
           <tbody>
             <template x-for="e in cut(data.employees, 'list')" :key="e.id">
               <tr>
                 <td><a :href="`?page=lich_nhan_vien&period=${data.period_id}&id=${e.id}`" x-text="e.name"></a></td><td x-text="e.group"></td>
                 <template x-for="r in data.rows" :key="r.key"><td><div x-text="e.slots[r.key + '-am'] ?? '-'"></div><div x-text="e.slots[r.key + '-pm'] ?? '-'"></div></td></template>
-                <td x-text="e.hours"></td>
+                <td class="num" x-text="e.hours"></td>
               </tr>
             </template>
           </tbody>
         </table></div>
 <?php phan_trang('data.employees', 'list') ?>
+        </div>
       </div>
     </template>
     <p x-show="!period">Chưa có đợt lịch nào.</p>

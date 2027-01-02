@@ -4,6 +4,10 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Sửa giao diện trang Lịch làm việc**
+- Tab Thực tế: bảng dài không còn đè lên phân trang và chữ bên dưới; ngày ở đầu cột thẳng hàng với ô; thanh công cụ nằm một hàng trên màn hình rộng.
+- Tab Cố định: bỏ thanh cuộn lồng nhau trên màn hình rộng, ô chọn đợt lịch nằm liền trên bảng. Màn hình hẹp thì cột tên đứng yên khi kéo ngang.
+
 **Gộp hai hồ sơ của cùng một nhân viên**
 - Chuyển mã chấm công 231 và 15 buổi lịch cố định sang hồ sơ có chức danh, khoa và tài khoản, rồi xóa hồ sơ trùng. Còn 70 nhân viên.
 - Bảng công tháng 12/2026 của người này giống hệt trước khi gộp. Khôi phục: bản sao lưu `chamcong_2027-01-02_133514.sql.gz`.

@@ -17,6 +17,6 @@
         </template>
       </tbody>
     </table></div>
-    <p><button x-show="can('schedules.edit')" :disabled="busy" data-icon="luu">Lưu</button> <a :href="`?page=lich_lam_viec&period=${data.period.id}`" data-icon="lui" title="Về bảng lịch">Quay lại</a></p>
+    <p class="actions"><button x-show="can('schedules.edit')" :disabled="busy" data-icon="luu">Lưu</button> <a :href="`?page=lich_lam_viec&period=${data.period.id}`" data-icon="lui" title="Về bảng lịch">Quay lại</a></p>
   </form>
 </template>
