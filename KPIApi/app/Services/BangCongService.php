@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\CaTruc;
+use App\Models\ChamBu;
 use App\Models\DonTu;
 use App\Models\DotLich;
 use App\Models\LichLamViec;
@@ -70,8 +71,11 @@ final readonly class BangCongService
         $schedules = LichLamViec::whereIn('employee_id', $ids)->get()->groupBy(['employee_id', 'schedule_period_id']);
         $weekly = LichThucTeService::finalized($ids, $first, $last);
         $punches = LuotCham::whereIn('code', $employees->pluck('code'))
-            ->where('punched_at', '>=', $start)->where('punched_at', '<', $end->copy()->addDay())
-            ->toBase()->get(['code', 'punched_at'])->groupBy('code');
+            ->leftJoin('punch_corrections as fix', fn ($j) => $j->on('fix.punch_id', '=', 'punches.id')->whereNull('fix.cancelled_at'))
+            ->where('punches.punched_at', '>=', $start)->where('punches.punched_at', '<', $end->copy()->addDay())
+            ->toBase()->get(['code', 'punches.punched_at as original_at', 'fix.punched_at as fixed_at'])->groupBy('code');
+        $added = ChamBu::active()->whereNull('punch_id')->whereIn('employee_id', $ids)->where('punched_at', '>=', $start)->where('punched_at', '<', $end->copy()->addDay())
+            ->toBase()->get(['employee_id', 'punched_at'])->groupBy('employee_id')->map->pluck('punched_at');
 
         $calculator = new TinhNgay(config('cham_cong.rules'));
         $now = now()->toDateTimeString();
@@ -103,10 +107,15 @@ final readonly class BangCongService
                 ];
             }
             $corrections = ($mine['punch'] ?? collect())->whereBetween('date', [$first, $last])->sortBy('starts_min');
-            $times = ($punches[$e->code] ?? collect())->pluck('punched_at')->concat($corrections->map(fn ($r) => "{$r->date} ".LichLamViec::clock($r->starts_min).':00'))->sort()->values()->all();
+            // Lượt thêm gồm đơn bổ sung giờ đã duyệt và chấm bù; lượt được chỉnh thì tính theo giờ mới.
+            $extra = $corrections->map(fn ($r) => "{$r->date} ".LichLamViec::clock($r->starts_min).':00')->concat($added[$e->id] ?? [])->sort();
+            $machine = $punches[$e->code] ?? collect();
+            $edits = $machine->whereNotNull('fixed_at');
+            $times = $machine->map(fn ($p) => $p->fixed_at ?? $p->original_at)->concat($extra)->sort()->values()->all();
             $rows = $calculator->run($days, $times, $e->dailyPunches(), $now);
             foreach ($rows as $date => $row) {
-                $rows[$date]['corrections'] = $corrections->where('date', $date)->map(fn ($r) => LichLamViec::clock($r->starts_min))->values()->all();
+                $rows[$date]['corrections'] = $extra->filter(fn ($at) => str_starts_with($at, $date))->map(fn ($at) => substr($at, 11, 5))->values()->all();
+                $rows[$date]['edits'] = $edits->filter(fn ($p) => str_starts_with($p->fixed_at, $date))->map(fn ($p) => substr($p->original_at, 11, 5).' → '.substr($p->fixed_at, 11, 5))->values()->all();
             }
             $rows = $this->dropUnearned($rows, $mine['comp'] ?? collect());
             $result[$e->id] = array_filter($rows, fn ($r, $date) => $inRange($date) && ($r['sessions'] || $r['duty'] || $r['punches'] || $r['overtime']), ARRAY_FILTER_USE_BOTH);

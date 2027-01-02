@@ -3,6 +3,7 @@
 use App\Http\Controllers\AnhXaController;
 use App\Http\Controllers\BangCongController;
 use App\Http\Controllers\BangCongThangController;
+use App\Http\Controllers\ChamBuController;
 use App\Http\Controllers\ChotThangController;
 use App\Http\Controllers\DangNhapController;
 use App\Http\Controllers\DonTuController;
@@ -75,6 +76,14 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     });
     $need('punches.export', function () {
         Route::get('/punches/export', [LuotChamController::class, 'export']);
+    });
+    $need('punches.correct', function () {
+        Route::get('/punches/people', [ChamBuController::class, 'people']);
+        Route::post('/punches/corrections', [ChamBuController::class, 'store']);
+        Route::post('/punches/corrections/{correction}/cancel', [ChamBuController::class, 'cancel']);
+    });
+    $need('punches.sync', function () {
+        Route::post('/punches/sync', [ChamBuController::class, 'sync']);
     });
 
     $need('employees.view', function () {

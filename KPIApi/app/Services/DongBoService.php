@@ -73,7 +73,16 @@ final readonly class DongBoService
             }
 
             $added = 0;
-            foreach (array_chunk($data->logs, 500) as $chunk) {
+            $logs = $data->logs;
+            usort($logs, fn ($a, $b) => $a['time'] <=> $b['time']);
+            foreach (array_chunk($logs, 500) as $chunk) {
+                // Máy luôn trả về toàn bộ lượt chấm, nên bỏ những lượt đã lưu rồi mới ghi.
+                $known = LuotCham::where('device_id', $device->id)->whereBetween('punched_at', [$chunk[0]['time'], end($chunk)['time']])
+                    ->toBase()->get(['code', 'punched_at'])->mapWithKeys(fn ($p) => ["{$p->code} {$p->punched_at}" => true]);
+                $chunk = array_values(array_filter($chunk, fn ($l) => ! $known->has("{$l['code']} {$l['time']}")));
+                if (! $chunk) {
+                    continue;
+                }
                 $added += LuotCham::insertOrIgnore(array_map(fn ($l) => [
                     'device_id' => $device->id,
                     'code' => $l['code'],

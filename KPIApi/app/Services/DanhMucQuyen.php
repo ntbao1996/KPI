@@ -9,7 +9,7 @@ final class DanhMucQuyen
     public const GROUPS = [
         'timesheets' => ['Bảng công của mọi người', ['view' => 'Xem', 'close' => 'Chốt tháng', 'export' => 'Xuất Excel', 'reopen' => 'Mở lại tháng đã chốt']],
         'requests' => ['Đơn từ của mọi người', ['view' => 'Xem', 'edit' => 'Nhập hộ', 'approve' => 'Duyệt cấp 2, hủy đơn đã duyệt']],
-        'punches' => ['Dữ liệu chấm', ['view' => 'Xem', 'export' => 'Xuất CSV']],
+        'punches' => ['Dữ liệu chấm', ['view' => 'Xem', 'export' => 'Xuất CSV', 'correct' => 'Chấm bù, chỉnh giờ', 'sync' => 'Tải dữ liệu từ máy']],
         'employees' => ['Nhân viên', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa', 'import' => 'Nạp từ API, file', 'link' => 'Ghép mã', 'device' => 'Tạo mã trên máy chấm công']],
         'schedules' => ['Lịch làm việc', ['view' => 'Xem', 'edit' => 'Thêm, sửa, chốt tuần', 'override' => 'Sửa tuần đã chốt']],
         'calendar' => ['Lịch trực, ngày lễ, ngày mổ', ['view' => 'Xem', 'edit' => 'Thêm, sửa', 'delete' => 'Xóa']],

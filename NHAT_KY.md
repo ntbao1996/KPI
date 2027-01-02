@@ -2,6 +2,45 @@
 
 Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiền lương vào file này. Mã trong ngoặc là commit.
 
+## 02/01/2027
+
+**Dữ liệu chấm: nút Chấm bù, Chỉnh giờ và Tải dữ liệu**
+
+Đã làm:
+
+- Chấm bù: thêm một lượt cho người chấm thiếu. Chỉnh giờ: đổi giờ một lượt trong cùng ngày. Cả hai bắt buộc có lý do và có hiệu lực ngay, không qua duyệt. Đơn Bổ sung giờ của nhân viên vẫn duyệt như cũ.
+- Lượt máy ghi trong `punches` không bị sửa. Phần chấm bù nằm ở bảng mới `punch_corrections`: giờ gốc, giờ mới, lý do, ai làm, ai hủy và lúc nào.
+- Hủy thì trở về giờ gốc, dòng cũ vẫn còn. Ô Hiện có thêm hai lựa chọn: Chấm bù, chỉnh giờ và Chấm bù đã hủy.
+- Bảng công tính theo giờ mới, ghi "Bổ sung" hoặc "Chỉnh giờ: giờ cũ → giờ mới". File CSV thêm 5 cột: Chấm bù, Giờ máy ghi, Lý do, Người chấm bù, Người hủy.
+- Tải dữ liệu: tải từ mọi máy đang bật, báo số lượt mới. Một máy lỗi thì máy khác vẫn tải.
+- Chỉ ghi lượt chưa có, áp dụng cho cả lịch tự tải 15 phút và nạp từ file. Vẫn phải đọc hết lượt trên máy rồi lọc, vì cách đọc "chỉ lượt mới" có thể đánh dấu lượt đã đọc và làm phần mềm khác bị sót.
+
+Web không cho:
+
+- Thiếu lý do, giờ chưa tới, trùng phút với lượt đã có hoặc đơn bổ sung giờ, tháng đã chốt.
+- Tự chấm bù, chỉnh giờ hoặc hủy chấm bù của chính mình, kể cả quản trị.
+- Người chưa có mã, chưa vào làm hoặc đã nghỉ vào ngày đó. Lượt có mã chưa ghép thì phải ghép trước.
+- Xóa nhân viên đã có chấm bù.
+
+Quyền: thêm "Chấm bù, chỉnh giờ" và "Tải dữ liệu từ máy" trong nhóm Dữ liệu chấm. Quản trị và Nhân sự có sẵn; tài khoản đã tick quyền riêng thì phải tick thêm. File `thao_tac` ghi mỗi lần chấm bù, chỉnh giờ, hủy kèm mã số và giờ cũ, giờ mới.
+
+Kiểm tra:
+
+- 212 test đạt, gồm 7 test mới. Thử đủ các nút trên trình duyệt với dữ liệu giả.
+- Trên MySQL: thử chấm bù rồi hoàn lại, không để lại dòng nào; 25 đường dẫn API chạy được; xem 48.663 lượt của một năm mất khoảng 0,6 giây.
+- Tải thật một lần từ máy chấm công: đọc 134.425 lượt trong 12 giây, không có lượt mới, không trùng.
+
+MySQL: đã sao lưu `chamcong_2027-01-02_073212.sql.gz` rồi mới thêm bảng. Muốn bỏ thì trả code về bản trước rồi chạy `DROP TABLE punch_corrections; DELETE FROM migrations WHERE migration = "2027_01_11_000000_tao_bang_cham_bu";`. Làm vậy mất các lần chấm bù, lượt chấm gốc không ảnh hưởng.
+
+Cần kiểm tra tay:
+
+1. Trang Dữ liệu chấm, nhấn Ctrl+F5. Bấm Tải dữ liệu, xem câu báo số lượt mới.
+2. Chấm bù cho một người chấm thiếu, xem dòng mới và bảng công ngày đó.
+3. Chỉnh giờ một lượt, xem giờ máy ghi vẫn hiện, rồi bấm Hủy.
+4. Chọn Chấm bù đã hủy, xem có tên người hủy.
+
+**Đã push phần Lịch trực** (`3a50bc9`): nạp, xem, in, xuất lịch trực và nhóm trực điều dưỡng.
+
 ## 01/01/2027
 
 **Lịch trực: người nghỉ việc không còn trong danh sách chọn**
