@@ -191,6 +191,7 @@ final class DocAnh
             (bool) preg_match('/CHU.{1,2}N|MON\b/', $label) => 'specialist',
             (bool) preg_match('/D ?D ?U.?.?NG|DIEU|DDU/', $label) => 'nurse',
             (bool) preg_match('/BA.? V|\bVE\b/', $label) => 'guard',
+            (bool) preg_match('/TR.C KHOA/', $label) => 'ward',
             default => null,
         };
     }

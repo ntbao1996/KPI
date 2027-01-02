@@ -113,7 +113,7 @@ final readonly class TaoLichTrucService
     {
         $plan = $this->plan($first);
         $previous && ! $plan['previous'] && $this->fail('Tháng trước chưa có lịch trực để nối tiếp. Chọn nhóm trực ngày 1 rồi bấm Tạo lịch.');
-        $missing = array_keys(array_filter($plan['roles'], fn ($r) => ! $r['groups']));
+        $missing = array_keys(array_filter($plan['roles'], fn ($r, $role) => ! $r['groups'] && $role !== 'ward', ARRAY_FILTER_USE_BOTH));
 
         return $this->create($first, array_map(fn ($r) => $r['start'], $plan['roles']), $replace) + ['missing' => array_map(fn ($role) => CaTruc::ROLES[$role], $missing)];
     }

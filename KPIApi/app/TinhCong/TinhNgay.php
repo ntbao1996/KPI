@@ -10,7 +10,7 @@ use DateTimeImmutable;
  */
 final readonly class TinhNgay
 {
-    /** Nghỉ được cộng giờ như có làm. Các loại khác (KL, off, comp_duty, comp_holiday) không cộng. */
+    /** Nghỉ được cộng giờ như có làm, khi ngày không ghi credited. Các loại khác (KL, off, comp_duty, comp_holiday) không cộng. */
     private const CREDITED = ['P', 'CD', 'comp_sunday'];
 
     private LapKeHoachNgay $planner;
@@ -31,6 +31,7 @@ final readonly class TinhNgay
      *  - exempt: danh sách buổi được miễn đi trễ; exempt_early: buổi được miễn về sớm, có thể bỏ trống
      *  - late_rules, early_rules: các mức đi trễ, về sớm của ngày đó (MocTreService::on); bỏ trống thì theo rules
      *  - leaves: [am => loại nghỉ, ...]: P, CD, KL, off (nghỉ tuần), comp_duty, comp_sunday, comp_holiday; có thể bỏ trống
+     *  - credited: các loại nghỉ được cộng giờ trong ngày đó (KyHieuService::paidOn); bỏ trống thì theo CREDITED
      *  - overtimes: [[phút, phút], ...] giờ làm thêm khai trong ngày; có thể bỏ trống
      *
      * @param  array<string, array>  $days  khóa Y-m-d, liên tục; nên dư một ngày ở hai đầu để đủ ca trực qua đêm
@@ -84,7 +85,7 @@ final readonly class TinhNgay
                 }
             }
             foreach ($plan[$date]['leaves'] as $name => [$start, $end]) {
-                $row['sessions'][$name] = $this->leave($day['leaves'][$name], $start, $end, $offset, $day['holiday']);
+                $row['sessions'][$name] = $this->leave($day['leaves'][$name], $start, $end, $offset, $day['holiday'], $day['credited'] ?? self::CREDITED);
             }
             ksort($row['sessions']);
             if ($plan[$date]['declared']) {
@@ -135,11 +136,11 @@ final readonly class TinhNgay
     }
 
     /** Ngày lễ đã trừ khỏi mức chuẩn nên nghỉ vào ngày đó không cộng giờ. */
-    private function leave(string $type, int $start, int $end, int $offset, bool $holiday): array
+    private function leave(string $type, int $start, int $end, int $offset, bool $holiday, array $credited): array
     {
         return [
             'from' => $this->clock($start - $offset), 'to' => $this->clock($end - $offset), 'in' => null, 'out' => null,
-            'status' => 'leave', 'leave' => $type, 'minutes' => ! $holiday && in_array($type, self::CREDITED, true) ? $end - $start : 0,
+            'status' => 'leave', 'leave' => $type, 'minutes' => ! $holiday && in_array($type, $credited, true) ? $end - $start : 0,
             'late' => 0, 'late_level' => null, 'early' => 0, 'early_level' => null,
         ];
     }

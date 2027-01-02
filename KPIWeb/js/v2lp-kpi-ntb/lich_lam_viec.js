@@ -1,12 +1,13 @@
 function view() {
   const WEEKDAYS = ['', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-  const LEAVES = { P: 'nghỉ phép', CD: 'nghỉ chế độ', KL: 'không lương', off: 'nghỉ tuần', comp_duty: 'bù trực', comp_sunday: 'bù CN', comp_holiday: 'bù lễ' };
   const empty = () => ({ from: '', to: '' });
   return page({
+    ...markBox(),
     tab: param('tab') || (param('period') ? 'fixed' : 'actual'), WEEKDAYS,
     data: null, periodId: param('period'), form: { name: '', starts_on: '', copy_from: '' },
     week: null, date: param('date'), q: '', department: '', pick: { s: { am: empty(), pm: empty() } },
-    init() { this.run(() => this.open()); },
+    init() { this.run(async () => { await this.loadMarks(); await this.open(); }); },
+    remarked() { return this.open(); },
     open() { return this.tab === 'fixed' ? this.load() : this.loadWeek(); },
     show(tab) { return this.run(() => { this.tab = tab; return this.open(); }); },
 
@@ -25,15 +26,29 @@ function view() {
       this.date = week.week;
       remember('lich_lam_viec', { tab: 'actual', date: this.date });
     },
-    /** Chữ trong một ô: ký hiệu ở trên, trực hoặc đơn nghỉ ở dưới. */
+    /** Chữ trong một ô: buổi làm và ký hiệu nghỉ ở trên, trực ở dưới. */
     cell(week, { date, weekday }, d) {
       const label = `${WEEKDAYS[weekday]} ${dmy(date)}`;
-      if (!d) return { date, label, working: false, text: '', sub: '', look: '', title: 'Chưa vào làm hoặc đã nghỉ việc' };
+      if (!d) return { date, label, working: false, parts: [], subs: [], look: '', title: 'Chưa vào làm hoặc đã nghỉ việc' };
       const times = [d.slots.am, d.slots.pm].filter(Boolean).map((s) => `${s.from}–${s.to}`);
-      const text = d.mark === 'custom' ? times.join(', ') : d.mark === 'full' ? (d.sessions === 2 ? 'Cả ngày' : d.slots.am ? 'Sáng' : d.slots.pm ? 'Chiều' : '-') : d.mark === 'holiday' && d.sessions === 1 ? 'LỄ/2' : week.marks[d.mark];
-      const sub = [d.duty && (d.duty === 'leader' ? 'trực lãnh đạo' : 'trực'), d.after_duty && 'ra trực', ...d.leave.map((l) => LEAVES[l] ?? l)].filter(Boolean).join(', ');
-      const look = d.leave.length ? 'leave' : { am: 'half', am_holiday: 'rest', holiday: 'rest', off: 'rest', custom: 'half' }[d.mark] ?? '';
-      return { ...d, date, label, working: true, text, sub, look: [look, d.duty && 'duty'].filter(Boolean).join(' '), title: times.length ? times.join(', ') : 'Không làm' };
+      const word = (text) => ({ text, color: '', title: '' });
+      const half = d.sessions < 2;
+      const off = Object.entries(d.leave); // [buổi, loại nghỉ]
+      const works = ['am', 'pm'].filter((s) => d.slots[s] && !d.leave[s]);
+      const after = d.after_duty && d.sessions === 2 && works.length === 2;
+      const sameLeave = off.length === 2 && off[0][1] === off[1][1];
+      const known = (key) => this.marks.items.some((i) => i.key === key);
+      const parts = [
+        ...(d.mark === 'custom' ? [word(times.join(', '))] : after ? [this.markOf('after')] : works.length === 2 ? [word('Cả ngày')] : works[0] === 'am' ? [word(half ? 'Sáng' : 'S')] : works[0] === 'pm' ? [word('Chiều')] : []),
+        ...(d.mark === 'holiday' ? [this.markOf('holiday', half)] : d.mark === 'am_holiday' ? [this.markOf('holiday', true)] : d.mark === 'off' ? [word('Nghỉ')] : []),
+        ...(sameLeave ? off.slice(0, 1) : off).filter(([, key]) => known(key)).map(([, key]) => this.markOf(key, !sameLeave)),
+      ];
+      // Nghỉ tuần, nghỉ bù không có ký hiệu nên ghi bằng chữ ở dòng dưới.
+      const plain = [...new Set(off.map(([, key]) => key))].filter((key) => !known(key)).map((key) => word(this.markOf(key).text));
+      if (!parts.length) parts.push(word(plain.length ? 'Nghỉ' : '-'));
+      const subs = [...(d.duty === 'leader' ? [word('trực lãnh đạo')] : d.duty ? [this.markOf(d.duty === 'ward' ? 'ward' : 'duty')] : []), ...(d.after_duty ? [word('ra trực')] : []), ...plain];
+      const look = d.mark === 'off' ? 'rest' : d.mark === 'custom' || (works.length === 1 && !half) ? 'half' : '';
+      return { ...d, date, label, working: true, parts, subs, look, title: [times.length ? times.join(', ') : 'Không làm', ...[...parts, ...subs].map((p) => p.title)].filter(Boolean).join('. ') };
     },
     openWeek(date) { return this.run(() => { this.date = date; return this.loadWeek(); }); },
     get departments() { return [...new Set(this.week.people.map((e) => e.department).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi')); },
@@ -45,12 +60,12 @@ function view() {
     get options() {
       const hints = { full: 'Theo lịch cố định', am: 'Chỉ làm sáng', off: 'Không làm, không bù lễ', holiday: 'Nghỉ bù ngày lễ', am_holiday: 'Làm sáng, chiều bù lễ', custom: 'Ngày không có lịch cố định' };
       const keys = this.pick.sessions === 0 ? ['full', 'custom'] : this.pick.sessions === 1 ? ['full', 'off', 'holiday'] : ['full', 'am', 'off', 'holiday', 'am_holiday'];
-      return keys.map((k) => (k === 'full' && !this.pick.sessions ? [k, 'Không làm', 'Theo lịch cố định'] : k === 'holiday' && this.pick.sessions === 1 ? [k, 'LỄ/2', hints[k]] : [k, this.week.marks[k], hints[k]]));
+      return keys.map((k) => (k === 'full' && !this.pick.sessions ? [k, 'Không làm', 'Theo lịch cố định'] : k === 'holiday' && this.pick.sessions === 1 ? [k, this.markOf('holiday', true).text, hints[k]] : k === 'full' && this.pick.after ? [k, `${this.markOf('after').text} (cả ngày)`, 'Ra trực, làm cả buổi chiều'] : [k, this.week.marks[k], hints[k]]));
     },
     edit(e, c) {
       this.errors = [];
       const own = c.mark === 'custom' ? c.slots : {};
-      this.pick = { id: e.id, name: e.name, date: c.date, label: c.label, mark: c.mark, sessions: c.sessions, reason: '', s: { am: { ...(own.am ?? empty()) }, pm: { ...(own.pm ?? empty()) } } };
+      this.pick = { id: e.id, name: e.name, date: c.date, label: c.label, mark: c.mark, sessions: c.sessions, after: c.after_duty && c.sessions === 2, reason: '', s: { am: { ...(own.am ?? empty()) }, pm: { ...(own.pm ?? empty()) } } };
       this.$refs.day.showModal();
     },
     saveDay() {

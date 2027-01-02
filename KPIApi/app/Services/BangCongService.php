@@ -68,7 +68,7 @@ final readonly class BangCongService
         [$first, $last] = [$start->format('Y-m-d'), $end->format('Y-m-d')];
 
         $calendar = NgayLich::whereBetween('date', [$first, $last])->get()->keyBy('date');
-        $duties = CaTruc::where('role', '!=', 'leader')->whereIn('employee_id', $ids)->whereBetween('date', [$first, $last])->get()->groupBy('employee_id')->map->pluck('date');
+        $duties = CaTruc::where('role', '!=', 'leader')->whereIn('employee_id', $ids)->whereBetween('date', [$first, $last])->get()->groupBy('employee_id')->map->pluck('role', 'date');
         $exemptions = NgoaiLe::whereIn('employee_id', $ids)->get()->groupBy('employee_id');
         $periods = DotLich::orderByDesc('starts_on')->get();
         $schedules = LichLamViec::whereIn('employee_id', $ids)->get()->groupBy(['employee_id', 'schedule_period_id']);
@@ -83,6 +83,7 @@ final readonly class BangCongService
         $waived = PhanHoi::where('decision', 'waived')->whereIn('employee_id', $ids)->whereBetween('date', $range)->toBase()->get(['employee_id', 'date', 'session', 'kind'])->groupBy('employee_id');
 
         $faultRules = ['late' => $this->faultRules->history('late'), 'early' => $this->faultRules->history('early')];
+        $credited = array_map(fn ($date) => [...KyHieuService::paidOn($date), 'comp_sunday'], array_combine(array_keys($dates), array_keys($dates)));
         $calculator = new TinhNgay(config('cham_cong.rules'));
         $now = now()->toDateTimeString();
         $result = [];
@@ -104,13 +105,14 @@ final readonly class BangCongService
                     ...$slots,
                     'holiday' => $calendar[$date]->is_holiday ?? false,
                     'surgery' => $calendar[$date]->has_surgery ?? null,
-                    'duty' => $working && ($duties[$e->id] ?? collect())->contains($date),
+                    'duty' => $working && isset($duties[$e->id][$date]),
                     'exempt' => ($exemptions[$e->id] ?? collect())->filter->covers($date)->flatMap->sessions()
                         ->concat($on('exempt', $date)->where('fault', 'late')->pluck('session'))->unique()->values()->all(),
                     'late_rules' => MocTreService::on('late', $date, $faultRules['late']),
                     'early_rules' => MocTreService::on('early', $date, $faultRules['early']),
                     'exempt_early' => $on('exempt', $date)->where('fault', 'early')->pluck('session')->all(),
                     'leaves' => $this->leaves($rests[$date] ?? collect(), $calendar[$date]->is_holiday ?? false ? null : $long->first(fn ($r) => $r->date <= $date && $r->ends_on >= $date)),
+                    'credited' => $credited[$date],
                     'overtimes' => $on('overtime', $date)->map(fn ($r) => [$r->starts_min, $r->ends_min])->values()->all(),
                 ];
             }
@@ -124,6 +126,11 @@ final readonly class BangCongService
             foreach ($rows as $date => $row) {
                 $rows[$date]['corrections'] = $extra->filter(fn ($at) => str_starts_with($at, $date))->map(fn ($at) => substr($at, 11, 5))->values()->all();
                 $rows[$date]['edits'] = $edits->filter(fn ($p) => str_starts_with($p->fixed_at, $date))->map(fn ($p) => substr($p->original_at, 11, 5).' → '.substr($p->fixed_at, 11, 5))->values()->all();
+                // Chỉ để ghi ký hiệu: loại ca trực, ra trực có làm chiều, số buổi nghỉ bù lễ xếp trong lịch tuần.
+                $row['duty'] && $rows[$date]['duty']['role'] = $duties[$e->id][$date];
+                $rows[$date]['after_duty'] = count($row['sessions']) === 2 && $row['sessions']['pm']['status'] === 'ok' && ($days[Carbon::parse($date)->subDay()->format('Y-m-d')]['duty'] ?? false);
+                $week = $weekly[$e->id][$date] ?? null;
+                $rows[$date]['holiday_rest'] = $week ? LichThucTeService::holidaySessions($week->mark, $week->fixed) : 0;
             }
             // Lần được không ghi nhận vẫn giữ số phút và tên mức, chỉ không tính lỗi.
             foreach ($waived[$e->id] ?? [] as $w) {
@@ -132,7 +139,7 @@ final readonly class BangCongService
                 }
             }
             $rows = $this->dropUnearned($rows, $mine['comp'] ?? collect());
-            $result[$e->id] = array_filter($rows, fn ($r, $date) => $inRange($date) && ($r['sessions'] || $r['duty'] || $r['punches'] || $r['overtime']), ARRAY_FILTER_USE_BOTH);
+            $result[$e->id] = array_filter($rows, fn ($r, $date) => $inRange($date) && ($r['sessions'] || $r['duty'] || $r['punches'] || $r['overtime'] || $r['holiday_rest']), ARRAY_FILTER_USE_BOTH);
         }
 
         return $result;

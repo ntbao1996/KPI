@@ -166,16 +166,53 @@ function session() {
   };
 }
 
+/** Màu có sẵn thì dùng class, màu tự chọn #rrggbb thì tô trực tiếp và lấy chữ đen hoặc trắng cho dễ đọc. */
+const tint = (color) => (!color || color[0] === '#' ? '' : `mau-${color}`);
+function paint(color) {
+  if (!color || color[0] !== '#') return { 'background-color': '', color: '' };
+  const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
+  return { 'background-color': color, color: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#000' : '#fff' };
+}
+
+/** Quy tắc ghi dùng chung cho lịch làm việc và chấm công, với app/quy_tac_ghi.php và app/chu_thich.php. Trang gọi phải có remarked() để tải lại. */
+const markBox = () => ({
+  marks: null, markForm: null, tint, paint,
+  async loadMarks() { this.marks = await api('GET', '/timesheets/marks'); },
+  /** Nhãn của một ký hiệu. Loại không có ký hiệu (nghỉ tuần, nghỉ bù) thì ghi bằng chữ. */
+  markOf(key, half = false) {
+    const plain = { off: 'nghỉ tuần', comp_duty: 'nghỉ bù trực', comp_sunday: 'nghỉ bù Chủ nhật', comp_holiday: 'nghỉ bù lễ', comp_unearned: 'nghỉ bù không được tính' };
+    const m = this.marks?.items.find((i) => i.key === key);
+    return m ? { text: m.code + (half ? '/2' : ''), color: m.color, title: half ? `${m.name}, một buổi` : m.name } : { text: plain[key] ?? 'nghỉ', color: '', title: plain[key] ?? '' };
+  },
+  openMarks() {
+    this.errors = [];
+    const now = new Date();
+    this.markForm = { from: `${now.toLocaleDateString('sv').slice(0, 8)}01`, items: this.marks.items.map((i) => ({ ...i, note: i.note ?? '', was: i.paid })) };
+    this.$nextTick(() => this.$refs.marks.showModal());
+  },
+  addMark() {
+    const list = this.markForm.items;
+    const color = Object.keys(this.marks.colors).find((c) => !list.some((i) => i.color === c)) ?? 'xam';
+    list.push({ key: null, temp: Date.now(), code: '', name: '', note: '', color, paid: false, group: 'leave', locked: false });
+  },
+  /** Đổi hưởng lương của loại nghỉ đang có thì phải chọn ngày áp dụng. */
+  paidChanged() { return this.markForm.items.some((i) => i.key && i.group === 'leave' && i.paid !== i.was); },
+  saveMarks() {
+    return this.run(async () => {
+      const items = this.markForm.items.map(({ key, code, name, note, color, paid }) => ({ key, code, name, note: note || null, color, paid }));
+      const { message } = await api('PUT', '/timesheets/marks', { items, from: this.paidChanged() ? this.markForm.from : null });
+      await this.loadMarks();
+      this.$refs.marks.close();
+      await this.remarked();
+      return message;
+    });
+  },
+});
+
 /** Phản hồi và xử lý một lần đi trễ, về sớm, dùng với app/hop_tre_som.php. Trang gọi phải có refetch() để tải lại dữ liệu. */
 const faultBox = () => ({
   box: null,
-  /** Màu có sẵn thì dùng class, màu tự chọn #rrggbb thì tô trực tiếp và lấy chữ đen hoặc trắng cho dễ đọc. */
-  tint: (color) => (color[0] === '#' ? '' : `mau-${color}`),
-  paint(color) {
-    if (color[0] !== '#') return { 'background-color': '', color: '' };
-    const [r, g, b] = [1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.2);
-    return { 'background-color': color, color: 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? '#000' : '#fff' };
-  },
+  tint, paint,
   faultLine: (x) => `${x.kind === 'late' ? 'Đi trễ' : 'Về sớm'} ${x.minutes} phút, buổi ${x.session === 'am' ? 'sáng' : 'chiều'} ${dmy(x.date)}`,
   /** Ai, lúc nào: "Trần A, 08:05 06/01/2027". */
   signed: (name, at) => `${name}, ${at.slice(11)} ${dmy(at)}`,

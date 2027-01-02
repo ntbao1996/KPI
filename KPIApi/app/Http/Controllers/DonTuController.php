@@ -8,6 +8,7 @@ use App\Models\NhanVien;
 use App\Models\User;
 use App\Services\BangCongService;
 use App\Services\DuyetDonService;
+use App\Services\KyHieuService;
 use App\Services\NghiBuService;
 use App\Services\TaoDonService;
 use Illuminate\Http\JsonResponse;
@@ -61,7 +62,7 @@ class DonTuController extends Controller
 
         return response()->json([
             'employee_id' => $employee?->id, 'month' => $first->format('Y-m'),
-            'kinds' => DonTu::KINDS, 'leaves' => DonTu::LEAVES,
+            'kinds' => DonTu::KINDS, 'leaves' => collect(KyHieuService::leaves())->map(fn ($name, $key) => $key === 'off' ? $name : "{$name} (".KyHieuService::code($key).')'),
             'sources' => $employee ? array_map(fn ($s) => $s + ['label' => DonTu::SOURCES[$s['type']]], $comp->sources($employee, $first)) : [],
             'people' => $others ? NhanVien::orderBy('name')->get(['id', 'name']) : [],
         ]);
@@ -76,7 +77,7 @@ class DonTuController extends Controller
             'ends_on' => ['nullable', 'date_format:Y-m-d', 'prohibited_unless:kind,leave', ...($request->filled('date') ? ['after_or_equal:date'] : [])],
             // Nghỉ nhiều ngày thì luôn là cả ngày.
             'session' => ($request->filled('ends_on') ? '' : 'required_if:kind,leave,comp,exempt|').'nullable|in:am,pm,all',
-            'leave_type' => 'required_if:kind,leave|nullable|in:'.implode(',', array_keys(DonTu::LEAVES)),
+            'leave_type' => 'required_if:kind,leave|nullable|in:'.implode(',', array_keys(KyHieuService::leaves())),
             'from' => 'required_if:kind,overtime,punch|nullable|date_format:H:i',
             'to' => 'required_if:kind,overtime|nullable|date_format:H:i',
             'source_type' => 'required_if:kind,comp|nullable|in:'.implode(',', array_keys(DonTu::SOURCES)),

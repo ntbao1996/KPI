@@ -26,13 +26,16 @@ function view() {
       return this.run(() => this.load());
     },
     of: (d, role) => d.duties.filter((p) => p.role === role),
-    /** Loại trực đã xếp ít nhất một đêm; loại chưa xếp gì thì không tô từng ô. */
-    started(role) { return this.data.days.some((d) => this.of(d, role).length); },
+    /** Loại trực đã xếp ít nhất một đêm; loại chưa xếp gì và trực khoa thì không tô từng ô. */
+    started(role) { return role !== 'ward' && this.data.days.some((d) => this.of(d, role).length); },
+    /** Cột loại trực cần hiện: trực khoa chỉ hiện ở tháng có xếp. */
+    usedRoles() { return Object.entries(this.data.roles).filter(([role]) => role !== 'ward' || this.data.days.some((d) => this.of(d, role).length)); },
     /** Những gì còn thiếu của tháng. */
     missing() {
       const { days, roles } = this.data;
       if (!days.some((d) => d.duties.length)) return ['Tháng này chưa có ca trực nào. Bấm Tạo tự động hoặc Nạp lịch để xếp cả tháng.'];
-      const nights = Object.entries(roles).map(([role, label]) => [label, days.filter((d) => !this.of(d, role).length).length]).filter(([, n]) => n);
+      // Trực khoa không phải đêm nào cũng có.
+      const nights = Object.entries(roles).filter(([role]) => role !== 'ward').map(([role, label]) => [label, days.filter((d) => !this.of(d, role).length).length]).filter(([, n]) => n);
       const unmarked = days.filter((d) => d.surgery === '').length;
       return [
         ...(nights.length ? [`Chưa có người trực: ${nights.map(([label, n]) => `${label} ${n === days.length ? 'cả tháng' : `${n} đêm`}`).join(', ')}.`] : []),

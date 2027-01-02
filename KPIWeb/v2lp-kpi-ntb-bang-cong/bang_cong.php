@@ -1,7 +1,8 @@
-<p role="group" aria-label="Cách xem">
+<div class="view-bar"><p role="group" aria-label="Cách xem">
   <button type="button" :class="{ alt: mode !== 'day' }" :aria-pressed="mode === 'day'" :disabled="busy" @click="show('day')" data-icon="ds">Theo ngày</button>
   <button type="button" :class="{ alt: mode !== 'month' }" :aria-pressed="mode === 'month'" :disabled="busy" @click="show('month')" data-icon="lich">Theo tháng</button>
 </p>
+<button type="button" class="alt" :disabled="busy || !marks" @click="openMarks()" data-icon="ds" title="Ký hiệu dùng chung cho lịch làm việc và chấm công">Quy tắc ghi</button></div>
 <div x-show="mode === 'day'">
 <form class="row" @submit.prevent="load()">
   <label>Từ ngày<input type="date" x-model="f.from"></label>
@@ -27,10 +28,10 @@
         <template x-for="r in cut(rows, 'day')" :key="`${r.employee_id}-${r.date}`">
           <tr>
             <td x-text="`${weekday(r.date)} ${dmy(r.date)}`"></td><td><div x-text="r.name"></div><div class="muted" x-text="`Mã ${r.code}`"></div></td>
-            <td><template x-for="s in parts(r)" :key="s.key"><div><span x-text="`${s.name} ${s.from}–${s.to}`"></span> <span :class="bad(s.status) ? 'error' : 'muted'" x-show="s.label" x-text="s.label"></span></div></template></td>
+            <td><template x-for="s in parts(r)" :key="s.key"><div><span x-text="`${s.name} ${s.from}–${s.to}`"></span> <span :class="bad(s.status) ? 'error' : 'muted'" x-show="s.label" x-text="s.label"></span><template x-if="s.mark"><span :class="s.mark.color ? ['tag', tint(s.mark.color)] : 'muted'" :style="paint(s.mark.color)" x-text="s.mark.text" :title="s.mark.title"></span></template></div></template></td>
             <td><span class="times" x-text="r.punches.join('  ')"></span><div class="muted" x-show="r.corrections.length" x-text="`Bổ sung: ${r.corrections.join(', ')}`"></div><div class="muted" x-show="r.edits.length" x-text="`Chỉnh giờ: ${r.edits.join(', ')}`"></div></td>
             <td class="wrap"><template x-for="x in faults(r)" :key="x.text"><div :class="x.bad ? 'error' : 'muted'" x-text="x.text"></div></template></td>
-            <td class="wrap"><span :class="{ error: bad(r.duty?.status) }" x-text="duty(r.duty)"></span><div x-show="r.overtime" x-text="overtime(r.overtime)"></div></td>
+            <td class="wrap"><template x-for="m in dayMarks(r)" :key="m.text"><span class="day-mark"><span :class="m.color ? ['tag', tint(m.color)] : 'muted'" :style="paint(m.color)" x-text="m.text" :title="m.title"></span></span></template><span :class="{ error: bad(r.duty?.status) }" x-text="duty(r.duty)"></span><div x-show="r.overtime" x-text="overtime(r.overtime)"></div></td>
             <td class="num" x-text="hours(r.work_minutes)"></td>
             <td class="wrap"><div class="error" x-show="r.review.length" x-text="`Lượt chưa rõ: ${r.review.join(', ')}`"></div><template x-for="n in r.notes" :key="n"><div class="warn" x-text="NOTES[n] ?? n"></div></template></td>
           </tr>
@@ -39,6 +40,7 @@
       </tbody>
     </table></div>
 <?php phan_trang('rows', 'day') ?>
+<?php require __DIR__.'/../app/chu_thich.php' ?>
   </div>
 </template>
 </div>
@@ -128,3 +130,4 @@
   </div>
 </template>
 </div>
+<?php require __DIR__.'/../app/quy_tac_ghi.php' ?>

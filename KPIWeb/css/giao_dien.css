@@ -210,10 +210,23 @@ body.guest form.row .secret button.link { width: auto; height: 100%; }
 @media (min-width: 1200px) { .panel.schedule.weekly .table { max-height: none; overflow: visible; } }
 @media (min-width: 1400px) { .panel.schedule .table { max-height: none; overflow: visible; } }
 
+/* Quy tắc ghi: ký hiệu dùng chung */
+.view-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 16px; }
+.view-bar [role="group"] { margin: 0; }
+.marks-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 12px 0; font-size: 13px; }
+.codes { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px 4px; }
+.codes .tag { padding: 0 6px; font-weight: 600; }
+.day-mark { display: inline-block; margin: 0 6px 2px 0; }
+.marks-form input.code { width: 72px; min-width: 0; text-transform: uppercase; }
+.marks-form textarea { width: 100%; min-width: 220px; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--ink); border: 1px solid #b9c5cf; border-radius: 6px; resize: vertical; }
+.marks-form :is(input, textarea):disabled { background: transparent; border-color: transparent; resize: none; opacity: 1; }
+.marks-form label.check { margin: 0; color: var(--ink); }
+
 /* Lịch tuần: mỗi ô là một ngày của một người */
 .week :is(th, td):not(:first-child, .num) { text-align: center; }
 .week tbody td { padding: 5px 6px; }
 .week tbody td:first-child { padding-left: 10px; }
+.week small.codes:not([hidden]) { display: flex; }
 .week small { display: block; color: var(--soft); font-weight: 400; }
 td button.slot { display: grid; place-content: center; width: 100%; min-width: 76px; height: auto; min-height: 32px; padding: 4px 8px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--ink); font-weight: 400; line-height: 1.4; text-align: center; }
 td button.slot:hover:not(:disabled) { border-color: var(--blue); }

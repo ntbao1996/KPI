@@ -13,6 +13,7 @@ use App\Http\Controllers\FileLichTrucController;
 use App\Http\Controllers\KetNoiApiController;
 use App\Http\Controllers\KhoaPhongController;
 use App\Http\Controllers\KhoaPhongNgoaiController;
+use App\Http\Controllers\KyHieuController;
 use App\Http\Controllers\LichLamViecController;
 use App\Http\Controllers\LichThucTeController;
 use App\Http\Controllers\LichTrucController;
@@ -52,6 +53,7 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
         Route::get('/timesheets/monthly', [BangCongThangController::class, 'index']);
         Route::get('/timesheets/monthly/{employee}', [BangCongThangController::class, 'show']);
 
+        Route::get('/timesheets/marks', [KyHieuController::class, 'show']);
         Route::get('/timesheets/mine', CongCuaToiController::class);
         // Ai xử lý được cho ai nằm ở PhanHoiService.
         Route::get('/timesheets/notices', [PhanHoiController::class, 'index']);
@@ -85,6 +87,9 @@ Route::middleware([TieuDeBaoMat::class, ChiMayChu::class, BatBuocAjax::class, En
     $need('timesheets.rules', function () {
         Route::put('/timesheets/late-rule', [MocTreController::class, 'update'])->defaults('kind', 'late');
         Route::put('/timesheets/early-rule', [MocTreController::class, 'update'])->defaults('kind', 'early');
+    });
+    $need('timesheets.marks', function () {
+        Route::put('/timesheets/marks', [KyHieuController::class, 'update']);
     });
     $need('timesheets.reopen', function () {
         Route::post('/closings/{month}/reopen', [ChotThangController::class, 'reopen']);

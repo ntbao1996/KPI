@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\KyHieuService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,8 +12,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DonTu extends Model
 {
     public const KINDS = ['leave' => 'Nghỉ', 'comp' => 'Nghỉ bù', 'overtime' => 'Làm thêm', 'holiday' => 'Làm ngày lễ', 'punch' => 'Bổ sung giờ', 'exempt' => 'Miễn một buổi'];
-
-    public const LEAVES = ['off' => 'Nghỉ tuần', 'P' => 'Nghỉ phép', 'CD' => 'Nghỉ chế độ', 'KL' => 'Nghỉ không lương'];
 
     public const SOURCES = ['duty' => 'ca trực', 'sunday' => 'chiều Chủ nhật', 'holiday' => 'ngày lễ'];
 
@@ -74,7 +73,7 @@ class DonTu extends Model
         $session = self::SESSIONS[$this->session] ?? '';
 
         return match ($this->kind) {
-            'leave' => self::LEAVES[$this->leave_type].': '.($this->ends_on ? "{$at} đến {$day($this->ends_on)}" : "{$session} {$at}"),
+            'leave' => (KyHieuService::leaves()[$this->leave_type] ?? 'Nghỉ').': '.($this->ends_on ? "{$at} đến {$day($this->ends_on)}" : "{$session} {$at}"),
             'comp' => "Nghỉ bù: {$session} {$at}, bù cho ".self::SOURCES[$this->source_type].' '.$day($this->source_date),
             'overtime' => 'Làm thêm: '.LichLamViec::clock($this->starts_min).'–'.LichLamViec::clock($this->ends_min)." {$at}",
             'holiday' => "Ghi làm thêm ngày lễ {$at}",

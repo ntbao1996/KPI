@@ -29,20 +29,20 @@
             <tr><th>Ngày</th><template x-for="d in block" :key="d.date"><th :class="{ today: d.date === data.today }"><button type="button" :disabled="!can('calendar.edit')" @click="openDay(d.date)" x-text="dmy(d.date).slice(0, 5)" :title="`Sửa ngày ${dmy(d.date)}`"></button></th></template></tr>
             <tr><th>Thứ</th><template x-for="d in block" :key="d.date"><td :class="{ holiday: d.is_holiday, surgery: !d.is_holiday && d.has_surgery }" x-text="WEEKDAYS[d.weekday]" :title="d.note"></td></template></tr>
           </thead>
-          <tbody><template x-for="[role, label] in Object.entries(data.roles)" :key="role"><tr><th x-text="label"></th><template x-for="d in block" :key="d.date"><td @click="can('calendar.edit') && openDay(d.date)" :class="{ empty: started(role) && !of(d, role).length }"><template x-for="p in of(d, role)" :key="p.id"><div x-text="p.short" :title="p.name"></div></template></td></template></tr></template></tbody>
+          <tbody><template x-for="[role, label] in usedRoles()" :key="role"><tr><th x-text="label"></th><template x-for="d in block" :key="d.date"><td @click="can('calendar.edit') && openDay(d.date)" :class="{ empty: started(role) && !of(d, role).length }"><template x-for="p in of(d, role)" :key="p.id"><div x-text="p.short" :title="p.name"></div></template></td></template></tr></template></tbody>
         </table></div></template>
         <p class="muted legend"><span class="surgery">Nền vàng</span> ngày có mổ <span class="holiday">Chữ đỏ</span> ngày lễ <span class="screen"><span class="empty">Nền đỏ nhạt</span> chưa có người trực<span x-show="can('calendar.edit')">. Bấm vào một ngày để sửa.</span></span></p>
       </section>
     </template>
     <template x-if="show === 'ngay'">
       <div class="table"><table class="days">
-        <thead><tr><th>Ngày</th><th>Lễ</th><th>Mổ</th><th>Ghi chú</th><template x-for="[key, label] in Object.entries(data.roles)" :key="key"><th x-text="label"></th></template><th x-show="can('calendar.edit')"></th></tr></thead>
+        <thead><tr><th>Ngày</th><th>Lễ</th><th>Mổ</th><th>Ghi chú</th><template x-for="[key, label] in usedRoles()" :key="key"><th x-text="label"></th></template><th x-show="can('calendar.edit')"></th></tr></thead>
         <tbody><template x-for="d in data.days" :key="d.date"><tr :class="{ today: d.date === data.today }">
           <td><b x-text="`${WEEKDAYS[d.weekday]} ${dmy(d.date).slice(0, 5)}`" :class="{ holiday: d.is_holiday }"></b><div class="muted" x-show="d.duty_type !== 'normal'" x-text="DUTY[d.duty_type]"></div></td>
           <td><input type="checkbox" x-model="d.is_holiday" :disabled="busy || !can('calendar.edit')" @change="saveDay(d)" :aria-label="`${dmy(d.date)} là ngày lễ`"></td>
           <td><select x-model="d.surgery" :disabled="busy || !can('calendar.edit')" @change="saveDay(d)" :class="{ warn: d.weekday === 5 && d.surgery === '' }" :aria-label="`Mổ ngày ${dmy(d.date)}`"><option value="">Chưa ghi</option><option value="1">Có mổ</option><option value="0">Không mổ</option></select></td>
           <td><input x-model="d.note" maxlength="255" :disabled="busy || !can('calendar.edit')" @change="saveDay(d)" :aria-label="`Ghi chú ngày ${dmy(d.date)}`"></td>
-          <template x-for="role in Object.keys(data.roles)" :key="role"><td :class="{ empty: started(role) && !of(d, role).length }"><template x-for="p in of(d, role)" :key="p.id"><div x-text="p.name"></div></template></td></template>
+          <template x-for="[role] in usedRoles()" :key="role"><td :class="{ empty: started(role) && !of(d, role).length }"><template x-for="p in of(d, role)" :key="p.id"><div x-text="p.name"></div></template></td></template>
           <td x-show="can('calendar.edit')"><button type="button" class="alt" :disabled="busy" @click="openDay(d.date)" data-icon="sua" :title="`Sửa người trực ngày ${dmy(d.date)}`">Sửa</button></td>
         </tr></template></tbody>
       </table></div>
@@ -51,8 +51,8 @@
       <div class="totals">
         <h2>Số ca trực trong tháng</h2>
         <div class="table"><table>
-          <thead><tr><th>Tên</th><template x-for="[key, label] in Object.entries(data.roles)" :key="key"><th class="num" x-text="label"></th></template><th class="num">Tổng</th></tr></thead>
-          <tbody><template x-for="(t, i) in cut(data.totals, 'totals')" :key="i"><tr><td x-text="t.name"></td><template x-for="key in Object.keys(data.roles)" :key="key"><td class="num" x-text="t[key] || '-'"></td></template><td class="num"><b x-text="Object.keys(data.roles).reduce((sum, key) => sum + t[key], 0)"></b></td></tr></template></tbody>
+          <thead><tr><th>Tên</th><template x-for="[key, label] in usedRoles()" :key="key"><th class="num" x-text="label"></th></template><th class="num">Tổng</th></tr></thead>
+          <tbody><template x-for="(t, i) in cut(data.totals, 'totals')" :key="i"><tr><td x-text="t.name"></td><template x-for="[key] in usedRoles()" :key="key"><td class="num" x-text="t[key] || '-'"></td></template><td class="num"><b x-text="Object.keys(data.roles).reduce((sum, key) => sum + t[key], 0)"></b></td></tr></template></tbody>
         </table></div>
 <?php phan_trang('data.totals', 'totals') ?>
         <p class="muted">Ca trực từ 17:00 đến 07:00 hôm sau, ghi vào ngày vào trực. Bác sĩ lãnh đạo trực từ xa nên không chấm công, chỉ đếm số ca.</p>

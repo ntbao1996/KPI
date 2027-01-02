@@ -254,7 +254,7 @@ class LichThucTeTest extends TestCase
         LichLamViec::where('weekday', 6)->where('session', 'pm')->delete();
         $this->finalize()->assertOk();
         $this->override('2027-01-16', 'holiday')->assertOk();
-        $this->getJson('/api/actual-schedules?date=2027-01-12')->assertJsonPath('changes.0.after', 'LỄ/2');
+        $this->getJson('/api/actual-schedules?date=2027-01-12')->assertJsonPath('changes.0.after', 'NL/2');
     }
 
     public function test_leader_duty_is_only_counted(): void

@@ -23,7 +23,7 @@ final readonly class FileLichTruc
 
     private const TITLE = 9;
 
-    private const LABELS = ['leader' => 'BS. Trực Lãnh Đạo', 'specialist' => 'BS. Trực chuyên môn', 'nurse' => 'ĐDưỡng TRỰC', 'guard' => 'Bảo vệ TRỰC'];
+    private const LABELS = ['leader' => 'BS. Trực Lãnh Đạo', 'specialist' => 'BS. Trực chuyên môn', 'nurse' => 'ĐDưỡng TRỰC', 'guard' => 'Bảo vệ TRỰC', 'ward' => 'TRỰC KHOA'];
 
     private const WEEKDAYS = [1 => 'THỨ 2', 'THỨ 3', 'THỨ 4', 'THỨ 5', 'THỨ 6', 'THỨ 7', 'CN'];
 
@@ -37,7 +37,7 @@ final readonly class FileLichTruc
         $people = NhanVien::with(['department:id,name', 'workGroup:id,name'])->orderBy('name')->get();
         $short = TenGon::of($people);
         $duties = $blank ? collect() : CaTruc::whereBetween('date', $range)->orderBy('id')->get()->groupBy([fn ($d) => (int) substr($d->date, 8), 'role']);
-        $sheets = [['name' => 'Lịch trực', 'xml' => $this->sheet($first, $duties, NgayLich::whereBetween('date', $range)->get()->keyBy(fn ($d) => (int) substr($d->date, 8)), $short)]];
+        $sheets = [['name' => 'Lịch trực', 'xml' => $this->sheet($first, $duties, NgayLich::whereBetween('date', $range)->get()->keyBy(fn ($d) => (int) substr($d->date, 8)), $short, $blank)]];
         if ($blank) {
             $sheets[] = ['name' => 'Tên nhân viên', 'titles' => ['Ghi tên ở cột đầu vào trang Lịch trực, mỗi ô một người. Giữ nguyên hàng ngày và cột tên loại trực.'],
                 'columns' => ['Ghi trong lịch' => 26, 'Họ và tên' => 30, 'Khoa/phòng' => 32, 'Chức danh' => 28],
@@ -47,7 +47,7 @@ final readonly class FileLichTruc
         return $this->writer->write($sheets);
     }
 
-    private function sheet(Carbon $first, Collection $duties, Collection $marks, array $short): string
+    private function sheet(Carbon $first, Collection $duties, Collection $marks, array $short, bool $blank): string
     {
         $days = $first->daysInMonth;
         $month = $first->format('m/Y');
@@ -70,6 +70,10 @@ final readonly class FileLichTruc
             $add([['NGÀY', self::BOLD], ...array_map(fn ($d) => [sprintf('%02d/%s', $d, $first->format('m')), self::BOLD], $list)], 20);
             $add([['THỨ', self::BOLD], ...array_map(fn ($d) => [self::WEEKDAYS[$first->copy()->day($d)->dayOfWeekIso], ($marks[$d]->is_holiday ?? false) ? self::HOLIDAY : (($marks[$d]->has_surgery ?? false) ? self::SURGERY : self::PLAIN)], $list)], 20);
             foreach (self::LABELS as $role => $label) {
+                // Trực khoa không phải tháng nào cũng có.
+                if ($role === 'ward' && ! $blank && $duties->every(fn ($roles) => ! isset($roles['ward']))) {
+                    continue;
+                }
                 $names = array_map(fn ($d) => ($duties[$d][$role] ?? collect())->map(fn ($x) => TenGon::forRole($short[$x->employee_id], $role))->values()->all(), $list);
                 $lines = max($role === 'nurse' ? 3 : 1, ...array_map('count', $names));
                 $lines > 1 && $merges[] = "A{$line}:A".($line + $lines - 1);

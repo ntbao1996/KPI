@@ -6,11 +6,12 @@
       <div class="month-grid">
         <template x-for="d in ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']" :key="d"><b x-text="d"></b></template>
         <template x-for="n in blanksBefore" :key="`trong-${n}`"><span></span></template>
-        <template x-for="d in calendar" :key="d.date"><button type="button" :class="[d.state, d.date === me.today ? 'today' : '']" :aria-pressed="d.date === day" :aria-label="`${dmy(d.date)}: ${d.text || 'không có lịch'}${d.duty ? ', có ca trực' : ''}`" @click="day = d.date">
-          <strong x-text="+d.date.slice(8)"></strong><small x-text="d.text"></small><i x-show="d.duty">Trực</i>
+        <template x-for="d in calendar" :key="d.date"><button type="button" :class="[d.state, d.date === me.today ? 'today' : '']" :aria-pressed="d.date === day" :aria-label="`${dmy(d.date)}: ${d.text || 'không có lịch'}${d.duty ? `, ${d.duty}` : ''}`" @click="day = d.date">
+          <strong x-text="+d.date.slice(8)"></strong><small x-text="d.text"></small><i x-show="d.duty" x-text="d.duty"></i>
         </button></template>
       </div>
       <p class="month-key"><span class="ok">Đủ lượt</span><span class="fault">Trễ, sớm</span><span class="bad">Thiếu lượt, vắng</span><span class="leave">Nghỉ</span><span class="next">Lịch sắp tới</span></p>
+<?php require __DIR__.'/../app/chu_thich.php' ?>
     </div>
     <section class="tile" aria-live="polite">
       <h2 x-text="`${weekday(day)} ${dmy(day)}`"></h2>

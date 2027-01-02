@@ -1,7 +1,8 @@
-<p role="group" aria-label="Loại lịch">
+<div class="view-bar"><p role="group" aria-label="Loại lịch">
   <button type="button" :class="{ alt: tab !== 'actual' }" :aria-pressed="tab === 'actual'" :disabled="busy" @click="show('actual')" data-icon="lich" title="Lịch từng tuần: ai làm, nghỉ, trực ngày nào">Thực tế</button>
   <button type="button" :class="{ alt: tab !== 'fixed' }" :aria-pressed="tab === 'fixed'" :disabled="busy" @click="show('fixed')" data-icon="nguoi" title="Giờ làm lặp lại hằng tuần của từng người, dùng để tính trễ, sớm">Cố định</button>
 </p>
+<button type="button" class="alt" :disabled="busy || !marks" @click="openMarks()" data-icon="ds" title="Ký hiệu dùng chung cho lịch làm việc và chấm công">Quy tắc ghi</button></div>
 <template x-if="tab === 'actual' && week">
   <div>
     <p class="msg warn" x-show="week.remind && week.remind !== week.week"><span x-text="`Chưa chốt lịch tuần sau, bắt đầu ${dmy(week.remind)}.`"></span> <button type="button" class="link" :disabled="busy" @click="openWeek(week.remind)" data-icon="lich">Mở tuần sau</button></p>
@@ -24,7 +25,7 @@
           <template x-for="e in cut(shown, 'week')" :key="e.id">
             <tr>
               <td><b x-text="e.name"></b><small x-text="e.group"></small></td>
-              <template x-for="c in e.cells" :key="c.date"><td><button type="button" class="slot" :class="c.look" :disabled="!c.working || !can(week.locked ? 'schedules.override' : 'schedules.edit')" @click="edit(e, c)" :title="c.title"><span x-text="c.text"></span><small x-show="c.sub" x-text="c.sub"></small></button></td></template>
+              <template x-for="c in e.cells" :key="c.date"><td><button type="button" class="slot" :class="c.look" :disabled="!c.working || !can(week.locked ? 'schedules.override' : 'schedules.edit')" @click="edit(e, c)" :title="c.title"><span class="codes"><template x-for="p in c.parts" :key="p.text"><span :class="p.color ? ['tag', tint(p.color)] : ''" :style="paint(p.color)" x-text="p.text"></span></template></span><small class="codes" x-show="c.subs.length"><template x-for="p in c.subs" :key="p.text"><span :class="p.color ? ['tag', tint(p.color)] : ''" :style="paint(p.color)" x-text="p.text"></span></template></small></button></td></template>
               <td class="num" x-text="e.hours"></td>
             </tr>
           </template>
@@ -33,7 +34,8 @@
       </table></div>
 <?php phan_trang('shown', 'week') ?>
     </div>
-    <p class="muted">S: chỉ làm sáng. LỄ: nghỉ bù ngày lễ, trong tháng của ngày lễ. Giờ lấy từ lịch cố định, trỏ vào ô để xem. Ca trực sửa ở <a href="?page=lich_truc" x-show="can('calendar.view')">Lịch trực</a><span x-show="!can('calendar.view')">Lịch trực</span>; nghỉ phép thì làm đơn.</p>
+<?php require __DIR__.'/../app/chu_thich.php' ?>
+    <p class="muted">S: chỉ làm sáng. Nghỉ bù ngày lễ chỉ xếp trong tháng của ngày lễ. Giờ lấy từ lịch cố định, trỏ vào ô để xem. Ca trực sửa ở <a href="?page=lich_truc" x-show="can('calendar.view')">Lịch trực</a><span x-show="!can('calendar.view')">Lịch trực</span>; nghỉ phép thì làm đơn.</p>
     <template x-if="week.changes.length">
       <div>
         <h2>Đã sửa sau khi khóa tuần</h2>
@@ -105,3 +107,4 @@
     </form>
   </div>
 </template>
+<?php require __DIR__.'/../app/quy_tac_ghi.php' ?>

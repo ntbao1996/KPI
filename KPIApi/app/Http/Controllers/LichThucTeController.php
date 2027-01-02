@@ -41,14 +41,14 @@ class LichThucTeController extends Controller
 
         return response()->json([
             'week' => $range[0], 'previous' => $first->copy()->subWeek()->format('Y-m-d'), 'next' => $first->copy()->addWeek()->format('Y-m-d'), 'days' => $days,
-            'marks' => LichThucTeService::MARKS, 'roles' => CaTruc::ROLES, 'locked' => $this->service->isLocked($first), 'started' => $first <= today(),
+            'marks' => LichThucTeService::marks(), 'roles' => CaTruc::ROLES, 'locked' => $this->service->isLocked($first), 'started' => $first <= today(),
             'finalized' => $done ? ['by' => $done->finalizer->name, 'at' => $done->finalized_at] : null,
             // Từ thứ Năm thì nhắc chốt tuần sau.
             'remind' => today()->dayOfWeekIso >= 4 && ! TuanThucTe::where('starts_on', $next->format('Y-m-d'))->exists() ? $next->format('Y-m-d') : null,
             'people' => $people->map(fn (NhanVien $e) => [
                 'id' => $e->id, 'name' => $e->name, 'group' => $e->workGroup?->name, 'department' => $e->department?->name,
                 'hours' => round(array_sum(array_map(fn ($d) => array_sum(array_map(fn ($s) => $s[1] - $s[0], $d['slots'])), $schedule[$e->id])) / 60, 2),
-                'days' => (object) array_map(fn ($d) => ['slots' => $clocks($d['slots']), 'sessions' => count($d['fixed']['normal'])] + collect($d)->only(['mark', 'default', 'duty', 'after_duty'])->all() + ['leave' => array_values(array_unique($d['leave']))], $schedule[$e->id]),
+                'days' => (object) array_map(fn ($d) => ['slots' => $clocks($d['slots']), 'sessions' => count($d['fixed']['normal'])] + collect($d)->only(['mark', 'default', 'duty', 'after_duty'])->all() + ['leave' => (object) array_intersect_key($d['leave'], $d['fixed']['normal'] + $d['slots'])], $schedule[$e->id]),
             ]),
             'changes' => DB::table('actual_schedule_changes as c')->join('employees as e', 'e.id', '=', 'c.employee_id')->join('users as u', 'u.id', '=', 'c.user_id')
                 ->whereBetween('c.date', $range)->orderByDesc('c.id')->get(['c.id', 'c.date', 'c.before', 'c.after', 'c.reason', 'c.created_at', 'e.name as employee', 'u.name as user']),
@@ -69,7 +69,7 @@ class LichThucTeController extends Controller
     private function save(Request $request, NhanVien $employee, string $date, bool $override): JsonResponse
     {
         $data = $request->validate([
-            'mark' => ['required', Rule::in(array_keys(LichThucTeService::MARKS))], 's' => 'array', 's.*.from' => 'nullable|date_format:H:i', 's.*.to' => 'nullable|date_format:H:i',
+            'mark' => ['required', Rule::in(LichThucTeService::MARKS)], 's' => 'array', 's.*.from' => 'nullable|date_format:H:i', 's.*.to' => 'nullable|date_format:H:i',
             'reason' => $override ? 'required|string|max:255' : 'prohibited',
         ], [], ['mark' => 'ký hiệu', 's.*.from' => 'giờ vào', 's.*.to' => 'giờ ra', 'reason' => 'lý do']);
         $day = $this->day($date);

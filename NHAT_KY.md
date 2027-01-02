@@ -4,6 +4,16 @@ Việc mới ghi lên trên. Không ghi tên nhân viên, mật khẩu hay tiề
 
 ## 02/01/2027
 
+**Quy tắc ghi dùng chung cho lịch làm việc và chấm công**
+- Nút Quy tắc ghi ở trang Lịch làm việc và Bảng công, mở cùng một bảng: P, KL, NL, CD, T, TK, RT. Đổi được ký hiệu, tên, ghi chú, màu; thêm được loại nghỉ mới và chọn loại đó khi làm đơn nghỉ.
+- Nghỉ một buổi web tự ghi thêm /2. Lịch tuần, bảng công, trang Thông báo và Excel dùng cùng ký hiệu; Excel có thêm sheet "Quy tắc ghi". LỄ nay ghi là NL.
+- TK: loại trực mới "Trực khoa" trong Lịch trực, 17:00–07:00, 14 giờ, nghỉ chiều hôm sau. Tháng không xếp trực khoa thì web không nhắc thiếu.
+- RT: ngày ra trực làm cả buổi chiều, tính đủ giờ. NL không cộng giờ vì mức chuẩn đã trừ ngày lễ.
+- Đổi hưởng lương phải chọn ngày áp dụng; tháng đã chốt giữ nguyên. Loại nghỉ đã có đơn thì không bỏ được.
+- Quyền mới "timesheets.marks" để sửa, mặc định chỉ quản trị; người khác chỉ xem.
+- Không đổi cấu trúc MySQL, cài đặt nằm ở bảng settings, dòng mark_rules. Quay lại mặc định: xóa dòng này, chỉ khi chưa thêm loại nghỉ mới. Sao lưu trước khi đổi: chamcong_2027-01-02_154222.sql.gz.
+- Kiểm tra: 234 test đạt, gồm 7 test mới; bảng công tháng 12/2026 và 01/2027 giống hệt trước khi đổi; thử trên trình duyệt ở máy tính và khổ điện thoại.
+
 **Sửa giao diện trang Lịch làm việc**
 - Tab Thực tế: bảng dài không còn đè lên phân trang và chữ bên dưới; ngày ở đầu cột thẳng hàng với ô; thanh công cụ nằm một hàng trên màn hình rộng.
 - Tab Cố định: bỏ thanh cuộn lồng nhau trên màn hình rộng, ô chọn đợt lịch nằm liền trên bảng. Màn hình hẹp thì cột tên đứng yên khi kéo ngang.

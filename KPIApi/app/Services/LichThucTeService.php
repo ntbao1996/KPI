@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class LichThucTeService
 {
-    public const MARKS = ['full' => 'Cả ngày', 'am' => 'S', 'off' => 'Nghỉ', 'holiday' => 'LỄ', 'am_holiday' => 'S, LỄ/2', 'custom' => 'Giờ khác'];
+    public const MARKS = ['full', 'am', 'off', 'holiday', 'am_holiday', 'custom'];
 
     private const SESSIONS = ['am' => 'sáng', 'pm' => 'chiều'];
 
@@ -55,8 +55,14 @@ final readonly class LichThucTeService
         };
     }
 
+    /** @return array<string, string> ký hiệu nghỉ lễ lấy từ Quy tắc ghi */
+    public static function marks(): array
+    {
+        return array_combine(self::MARKS, ['Cả ngày', 'S', 'Nghỉ', KyHieuService::code('holiday'), 'S, '.KyHieuService::code('holiday', true), 'Giờ khác']);
+    }
+
     /** Số buổi nghỉ bù lễ mà ký hiệu này dùng. */
-    private static function holidaySessions(string $mark, array $fixed): int
+    public static function holidaySessions(string $mark, array $fixed): int
     {
         return match ($mark) {
             'holiday' => count($fixed['normal']),
@@ -231,7 +237,7 @@ final readonly class LichThucTeService
         }
         $fixed || $this->fail('Ngày này không có lịch cố định nên không cần ghi nghỉ.');
         if (in_array($mark, ['am', 'am_holiday'], true) && count($fixed) < 2) {
-            $this->fail('Ngày này không đủ hai buổi để ghi '.self::MARKS[$mark].'.');
+            $this->fail('Ngày này không đủ hai buổi để ghi '.self::marks()[$mark].'.');
         }
         foreach (array_diff_key($fixed, self::apply($mark, $day['fixed'], null)['normal']) as $session => $time) {
             isset($day['leave'][$session]) && $this->fail('Buổi '.self::SESSIONS[$session].' đã có đơn nghỉ nên để Cả ngày, web tự tính theo đơn.');
@@ -261,10 +267,10 @@ final readonly class LichThucTeService
     public function describe(string $mark, ?array $custom, int $sessions = 2): string
     {
         if ($mark === 'holiday' && $sessions === 1) {
-            return 'LỄ/2';
+            return KyHieuService::code('holiday', true);
         }
 
-        return $mark === 'custom' ? implode(', ', array_map(fn ($s) => LichLamViec::clock($s[0]).'–'.LichLamViec::clock($s[1]), $custom ?? [])) : self::MARKS[$mark];
+        return $mark === 'custom' ? implode(', ', array_map(fn ($s) => LichLamViec::clock($s[0]).'–'.LichLamViec::clock($s[1]), $custom ?? [])) : self::marks()[$mark];
     }
 
     /** @return array<string, array{int, int}> */

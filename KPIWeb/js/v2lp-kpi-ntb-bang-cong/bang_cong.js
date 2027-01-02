@@ -1,7 +1,6 @@
 function view() {
   const SESSIONS = { am: 'Sáng', pm: 'Chiều' };
-  const STATUS = { ok: '', missing: 'Thiếu lượt', absent: 'Vắng', holiday: 'Nghỉ lễ', pending: 'Chưa hết giờ', leave: 'Nghỉ' };
-  const LEAVES = { P: 'nghỉ phép', CD: 'nghỉ chế độ', KL: 'nghỉ không lương', off: 'nghỉ tuần', comp_duty: 'nghỉ bù trực', comp_sunday: 'nghỉ bù Chủ nhật', comp_holiday: 'nghỉ bù lễ', comp_unearned: 'nghỉ bù không được tính' };
+  const STATUS = { ok: '', missing: 'Thiếu lượt', absent: 'Vắng', holiday: '', pending: 'Chưa hết giờ', leave: 'Nghỉ' };
   const LEVELS = { ignored: 'bỏ qua', light: 'nhẹ', heavy: 'nặng', exempt: 'được miễn', unknown: 'chưa kết luận', deducted: 'đã trừ vào làm thêm', waived: 'không ghi nhận' };
   /** Tên mức đã cài; lần được trừ vào làm thêm hoặc không ghi nhận thì nói thêm. */
   const levelText = (level, name) => (name && !['deducted', 'waived'].includes(level) ? name : [name, LEVELS[level]].filter(Boolean).join(', '));
@@ -10,9 +9,14 @@ function view() {
   const NOTES = { friday_unmarked: 'Thứ Sáu chưa đánh dấu mổ', no_friday_schedule: 'Chưa có lịch thứ Sáu không mổ', continuous: 'Làm liên tục từ 24 giờ', comp_unearned: 'Nghỉ bù nhưng chưa làm ca được bù' };
   const counted = (level) => level === 'light' || level === 'heavy';
   return page({
+    ...markBox(),
     f: { from: param('from'), to: param('to'), q: param('q') }, only: param('only'), data: null, NOTES,
     mode: param('mode') === 'month' ? 'month' : 'day', m: { month: param('month'), q: param('q') }, monthly: null, detail: null, check: null, note: '', reason: '', sure: false,
-    init() { this.show(this.mode); },
+    async init() {
+      await this.run(() => this.loadMarks());
+      this.show(this.mode);
+    },
+    remarked() { return this.mode === 'month' ? this.fetchMonth() : this.fetchDays(); },
     show(mode) {
       this.mode = mode;
       this.title = mode === 'month' ? 'Bảng công theo tháng' : '';
@@ -56,11 +60,12 @@ function view() {
     },
     load() {
       this.pageNo.day = 1;
-      return this.run(async () => {
-        this.data = await api('GET', '/timesheets' + query(this.f));
-        this.f = { from: this.data.from, to: this.data.to, q: this.data.q };
-        remember('bang_cong', { ...this.f, only: this.only });
-      });
+      return this.run(() => this.fetchDays());
+    },
+    async fetchDays() {
+      this.data = await api('GET', '/timesheets' + query(this.f));
+      this.f = { from: this.data.from, to: this.data.to, q: this.data.q };
+      remember('bang_cong', { ...this.f, only: this.only });
     },
     hasIssue(r) {
       const sessions = Object.values(r.sessions);
@@ -68,7 +73,13 @@ function view() {
         || sessions.some((s) => ['missing', 'absent'].includes(s.status) || counted(s.late_level) || counted(s.early_level));
     },
     get rows() { return this.only ? this.data.rows.filter((r) => this.hasIssue(r)) : this.data.rows; },
-    parts: (r) => Object.entries(r.sessions).map(([key, s]) => ({ key, name: SESSIONS[key], ...s, label: s.status === 'leave' ? LEAVES[s.leave] ?? STATUS.leave : STATUS[s.status] })),
+    parts(r) {
+      return Object.entries(r.sessions).map(([key, s]) => ({ key, name: SESSIONS[key], ...s, label: s.status === 'leave' ? '' : STATUS[s.status], mark: s.status === 'leave' ? this.markOf(s.leave, true) : s.status === 'holiday' ? this.markOf('holiday', true) : null }));
+    },
+    /** Ký hiệu của ca trực, ra trực có làm chiều và nghỉ lễ xếp trong lịch tuần. */
+    dayMarks(r) {
+      return [...(r.duty ? [this.markOf(r.duty.role === 'ward' ? 'ward' : 'duty')] : []), ...(r.after_duty ? [this.markOf('after')] : []), ...(r.holiday_rest ? [this.markOf('holiday', r.holiday_rest === 1)] : [])];
+    },
     bad: (status) => status === 'missing' || status === 'absent',
     /** Các dòng trễ, sớm của một ngày. */
     faults(r) {
@@ -87,7 +98,12 @@ function view() {
     },
     h: (minutes) => (minutes === null ? '…' : String(Math.round((minutes / 60) * 100) / 100)),
     duties: (r) => Object.entries(r.duties).filter(([, n]) => n).map(([key, n]) => `${DUTY[key]} ${n}`).join(', '),
-    leaves: (r) => Object.entries(r.leaves).map(([key, n]) => `${LEAVES[key] ?? key} ${n} buổi`).join(', '),
+    leaves(r) {
+      return Object.entries(r.leaves).map(([key, n]) => {
+        const m = this.markOf(key);
+        return `${m.color ? `${m.text} (${m.title.toLowerCase()})` : m.text} ${n} buổi`;
+      }).join(', ');
+    },
     openText: (r) => r.open.map((o) => OPEN[o]).join('. '),
     todo: (r) => [[r.requests_pending, 'đơn chờ duyệt'], [r.leaves.comp_unearned, 'buổi nghỉ bù không được tính'], [r.missing, 'buổi thiếu lượt'], [r.absent, 'buổi vắng'], [r.review, 'ngày có lượt chưa rõ'], [r.duty_issues, 'ca trực thiếu lượt hoặc vắng'], [r.unknown, 'lần trễ, sớm chưa kết luận'], [r.holiday_unchosen, 'ngày lễ chưa chọn nghỉ bù hay làm thêm']]
       .filter(([n]) => n).map(([n, text]) => `${n} ${text}`),
